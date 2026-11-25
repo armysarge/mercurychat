@@ -155,3 +155,41 @@ async fn quit_ends_the_process() {
     })
     .await;
 }
+
+/// Patch 0003: a web page can send a request to any port on this machine, with
+/// a URL and a body of its choosing. Mercury must close it, however long the
+/// request line, without running a command or reading a broadcast frame.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_web_request_is_turned_away() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    contract("a_web_request_is_turned_away", Tag::RealOnly, |t: Target| async move {
+        let dir = tempfile::tempdir().unwrap();
+        let sup = start(dir.path(), true).await;
+        // The control port's guard needs the port free: no host attached yet.
+        for (port, path_len) in [(PORTS.control, 0), (PORTS.control, 2000), (PORTS.broadcast, 0)] {
+            let mut head = b"POST /".to_vec();
+            head.extend(std::iter::repeat_n(b'a', path_len));
+            head.extend(b" HTTP/1.1\r\nHost: x\r\nContent-Type: text/plain\r\n\r\n");
+            // Harmless if it is run: a callsign on one port, a KISS frame on the other.
+            head.extend(b"\rMYCALL N0WEB\r\xc0\x00WEB\xc0");
+            let mut web = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
+            web.write_all(&head).await.expect("write");
+            let mut got = Vec::new();
+            let closed = tokio::time::timeout(Duration::from_secs(5), async {
+                let mut buf = [0u8; 512];
+                // A reset is a close too.
+                while let Ok(n @ 1..) = web.read(&mut buf).await {
+                    got.extend_from_slice(&buf[..n]);
+                }
+            })
+            .await;
+            let got = String::from_utf8_lossy(&got);
+            assert!(closed.is_ok(), "port {port}, path {path_len}: the web request was left open: {got:?}");
+            assert!(!got.contains("OK\r"), "port {port}, path {path_len}: a command ran: {got:?}");
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        drop(attach(&station(), &t).await);
+        sup.stop().await;
+    })
+    .await;
+}

@@ -56,6 +56,10 @@ pub struct Engine {
     port: Box<dyn Port>,
     mode: Option<(String, i32)>,
     ptt: bool,
+    /// The connection whose request is being answered, and the one that
+    /// last asked to transmit: its leaving unkeys the radio.
+    asking: Option<u64>,
+    keyed_by: Option<u64>,
     released: bool,
 }
 
@@ -68,7 +72,7 @@ const EPROTO: i32 = -8;
 impl Engine {
     /// Sends the radio's start commands.
     pub fn new(radio: Radio, port: Box<dyn Port>) -> Engine {
-        let mut e = Engine { radio, port, mode: None, ptt: false, released: false };
+        let mut e = Engine { radio, port, mode: None, ptt: false, asking: None, keyed_by: None, released: false };
         let start = e.radio.start.clone();
         for c in &start {
             let _ = e.port.transact(c, Reply::None);
@@ -109,10 +113,27 @@ impl Engine {
         // Keyed from the first command on: a partial key is still unkeyed on release.
         if on {
             self.ptt = true;
+            self.keyed_by = self.asking;
         }
         self.send_all(&cmds)?;
         self.ptt = on;
         Ok(())
+    }
+
+    /// The reply to one request line from connection `client`.
+    fn answer_client(&mut self, client: u64, line: &str) -> Option<String> {
+        self.asking = Some(client);
+        let reply = self.answer(line);
+        self.asking = None;
+        reply
+    }
+
+    /// Connection `client` has ended. If it was the last to key the radio and
+    /// the radio is still keyed, nobody is left to unkey it.
+    fn client_left(&mut self, client: u64) {
+        if self.ptt && self.keyed_by == Some(client) {
+            let _ = self.set_ptt(false);
+        }
     }
 
     /// Hand the radio back as it was found (unkeyed, with its exit commands)
@@ -252,8 +273,10 @@ impl CatServer {
         let tasks: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::default();
         let t = tasks.clone();
         let accept = tokio::spawn(async move {
+            let mut ids = 0u64..;
             while let Ok((sock, _)) = listener.accept().await {
-                let conn = tokio::spawn(client(sock, e.clone()));
+                let id = ids.next().unwrap_or_default();
+                let conn = tokio::spawn(client(sock, e.clone(), id));
                 let mut t = t.lock().unwrap();
                 t.retain(|h| !h.is_finished());
                 t.push(conn);
@@ -304,10 +327,27 @@ impl Drop for CatServer {
 const MAX_LINE: u64 = 4096;
 const NL: char = '\n';
 
-async fn client(sock: tokio::net::TcpStream, engine: Arc<Mutex<Engine>>) {
+/// What a web page's connection starts with: the methods a browser sends
+/// without asking first (GET, HEAD, POST), the OPTIONS of its preflight, or a
+/// TLS handshake record (an https:// URL). No rigctld command starts so. A web
+/// page can send a request to this port with a body of its choosing, and its
+/// lines would be rigctld commands.
+fn is_web_client_opening(line: &str) -> bool {
+    ["GET ", "HEAD ", "POST ", "OPTIONS "].iter().any(|s| line.starts_with(s))
+        || line.as_bytes().starts_with(&[0x16, 0x03])
+}
+
+async fn client(sock: tokio::net::TcpStream, engine: Arc<Mutex<Engine>>, id: u64) {
+    serve(sock, engine.clone(), id).await;
+    // (A server shutting down aborts this task; releasing the engine unkeys.)
+    let _ = tokio::task::spawn_blocking(move || lock(&engine).client_left(id)).await;
+}
+
+async fn serve(sock: tokio::net::TcpStream, engine: Arc<Mutex<Engine>>, id: u64) {
     let (r, mut w) = sock.into_split();
     let mut reader = BufReader::new(r);
     let mut line = String::new();
+    let mut first = true;
     loop {
         line.clear();
         // A line that does not end within the limit is not a rigctld client.
@@ -316,8 +356,12 @@ async fn client(sock: tokio::net::TcpStream, engine: Arc<Mutex<Engine>>) {
             Ok(_) if !line.ends_with(NL) => return,
             Ok(_) => {}
         }
+        // Closed before anything in the request is answered.
+        if std::mem::take(&mut first) && is_web_client_opening(&line) {
+            return;
+        }
         let (e, l) = (engine.clone(), line.clone());
-        match tokio::task::spawn_blocking(move || lock(&e).answer(&l)).await {
+        match tokio::task::spawn_blocking(move || lock(&e).answer_client(id, &l)).await {
             Ok(Some(text)) => {
                 if w.write_all(text.as_bytes()).await.is_err() {
                     return;
@@ -621,5 +665,102 @@ mod tests {
         assert!(got.contains("set_freq:\nRPRT 0\n") && got.contains("Frequency: 10136000"), "{got:?}");
         assert_eq!(log.lock().unwrap().freq, 10_136_000);
         assert_eq!(server.freq().await.unwrap(), 10_136_000, "the app reads through the same line");
+    }
+
+    /// The radio's own log once everything sent to the server has been dealt
+    /// with: the connection is closed from the server's side.
+    async fn send_and_wait_for_close(server: &CatServer, bytes: &[u8]) {
+        let mut c = TcpStream::connect(server.addr).await.unwrap();
+        c.write_all(bytes).await.unwrap();
+        let mut buf = [0u8; 256];
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            while c.read(&mut buf).await.is_ok_and(|n| n > 0) {}
+        })
+        .await
+        .expect("the server closed the connection");
+    }
+
+    /// A web page can send a request to any port on this machine, with a body
+    /// and a URL of its choosing: none of it may reach the radio.
+    #[tokio::test]
+    async fn a_web_request_reaches_nothing_on_the_radio() {
+        let (e, log) = icom();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let sent_before = log.lock().unwrap().sent.len();
+        let body = "\nT 1\nF 7105000\n";
+        let long = "a".repeat(8000);
+        for request in [
+            format!("POST / HTTP/1.1\r\nHost: x\r\nContent-Type: text/plain\r\n\r\n{body}"),
+            format!("POST /{long} HTTP/1.1\r\n\r\n{body}"),
+            format!("GET / HTTP/1.1\r\n\r\n{body}"),
+            format!("HEAD / HTTP/1.1\r\n\r\n{body}"),
+            format!("OPTIONS / HTTP/1.1\r\n\r\n{body}"),
+            // The start of an https:// request (a TLS handshake record).
+            format!("\u{16}\u{3}\u{1}\u{0}@{body}"),
+        ] {
+            send_and_wait_for_close(&server, request.as_bytes()).await;
+            let log = log.lock().unwrap();
+            assert_eq!(
+                log.sent.len(),
+                sent_before,
+                "nothing was sent to the radio for {:?}",
+                &request[..12.min(request.len())]
+            );
+        }
+        assert!(!log.lock().unwrap().keyed);
+    }
+
+    /// Waits up to two seconds for the radio to be unkeyed.
+    async fn unkeyed_soon(log: &Arc<Mutex<super::fake::Log>>) -> bool {
+        for _ in 0..200 {
+            if !log.lock().unwrap().keyed {
+                return true;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        false
+    }
+
+    async fn ask(c: &mut TcpStream, line: &str) -> String {
+        c.write_all(line.as_bytes()).await.unwrap();
+        let mut buf = [0u8; 64];
+        let n = c.read(&mut buf).await.unwrap();
+        String::from_utf8_lossy(&buf[..n]).into_owned()
+    }
+
+    #[tokio::test]
+    async fn a_client_that_keyed_the_radio_and_left_is_unkeyed() {
+        let (e, log) = icom();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let mut c = TcpStream::connect(server.addr).await.unwrap();
+        assert_eq!(ask(&mut c, "T 1\n").await, "RPRT 0\n");
+        assert!(log.lock().unwrap().keyed);
+        drop(c);
+        assert!(unkeyed_soon(&log).await, "still transmitting after its client left");
+        let mut d = TcpStream::connect(server.addr).await.unwrap();
+        assert_eq!(ask(&mut d, "t\n").await, "0\n");
+    }
+
+    #[tokio::test]
+    async fn only_the_client_that_last_keyed_unkeys_by_leaving() {
+        let (e, log) = icom();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let mut modem = TcpStream::connect(server.addr).await.unwrap();
+        let mut other = TcpStream::connect(server.addr).await.unwrap();
+        ask(&mut modem, "T 1\n").await;
+        // A client that only reads comes and goes mid-transmission.
+        ask(&mut other, "f\n").await;
+        send_and_wait_for_close(&server, b"q\n").await;
+        drop(other);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(log.lock().unwrap().keyed, "another client's leaving cut the transmission");
+        // The key passes to whoever asked last.
+        let mut second = TcpStream::connect(server.addr).await.unwrap();
+        ask(&mut second, "T 1\n").await;
+        drop(modem);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(log.lock().unwrap().keyed);
+        drop(second);
+        assert!(unkeyed_soon(&log).await);
     }
 }
