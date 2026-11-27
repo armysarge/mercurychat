@@ -11,13 +11,34 @@ use super::file::Radio;
 use std::io;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 
 /// Hamlib's own reply to `\dump_state` for a dummy rig (4.7.2). Mercury asks
 /// for it when it connects, so it has to be the real thing.
 const DUMP_STATE: &str = include_str!("dump_state.txt");
+
+/// The longest one transmission may last. Mercury's longest is about 33 s
+/// (a 30 s data round with its keying delay and padding).
+pub const TX_LIMIT: Duration = Duration::from_secs(60);
+/// How often a stop command that failed at the limit is tried again.
+pub const TX_STOP_RETRY: Duration = Duration::from_secs(1);
+/// How often the server looks at the limit.
+const TX_CHECK: Duration = Duration::from_millis(250);
+
+/// What the transmit limit did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TxLimitEvent {
+    /// The radio was transmitting too long and has been sent its stop command
+    /// successfully.
+    Stopped,
+    /// The stop command failed; it is being tried again.
+    StopFailed,
+}
 
 /// What to expect back after a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +82,20 @@ pub struct Engine {
     asking: Option<u64>,
     keyed_by: Option<u64>,
     released: bool,
+    limit: Duration,
+    /// When the transmission now going on began.
+    keyed_since: Option<Instant>,
+    /// Set at the limit: no new transmission until a stop command, or until
+    /// the program that keyed has left (it may be stuck).
+    hold: bool,
+    keyer_left: bool,
+    /// After a failed stop: when to try again.
+    retry_at: Option<Instant>,
+    /// A failed stop has been reported and not yet followed by a good one.
+    stop_failed: bool,
+    /// A reported failure has since been ended by a stop command.
+    recovered: bool,
+    limit_tx: Option<UnboundedSender<TxLimitEvent>>,
 }
 
 /// rigctld's error numbers.
@@ -68,11 +103,28 @@ const EINVAL: i32 = -1;
 const EIO: i32 = -6;
 const ENAVAIL: i32 = -11;
 const EPROTO: i32 = -8;
+const EREJECTED: i32 = -9;
 
 impl Engine {
     /// Sends the radio's start commands.
     pub fn new(radio: Radio, port: Box<dyn Port>) -> Engine {
-        let mut e = Engine { radio, port, mode: None, ptt: false, asking: None, keyed_by: None, released: false };
+        let mut e = Engine {
+            radio,
+            port,
+            mode: None,
+            ptt: false,
+            asking: None,
+            keyed_by: None,
+            released: false,
+            limit: TX_LIMIT,
+            keyed_since: None,
+            hold: false,
+            keyer_left: false,
+            retry_at: None,
+            stop_failed: false,
+            recovered: false,
+            limit_tx: None,
+        };
         let start = e.radio.start.clone();
         for c in &start {
             let _ = e.port.transact(c, Reply::None);
@@ -82,6 +134,44 @@ impl Engine {
 
     pub fn radio(&self) -> &Radio {
         &self.radio
+    }
+
+    pub fn set_limit(&mut self, limit: Duration) {
+        self.limit = limit;
+    }
+
+    /// What the limit does, as the server applies it. Take this before
+    /// [`CatServer::start`]; it ends when the engine is released.
+    pub fn limit_events(&mut self) -> UnboundedReceiver<TxLimitEvent> {
+        let (tx, rx) = unbounded_channel();
+        self.limit_tx = Some(tx);
+        rx
+    }
+
+    /// Unkey the radio if it has been transmitting for the whole limit.
+    pub fn enforce_limit(&mut self, now: Instant) -> Option<TxLimitEvent> {
+        if self.released {
+            return None;
+        }
+        if std::mem::take(&mut self.recovered) {
+            return Some(TxLimitEvent::Stopped);
+        }
+        let since = self.keyed_since?;
+        if now < since + self.limit || self.retry_at.is_some_and(|at| now < at) {
+            return None;
+        }
+        self.hold = !self.keyer_left;
+        let off = self.radio.ptt_off.clone();
+        // With no stop command nothing was stopped, whatever send_all says.
+        if !off.is_empty() && self.send_all(&off).is_ok() {
+            self.ptt = false;
+            self.keyed_since = None;
+            self.retry_at = None;
+            self.stop_failed = false;
+            return Some(TxLimitEvent::Stopped);
+        }
+        self.retry_at = Some(now + TX_STOP_RETRY);
+        (!std::mem::replace(&mut self.stop_failed, true)).then_some(TxLimitEvent::StopFailed)
     }
 
     fn send_all(&mut self, cmds: &[Vec<u8>]) -> Result<(), i32> {
@@ -110,13 +200,30 @@ impl Engine {
         if cmds.is_empty() {
             return Err(ENAVAIL);
         }
+        if on && self.hold {
+            return Err(EREJECTED);
+        }
         // Keyed from the first command on: a partial key is still unkeyed on release.
         if on {
+            // Asking again does not restart the clock.
+            if !self.ptt {
+                self.keyed_since = Some(Instant::now());
+                self.retry_at = None;
+            }
             self.ptt = true;
             self.keyed_by = self.asking;
+            self.keyer_left = false;
         }
         self.send_all(&cmds)?;
         self.ptt = on;
+        if !on {
+            self.keyed_since = None;
+            self.retry_at = None;
+            self.hold = false;
+            if std::mem::take(&mut self.stop_failed) {
+                self.recovered = true;
+            }
+        }
         Ok(())
     }
 
@@ -131,9 +238,14 @@ impl Engine {
     /// Connection `client` has ended. If it was the last to key the radio and
     /// the radio is still keyed, nobody is left to unkey it.
     fn client_left(&mut self, client: u64) {
-        if self.ptt && self.keyed_by == Some(client) {
+        if self.keyed_by != Some(client) {
+            return;
+        }
+        if self.ptt {
             let _ = self.set_ptt(false);
         }
+        self.hold = false;
+        self.keyer_left = true;
     }
 
     /// Hand the radio back as it was found (unkeyed, with its exit commands)
@@ -150,6 +262,7 @@ impl Engine {
         }
         let _ = self.send_all(&exit);
         self.port = Box::new(Closed);
+        self.limit_tx = None;
     }
 
     fn set_mode(&mut self, mode: &str, passband: i32) -> Result<(), i32> {
@@ -282,7 +395,23 @@ impl CatServer {
                 t.push(conn);
             }
         });
-        tasks.lock().unwrap().push(accept);
+        let watched = engine.clone();
+        let watchdog = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(TX_CHECK).await;
+                let e = watched.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let mut e = lock(&e);
+                    if let Some(event) = e.enforce_limit(Instant::now()) {
+                        if let Some(tx) = &e.limit_tx {
+                            let _ = tx.send(event);
+                        }
+                    }
+                })
+                .await;
+            }
+        });
+        tasks.lock().unwrap().extend([accept, watchdog]);
         Ok(CatServer { addr, engine, tasks })
     }
 
@@ -762,5 +891,223 @@ mod tests {
         assert!(log.lock().unwrap().keyed);
         drop(second);
         assert!(unkeyed_soon(&log).await);
+    }
+
+    // The transmit time limit.
+
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::time::Duration;
+    use tokio::time::Instant;
+
+    /// An IC-7300 whose stop command fails while `stuck` is set.
+    struct Stuck {
+        fake: FakeRadio,
+        stuck: Arc<AtomicBool>,
+        stops: Arc<AtomicUsize>,
+    }
+
+    impl Port for Stuck {
+        fn transact(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
+            if radio("Icom IC-7300").ptt_off.iter().any(|c| c == cmd) {
+                self.stops.fetch_add(1, Ordering::SeqCst);
+                if self.stuck.load(Ordering::SeqCst) {
+                    return Err(io::Error::other("the radio does not answer"));
+                }
+            }
+            self.fake.transact(cmd, reply)
+        }
+    }
+
+    fn stuck_icom() -> (Engine, Arc<AtomicBool>, Arc<AtomicUsize>) {
+        let (fake, _) = FakeRadio::new(radio("Icom IC-7300"), "FEFEE09403", "FD", true);
+        let (stuck, stops) = (Arc::new(AtomicBool::new(true)), Arc::new(AtomicUsize::new(0)));
+        let port = Stuck { fake, stuck: stuck.clone(), stops: stops.clone() };
+        (Engine::new(radio("Icom IC-7300"), Box::new(port)), stuck, stops)
+    }
+
+    fn secs(t0: Instant, s: u64) -> Instant {
+        t0 + Duration::from_secs(s)
+    }
+
+    #[test]
+    fn the_limit_stops_a_transmission_at_60_seconds_and_not_before() {
+        assert_eq!(TX_LIMIT, Duration::from_secs(60));
+        assert_eq!(TX_STOP_RETRY, Duration::from_secs(1));
+        let (mut e, log) = icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 59)), None);
+        assert!(log.lock().unwrap().keyed);
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::Stopped));
+        assert!(!log.lock().unwrap().keyed);
+        assert_eq!(e.answer("t").unwrap(), "0\n");
+        assert_eq!(e.enforce_limit(secs(t0, 62)), None);
+    }
+
+    #[test]
+    fn repeating_the_transmit_command_does_not_extend_it() {
+        let (mut e, _) = icom();
+        e.answer("T 1");
+        let t0 = Instant::now();
+        std::thread::sleep(Duration::from_millis(50));
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(t0 + TX_LIMIT), Some(TxLimitEvent::Stopped));
+    }
+
+    #[test]
+    fn a_new_transmission_gets_a_full_limit() {
+        let (mut e, _) = icom();
+        e.answer("T 1");
+        e.answer("T 0");
+        std::thread::sleep(Duration::from_millis(50));
+        let t1 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(t1 + TX_LIMIT - Duration::from_millis(10)), None);
+    }
+
+    #[test]
+    fn after_the_limit_transmit_is_refused_until_a_stop_command() {
+        let (mut e, log) = icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        e.enforce_limit(secs(t0, 61));
+        let sent = log.lock().unwrap().sent.len();
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT -9\n");
+        assert!(!log.lock().unwrap().keyed);
+        assert_eq!(log.lock().unwrap().sent.len(), sent, "nothing reaches the radio");
+        assert_eq!(e.answer("T 0").unwrap(), "RPRT 0\n");
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0\n");
+        assert!(log.lock().unwrap().keyed);
+    }
+
+    #[test]
+    fn the_hold_ends_when_the_program_that_keyed_leaves() {
+        let (mut e, _) = icom();
+        let t0 = Instant::now();
+        e.answer_client(1, "T 1");
+        e.enforce_limit(secs(t0, 61));
+        assert_eq!(e.answer_client(2, "T 1").unwrap(), "RPRT -9\n");
+        e.client_left(2);
+        assert_eq!(e.answer_client(3, "T 1").unwrap(), "RPRT -9\n", "a refused request is not the keyer");
+        e.client_left(1);
+        assert_eq!(e.answer_client(3, "T 1").unwrap(), "RPRT 0\n");
+    }
+
+    #[test]
+    fn a_failing_stop_is_reported_once_and_retried_every_second() {
+        let (mut e, stuck, stops) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::StopFailed));
+        assert_eq!(e.answer("t").unwrap(), "1\n", "still reported as transmitting");
+        assert_eq!(stops.load(Ordering::SeqCst), 1);
+        assert_eq!(e.enforce_limit(secs(t0, 61) + Duration::from_millis(500)), None);
+        assert_eq!(stops.load(Ordering::SeqCst), 1, "not before a second has passed");
+        assert_eq!(e.enforce_limit(secs(t0, 62)), None, "reported once");
+        assert_eq!(stops.load(Ordering::SeqCst), 2);
+        stuck.store(false, Ordering::SeqCst);
+        assert_eq!(e.enforce_limit(secs(t0, 63)), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.answer("t").unwrap(), "0\n");
+    }
+
+    #[test]
+    fn a_stop_command_from_a_client_ends_a_reported_failure() {
+        let (mut e, stuck, _) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::StopFailed));
+        stuck.store(false, Ordering::SeqCst);
+        assert_eq!(e.answer("T 0").unwrap(), "RPRT 0\n");
+        let soon = secs(t0, 61) + Duration::from_millis(100);
+        assert_eq!(e.enforce_limit(soon), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.enforce_limit(soon), None);
+    }
+
+    #[test]
+    fn a_new_transmission_before_the_next_check_still_reports_the_recovery() {
+        let (mut e, stuck, _) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::StopFailed));
+        stuck.store(false, Ordering::SeqCst);
+        e.answer("T 0");
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0\n");
+        assert_eq!(e.enforce_limit(Instant::now()), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.answer("t").unwrap(), "1\n", "the new transmission has its own limit");
+        stuck.store(true, Ordering::SeqCst);
+        assert_eq!(e.enforce_limit(secs(Instant::now(), 61)), Some(TxLimitEvent::StopFailed), "reported again");
+    }
+
+    #[test]
+    fn a_partly_sent_transmit_command_is_still_limited() {
+        struct KeyThenFail(FakeRadio);
+        impl Port for KeyThenFail {
+            fn transact(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
+                let sent = self.0.transact(cmd, reply);
+                if radio("Icom IC-7300").ptt_on.iter().any(|c| c == cmd) {
+                    return Err(io::Error::other("sent, then the line failed"));
+                }
+                sent
+            }
+        }
+        let (fake, log) = FakeRadio::new(radio("Icom IC-7300"), "FEFEE09403", "FD", true);
+        let mut e = Engine::new(radio("Icom IC-7300"), Box::new(KeyThenFail(fake)));
+        let t0 = Instant::now();
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT -6\n");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::Stopped));
+        assert!(!log.lock().unwrap().keyed);
+    }
+
+    #[test]
+    fn a_failed_ordinary_stop_does_not_escape_the_limit() {
+        let (mut e, stuck, _) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.answer("T 0").unwrap(), "RPRT -6\n");
+        stuck.store(false, Ordering::SeqCst);
+        assert_eq!(e.enforce_limit(secs(t0, 59)), None);
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::Stopped));
+    }
+
+    #[test]
+    fn a_disconnect_during_a_failing_stop_keeps_retrying() {
+        let (mut e, stuck, _) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer_client(1, "T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::StopFailed));
+        e.client_left(1);
+        stuck.store(false, Ordering::SeqCst);
+        assert_eq!(e.enforce_limit(secs(t0, 63)), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.answer("t").unwrap(), "0\n");
+        assert_eq!(e.answer_client(2, "T 1").unwrap(), "RPRT 0\n", "the keyer has left: nothing to hold against");
+    }
+
+    #[test]
+    fn a_released_engine_reports_nothing() {
+        let (mut e, _, _) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::StopFailed));
+        e.release();
+        assert_eq!(e.enforce_limit(secs(t0, 120)), None);
+    }
+
+    /// Real time: the server's own watchdog applies the limit, and shutting
+    /// down ends the reports.
+    #[tokio::test]
+    async fn the_server_enforces_the_limit_and_reports_it() {
+        let (mut e, log) = icom();
+        e.set_limit(Duration::from_millis(300));
+        let mut events = e.limit_events();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let mut c = TcpStream::connect(server.addr).await.unwrap();
+        assert_eq!(ask(&mut c, "T 1\n").await, "RPRT 0\n");
+        let first = tokio::time::timeout(Duration::from_secs(3), events.recv()).await.expect("reported");
+        assert_eq!(first, Some(TxLimitEvent::Stopped));
+        assert!(!log.lock().unwrap().keyed);
+        assert_eq!(ask(&mut c, "t\n").await, "0\n", "the connection stays open");
+        tokio::time::timeout(Duration::from_secs(3), server.shutdown()).await.expect("shut down");
+        let after = tokio::time::timeout(Duration::from_secs(3), events.recv()).await.expect("the channel ends");
+        assert_eq!(after, None);
     }
 }
