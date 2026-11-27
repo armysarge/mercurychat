@@ -80,7 +80,7 @@
     "rig": {
       "pttNotFollowing": "O rádio não está seguindo o PTT do Mercury. Verifique o rádio e suas configurações de CAT e PTT.",
       "lostWhileKeyed": "O link com o rádio caiu durante a transmissão. Se o rádio ainda estiver transmitindo, desligue a transmissão manualmente.",
-      "txLimitStopped": "O MercuryChat interrompeu a transmissão após 60 segundos. Verifique o que estava acionando a transmissão.",
+      "txLimitStopped": "O MercuryChat enviou ao rádio o comando de parar após 60 segundos. Verifique se o rádio parou de transmitir e o que o estava acionando.",
       "txLimitStopFailed": "O rádio está transmitindo há mais de 60 segundos e o MercuryChat não consegue interromper. Desligue o rádio ou desligue a transmissão manualmente.",
       "restartModem": "O Mercury diz que está transmitindo, mas o rádio não está em transmissão depois que o rigctld voltou: reinicie o modem."
     }

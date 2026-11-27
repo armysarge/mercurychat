@@ -79,7 +79,7 @@
     "rig": {
       "pttNotFollowing": "The rig is not following Mercury's PTT. Check the radio and its CAT and PTT settings.",
       "lostWhileKeyed": "The rig link was lost while transmitting. If the radio is still transmitting, unkey the radio by hand.",
-      "txLimitStopped": "MercuryChat stopped the transmission after 60 seconds. Check what was keying the radio.",
+      "txLimitStopped": "MercuryChat sent the radio its stop command after 60 seconds. Check that the radio has stopped transmitting, and what was keying it.",
       "txLimitStopFailed": "The radio has been transmitting for more than 60 seconds and MercuryChat cannot stop it. Switch the radio off or unkey it by hand.",
       "restartModem": "Mercury says it is transmitting but the rig is not keyed after rigctld came back: restart the modem."
     }

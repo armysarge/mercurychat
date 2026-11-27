@@ -1021,7 +1021,9 @@ impl App {
                 }
                 RigAction::Banner(RigBanner::TxLimitStopped) => {
                     self.stop_tune_unchecked("the transmit time limit was reached");
-                    "MercuryChat stopped the transmission after 60 seconds: check what was keying the radio".into()
+                    "MercuryChat sent the radio its stop command after 60 seconds: check that it has stopped \
+                     transmitting, and what was keying it"
+                        .into()
                 }
                 RigAction::Banner(RigBanner::TxLimitStopFailed) => {
                     self.stop_tune_unchecked("the transmit time limit was reached");

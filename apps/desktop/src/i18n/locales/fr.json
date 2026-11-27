@@ -80,7 +80,7 @@
     "rig": {
       "pttNotFollowing": "Le poste ne suit pas le PTT de Mercury. Vérifiez la radio et ses réglages CAT et PTT.",
       "lostWhileKeyed": "La liaison avec le poste a été perdue pendant l'émission. Si la radio émet toujours, coupez l'émission à la main.",
-      "txLimitStopped": "MercuryChat a coupé l'émission après 60 secondes. Vérifiez ce qui mettait la radio en émission.",
+      "txLimitStopped": "MercuryChat a envoyé à la radio la commande d'arrêt après 60 secondes. Vérifiez que la radio n'émet plus, et ce qui la mettait en émission.",
       "txLimitStopFailed": "La radio émet depuis plus de 60 secondes et MercuryChat ne peut pas l'arrêter. Éteignez la radio ou coupez l'émission à la main.",
       "restartModem": "Mercury dit émettre mais le poste n'est pas en émission depuis le retour de rigctld : redémarrez le modem."
     }
