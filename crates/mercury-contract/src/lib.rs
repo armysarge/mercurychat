@@ -211,6 +211,22 @@ pub async fn collect_for(a: &mut Attachment, within: Duration) -> Vec<ControlEve
     seen
 }
 
+/// A station's events with the time each one arrived, for contracts that time
+/// them. It takes over `a.events`, which is closed from then on.
+pub fn stamped(a: &mut Attachment) -> tokio::sync::mpsc::UnboundedReceiver<(tokio::time::Instant, AdapterEvent)> {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let (_, closed) = tokio::sync::mpsc::channel(1);
+    let mut events = std::mem::replace(&mut a.events, closed);
+    tokio::spawn(async move {
+        while let Some(e) = events.recv().await {
+            if tx.send((tokio::time::Instant::now(), e)).is_err() {
+                return;
+            }
+        }
+    });
+    rx
+}
+
 /// A client of a station's UI WebSocket.
 pub struct Ws {
     stream: tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,

@@ -47,6 +47,9 @@ echo "$HAMLIB_SHA256  $tarball" | sha256sum -c --quiet \
 
 rm -rf /m && git clone -q "$mercury_repo" /m && git -C /m checkout -q "$mercury_ref"
 commit=$(git -C /m rev-parse HEAD)
+# Built-in radio control stops a transmission after 60 s: this Mercury must not
+# come near that (pinned and latest alike).
+bash /scripts/check-mercury-limits.sh /m || exit 3
 [ $latest = 0 ] || [ "$commit" = "$mercury_ref" ] || { echo "FAIL checked out $commit, not $mercury_ref" >&2; exit 1; }
 mversion=$(git -C /m describe --tags --always 2>/dev/null || echo "$commit")
 applied=""

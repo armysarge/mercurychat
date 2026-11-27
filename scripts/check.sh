@@ -19,6 +19,8 @@ cargo clippy -p mc-core --all-targets -- -D warnings
 # stored simulator profile reads as unavailable.
 cargo check -p mercurychat --no-default-features
 cargo test -p mc-core --test profile
+# The bundle build's check that Mercury's transmissions stay under the limit.
+bash lab/docker/test-check-mercury-limits.sh
 node apps/desktop/scripts/check-i18n.mjs
 # Themes: contrast (WCAG AA/AAA), no colour literals outside the theme files, apply.ts unit tests.
 node apps/desktop/scripts/check-contrast.mjs

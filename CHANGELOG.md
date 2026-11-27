@@ -18,6 +18,7 @@
 - The station database gains a table (migration 11), backed up first as usual. Broadcasts are kept 30 days, like heard stations.
 - **A broadcast the modem never keyed can no longer go out later.** If a call or a session began before a beacon, a QSY suggestion or a message was transmitted, it could stay on the connection to Mercury and be sent afterwards. The connection is now reset in that case and opened again once the modem is idle. Beacon schedule and settings are untouched.
 - Not tested on the air.
+- **Built-in CAT control now stops a transmission after 60 seconds**, warns you, and refuses to transmit again until the keying program sends a stop or disconnects. It cannot help if the computer freezes or sleeps, or MercuryChat crashes. A bundle build now fails if its Mercury could transmit a round or a frame for over 40 seconds, or tune for over 60. Not tried on a real radio.
 
 ## 0.11 — 24 November 2026 (M5 packaging and beta, 0.5.0-beta.1)
 
