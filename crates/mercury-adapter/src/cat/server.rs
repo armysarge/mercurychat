@@ -106,7 +106,9 @@ const EPROTO: i32 = -8;
 const EREJECTED: i32 = -9;
 
 impl Engine {
-    /// Sends the radio's start commands.
+    /// Sends the radio's start commands, then its stop command: whatever ran
+    /// before (a crash, an engine that could not unkey) may have left it
+    /// transmitting, and nothing can be keying through this engine yet.
     pub fn new(radio: Radio, port: Box<dyn Port>) -> Engine {
         let mut e = Engine {
             radio,
@@ -126,7 +128,8 @@ impl Engine {
             limit_tx: None,
         };
         let start = e.radio.start.clone();
-        for c in &start {
+        let off = e.radio.ptt_off.clone();
+        for c in start.iter().chain(&off) {
             let _ = e.port.transact(c, Reply::None);
         }
         e
@@ -134,6 +137,16 @@ impl Engine {
 
     pub fn radio(&self) -> &Radio {
         &self.radio
+    }
+
+    /// The engine before this one could not stop a transmission: the radio
+    /// counts as transmitting, and the stop is retried, until one works.
+    pub fn owe_stop(&mut self) {
+        self.ptt = true;
+        self.keyed_since = Some(Instant::now());
+        // Already reported, and the program that keyed has gone.
+        self.stop_failed = true;
+        self.keyer_left = true;
     }
 
     pub fn set_limit(&mut self, limit: Duration) {
@@ -157,7 +170,7 @@ impl Engine {
             return Some(TxLimitEvent::Stopped);
         }
         let since = self.keyed_since?;
-        if now < since + self.limit || self.retry_at.is_some_and(|at| now < at) {
+        if (!self.stop_failed && now < since + self.limit) || self.retry_at.is_some_and(|at| now < at) {
             return None;
         }
         self.hold = !self.keyer_left;
@@ -608,7 +621,7 @@ mod tests {
         let (mut e, log) = icom();
         assert_eq!(e.answer("F 7105000").unwrap(), "RPRT 0\n");
         assert_eq!(log.lock().unwrap().freq, 7_105_000);
-        assert_eq!(log.lock().unwrap().sent[0], hex_bytes("FEFE94E0050050100700FD"));
+        assert_eq!(log.lock().unwrap().sent.last().unwrap(), &hex_bytes("FEFE94E0050050100700FD"));
         assert_eq!(e.answer("f").unwrap(), "7105000\n", "read back through the echo");
         assert_eq!(e.answer("+f").unwrap(), "get_freq:\nFrequency: 7105000\nRPRT 0\n");
     }
@@ -621,7 +634,7 @@ mod tests {
     fn a_text_radio_works_the_same_way() {
         let (mut e, log) = yaesu();
         e.answer("F 14074000");
-        assert_eq!(log.lock().unwrap().sent[0], b"FA014074000;".to_vec());
+        assert_eq!(log.lock().unwrap().sent.last().unwrap(), &b"FA014074000;".to_vec());
         assert_eq!(e.answer("f").unwrap(), "14074000\n");
     }
 
@@ -717,8 +730,10 @@ mod tests {
     async fn a_panic_in_the_engine_does_not_stop_ptt_off() {
         struct Flaky(bool);
         impl Port for Flaky {
-            fn transact(&mut self, _: &[u8], _: Reply) -> io::Result<Vec<u8>> {
-                if !self.0 {
+            fn transact(&mut self, cmd: &[u8], _: Reply) -> io::Result<Vec<u8>> {
+                // The engine's own start-up stop command goes through.
+                let stop = radio("Icom IC-7300").ptt_off.iter().any(|c| c == cmd);
+                if !stop && !self.0 {
                     self.0 = true;
                     panic!("a bug in a reply parser");
                 }
@@ -920,9 +935,12 @@ mod tests {
 
     fn stuck_icom() -> (Engine, Arc<AtomicBool>, Arc<AtomicUsize>) {
         let (fake, _) = FakeRadio::new(radio("Icom IC-7300"), "FEFEE09403", "FD", true);
-        let (stuck, stops) = (Arc::new(AtomicBool::new(true)), Arc::new(AtomicUsize::new(0)));
+        let (stuck, stops) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
         let port = Stuck { fake, stuck: stuck.clone(), stops: stops.clone() };
-        (Engine::new(radio("Icom IC-7300"), Box::new(port)), stuck, stops)
+        let e = Engine::new(radio("Icom IC-7300"), Box::new(port));
+        stuck.store(true, Ordering::SeqCst);
+        stops.store(0, Ordering::SeqCst);
+        (e, stuck, stops)
     }
 
     fn secs(t0: Instant, s: u64) -> Instant {
@@ -1080,6 +1098,28 @@ mod tests {
         assert_eq!(e.enforce_limit(secs(t0, 63)), Some(TxLimitEvent::Stopped));
         assert_eq!(e.answer("t").unwrap(), "0\n");
         assert_eq!(e.answer_client(2, "T 1").unwrap(), "RPRT 0\n", "the keyer has left: nothing to hold against");
+    }
+
+    /// An engine before this one may have left the radio keyed (a crash, or a
+    /// stop that never got through).
+    #[test]
+    fn a_new_engine_sends_the_stop_command() {
+        let (_, log) = icom();
+        assert_eq!(log.lock().unwrap().sent.last(), radio("Icom IC-7300").ptt_off.last());
+    }
+
+    #[test]
+    fn a_stop_still_owed_is_retried_until_it_works() {
+        let (mut e, stuck, stops) = stuck_icom();
+        e.owe_stop();
+        assert_eq!(e.answer("t").unwrap(), "1\n", "not known to have stopped");
+        let t0 = Instant::now();
+        assert_eq!(e.enforce_limit(t0), None, "the failure was reported by the engine before");
+        assert_eq!(stops.load(Ordering::SeqCst), 1, "tried at once, with no new limit to wait for");
+        stuck.store(false, Ordering::SeqCst);
+        assert_eq!(e.enforce_limit(secs(t0, 1)), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.answer("t").unwrap(), "0\n");
+        assert_eq!(e.answer_client(1, "T 1").unwrap(), "RPRT 0\n", "nobody here to hold against");
     }
 
     #[test]

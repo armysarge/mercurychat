@@ -430,6 +430,12 @@ impl RigPolicy {
         }
     }
 
+    /// A stop at the transmit limit has not worked yet: a new radio control
+    /// has to go on trying.
+    pub fn owes_tx_stop(&self) -> bool {
+        self.banners.contains(&RigBanner::TxLimitStopFailed)
+    }
+
     /// Mercury's `PTT ON` / `PTT OFF` control event, as it arrives.
     pub fn on_mercury_ptt(&mut self, on: bool, now: Instant) -> Vec<RigAction> {
         self.mercury_ptt = Some(on);
@@ -1271,7 +1277,11 @@ mod tests {
         let mut old = up(Some(true), t0);
         tx_limit(&mut old, TxLimitEvent::StopFailed, t0);
         let mut new = RigPolicy::new(true);
+        assert!(!new.owes_tx_stop());
         new.carry_safety(&old);
         assert!(new.view(t0).banners.contains(&RigBanner::TxLimitStopFailed));
+        assert!(new.owes_tx_stop(), "the new radio control must go on trying");
+        tx_limit(&mut new, TxLimitEvent::Stopped, t0);
+        assert!(!new.owes_tx_stop());
     }
 }

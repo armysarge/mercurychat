@@ -469,6 +469,7 @@ impl App {
                             let (port, baud) = (cfg.cat.serial_port.trim().to_string(), cfg.cat.baud);
                             let failed = out_tx.clone();
                             let limit_out = out_tx.clone();
+                            let stop_owed = r.policy.owes_tx_stop();
                             let (stop, stop_rx) = tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
                             let previous = previous_engine;
                             // The engine runs for as long as this profile does.
@@ -484,6 +485,9 @@ impl App {
                                     Ok(Ok(p)) => {
                                         let mut engine = mercury_adapter::cat::server::Engine::new(radio, Box::new(p));
                                         tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
+                                        if stop_owed {
+                                            engine.owe_stop();
+                                        }
                                         mercury_adapter::cat::server::CatServer::start(listen, engine)
                                             .await
                                             .map_err(|e| e.to_string())
