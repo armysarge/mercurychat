@@ -16,6 +16,7 @@
 
 use super::discovery::Reading;
 use mc_storage::now_utc;
+use mercury_adapter::cat::server::TxLimitEvent;
 use mercury_adapter::rigctl::{Level, PollRate, PttReading, RigCaps, RigLink, RigMsg};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -141,6 +142,10 @@ pub enum RigBanner {
     LostWhileKeyed,
     /// Mercury must be restarted to key the rig again.
     RestartModem,
+    /// A transmission reached the time limit and was stopped.
+    TxLimitStopped,
+    /// It reached the limit and could not be stopped: unkey by hand.
+    TxLimitStopFailed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -493,8 +498,25 @@ impl RigPolicy {
             }
             RigMsg::Ptt(PttReading::On) => self.ptt_reading(true, now),
             RigMsg::Ptt(PttReading::Off) => self.ptt_reading(false, now),
+            RigMsg::TxLimit(e) => self.tx_limit(*e),
             RigMsg::Done { .. } | RigMsg::Daemon(_) => vec![],
         }
+    }
+
+    /// Built-in radio control cut a transmission, or tried to. Each time is
+    /// news, even with the same warning still on screen.
+    fn tx_limit(&mut self, event: TxLimitEvent) -> Vec<RigAction> {
+        let (show, replaces) = match event {
+            TxLimitEvent::Stopped => (RigBanner::TxLimitStopped, RigBanner::TxLimitStopFailed),
+            TxLimitEvent::StopFailed => (RigBanner::TxLimitStopFailed, RigBanner::TxLimitStopped),
+        };
+        self.banners.retain(|x| *x != show && *x != replaces);
+        // The rig no longer follows Mercury because it was cut: not a fault
+        // of its own. Mercury's next PTT line arms the cross-check again.
+        self.check = Check::None;
+        let mut actions = vec![];
+        self.raise(show, &mut actions);
+        actions
     }
 
     /// Timers: nothing fires on time alone today (an unanswered window is
@@ -624,7 +646,8 @@ impl RigPolicy {
         let may = match b {
             RigBanner::PttNotFollowing => self.fault.is_none(),
             RigBanner::LostWhileKeyed => self.link_up() && self.rig_ptt == RigPttView::Off,
-            RigBanner::RestartModem => true,
+            RigBanner::RestartModem | RigBanner::TxLimitStopped => true,
+            RigBanner::TxLimitStopFailed => self.link_up() && self.rig_ptt == RigPttView::Off,
         };
         if may {
             self.banners.retain(|x| *x != b);
@@ -1179,5 +1202,76 @@ mod tests {
         let keys: std::collections::HashSet<_> = all.iter().map(|r| r.key()).collect();
         assert_eq!(keys.len(), all.len());
         assert!(all.iter().all(|r| r.key().starts_with("rig.refused.") && !r.message().is_empty()));
+    }
+
+    // The transmit time limit (built-in radio control reports it).
+
+    fn tx_limit(p: &mut RigPolicy, e: TxLimitEvent, at: Instant) -> Vec<RigAction> {
+        p.on_msg(&RigMsg::TxLimit(e), at)
+    }
+
+    #[test]
+    fn the_tx_limit_warns_each_time() {
+        let t0 = Instant::now();
+        let mut p = up(Some(false), t0);
+        for _ in 0..2 {
+            let actions = tx_limit(&mut p, TxLimitEvent::Stopped, t0);
+            assert_eq!(actions, vec![RigAction::Banner(RigBanner::TxLimitStopped)]);
+        }
+        assert_eq!(p.view(t0).banners, vec![RigBanner::TxLimitStopped]);
+        assert!(p.dismiss(RigBanner::TxLimitStopped));
+        assert!(p.view(t0).banners.is_empty());
+    }
+
+    #[test]
+    fn a_failed_tx_limit_stop_warning_cannot_go_while_keyed() {
+        let t0 = Instant::now();
+        let mut p = up(Some(true), t0);
+        let actions = tx_limit(&mut p, TxLimitEvent::StopFailed, t0);
+        assert_eq!(actions, vec![RigAction::Banner(RigBanner::TxLimitStopFailed)]);
+        reading(&mut p, true, t0 + MS);
+        assert!(!p.dismiss(RigBanner::TxLimitStopFailed));
+        tx_limit(&mut p, TxLimitEvent::Stopped, t0 + 2 * MS);
+        assert_eq!(p.view(t0).banners, vec![RigBanner::TxLimitStopped], "the stop worked: one warning, the new one");
+
+        let mut p = up(Some(true), t0);
+        tx_limit(&mut p, TxLimitEvent::StopFailed, t0);
+        reading(&mut p, false, t0 + MS);
+        assert!(p.dismiss(RigBanner::TxLimitStopFailed));
+
+        // A later failure takes the place of an earlier "stopped".
+        tx_limit(&mut p, TxLimitEvent::Stopped, t0);
+        tx_limit(&mut p, TxLimitEvent::StopFailed, t0);
+        assert_eq!(p.view(t0).banners, vec![RigBanner::TxLimitStopFailed]);
+    }
+
+    #[test]
+    fn the_tx_limit_is_not_also_a_ptt_fault() {
+        let t0 = Instant::now();
+        let mut p = up(Some(false), t0);
+        p.on_mercury_ptt(true, t0);
+        reading(&mut p, true, t0 + 100 * MS);
+        tx_limit(&mut p, TxLimitEvent::Stopped, t0 + 150 * MS);
+        for ms in [700, 1400] {
+            assert_eq!(reading(&mut p, false, t0 + ms * MS), vec![]);
+        }
+        assert_eq!(p.view(t0).fault, None);
+        // Mercury's next PTT line arms the cross-check again.
+        p.on_mercury_ptt(true, t0 + 2000 * MS);
+        let mut actions = reading(&mut p, false, t0 + 2100 * MS);
+        for ms in [2700, 3400] {
+            actions.extend(reading(&mut p, false, t0 + ms * MS));
+        }
+        assert!(actions.contains(&RigAction::Banner(RigBanner::PttNotFollowing)), "{actions:?}");
+    }
+
+    #[test]
+    fn a_saved_setting_keeps_the_tx_limit_warning() {
+        let t0 = Instant::now();
+        let mut old = up(Some(true), t0);
+        tx_limit(&mut old, TxLimitEvent::StopFailed, t0);
+        let mut new = RigPolicy::new(true);
+        new.carry_safety(&old);
+        assert!(new.view(t0).banners.contains(&RigBanner::TxLimitStopFailed));
     }
 }

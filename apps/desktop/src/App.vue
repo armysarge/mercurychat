@@ -115,9 +115,10 @@ const rigBanners = computed(() => {
   if (!r) return [];
   return r.banners.map((b: RigBanner) => ({
     banner: b,
-    tone: b === "lostWhileKeyed" ? "err" : "warn",
+    tone: b === "lostWhileKeyed" || b === "txLimitStopFailed" ? "err" : "warn",
     text: t(`banner.rig.${b}`),
-    canDismiss: b === "lostWhileKeyed" ? r.ptt === "off" : b === "pttNotFollowing" ? r.fault !== "pttNotFollowing" : true,
+    canDismiss:
+      b === "lostWhileKeyed" || b === "txLimitStopFailed" ? r.ptt === "off" : b === "pttNotFollowing" ? r.fault !== "pttNotFollowing" : true,
   }));
 });
 

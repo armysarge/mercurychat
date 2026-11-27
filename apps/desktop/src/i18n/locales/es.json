@@ -80,6 +80,8 @@
     "rig": {
       "pttNotFollowing": "El equipo no sigue el PTT de Mercury. Revise la radio y su configuración de CAT y PTT.",
       "lostWhileKeyed": "Se perdió el enlace con el equipo mientras transmitía. Si la radio sigue transmitiendo, desactive la transmisión a mano.",
+      "txLimitStopped": "MercuryChat detuvo la transmisión a los 60 segundos. Revise qué estaba activando la transmisión.",
+      "txLimitStopFailed": "La radio lleva más de 60 segundos transmitiendo y MercuryChat no puede detenerla. Apague la radio o desactive la transmisión a mano.",
       "restartModem": "Mercury dice que transmite pero el equipo no está en transmisión tras volver rigctld: reinicie el módem."
     }
   },

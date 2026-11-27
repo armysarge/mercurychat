@@ -3,4 +3,4 @@
 /**
  * Banners the rig can raise.
  */
-export type RigBanner = "pttNotFollowing" | "lostWhileKeyed" | "restartModem";
+export type RigBanner = "pttNotFollowing" | "lostWhileKeyed" | "restartModem" | "txLimitStopped" | "txLimitStopFailed";

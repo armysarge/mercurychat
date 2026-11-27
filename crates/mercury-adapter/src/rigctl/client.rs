@@ -102,6 +102,8 @@ pub enum RigMsg {
     },
     /// What MercuryChat's own rigctld is doing (from its supervisor, not the client).
     Daemon(super::DaemonState),
+    /// What the transmit time limit of built-in radio control did.
+    TxLimit(crate::cat::server::TxLimitEvent),
 }
 
 /// A connection to rigctld.

@@ -19,6 +19,7 @@ use crate::app::rigconfig::{
 use crate::app::telemetry::Tuning;
 use crate::band::{band_for, BANDS};
 use mc_storage::now_utc;
+use mercury_adapter::cat::server::TxLimitEvent;
 use mercury_adapter::flrig::FlrigClient;
 use mercury_adapter::rigctl::{
     find_rigctld, parse_model_list, probe, DaemonState, Level, PollRate, RigClient, RigClientCmd, RigLink, RigMsg,
@@ -31,7 +32,7 @@ use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
@@ -64,6 +65,16 @@ pub const PTT_RESEND_GAP: Duration = Duration::from_secs(10);
 pub const MANAGED_LISTEN: &str = "127.0.0.1:4532";
 /// How long `rigctld -l` may take.
 pub const MODEL_LIST_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Pass what built-in radio control's time limit does to the rig channel,
+/// until the engine is released.
+pub(super) async fn forward_tx_limit(mut events: UnboundedReceiver<TxLimitEvent>, out: mpsc::Sender<RigMsg>) {
+    while let Some(e) = events.recv().await {
+        if out.send(RigMsg::TxLimit(e)).await.is_err() {
+            return;
+        }
+    }
+}
 
 /// The frequency shown for the rig's dial reading: dial + offset (M3b.1 §5.1).
 pub fn to_display(dial: u64, offset_hz: i32) -> u64 {
@@ -457,6 +468,7 @@ impl App {
                         Some(radio) => {
                             let (port, baud) = (cfg.cat.serial_port.trim().to_string(), cfg.cat.baud);
                             let failed = out_tx.clone();
+                            let limit_out = out_tx.clone();
                             let (stop, stop_rx) = tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
                             let previous = previous_engine;
                             // The engine runs for as long as this profile does.
@@ -470,7 +482,8 @@ impl App {
                                 .await;
                                 let started = match opened {
                                     Ok(Ok(p)) => {
-                                        let engine = mercury_adapter::cat::server::Engine::new(radio, Box::new(p));
+                                        let mut engine = mercury_adapter::cat::server::Engine::new(radio, Box::new(p));
+                                        tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
                                         mercury_adapter::cat::server::CatServer::start(listen, engine)
                                             .await
                                             .map_err(|e| e.to_string())
@@ -848,6 +861,7 @@ impl App {
         if !self.rig.policy.dismiss(banner) {
             return Err(conflict(match banner {
                 RigBanner::LostWhileKeyed => "not yet: the rig is not known to be unkeyed".into(),
+                RigBanner::TxLimitStopFailed => "not yet: the radio is still reported as transmitting".into(),
                 _ => "not yet: the rig still disagrees with the modem".into(),
             }));
         }
@@ -1000,6 +1014,16 @@ impl App {
                 }
                 RigAction::Banner(RigBanner::RestartModem) => {
                     "Mercury reports PTT on but the rig is not keyed: restart the modem to key again".into()
+                }
+                RigAction::Banner(RigBanner::TxLimitStopped) => {
+                    self.stop_tune_unchecked("the transmit time limit was reached");
+                    "MercuryChat stopped the transmission after 60 seconds: check what was keying the radio".into()
+                }
+                RigAction::Banner(RigBanner::TxLimitStopFailed) => {
+                    self.stop_tune_unchecked("the transmit time limit was reached");
+                    "the radio has been transmitting for more than 60 seconds and MercuryChat cannot stop it: \
+                     switch the radio off or unkey it by hand"
+                        .into()
                 }
             };
             let line = self.discovery.note("rig", text);
@@ -1440,5 +1464,24 @@ impl App {
             let reason = "no telemetry connection to Mercury".to_string();
             self.tx_level_done(TxLevelResult::NotApplied { band, reason });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn tx_limit_events_reach_the_rig_channel() {
+        let (events, from_engine) = tokio::sync::mpsc::unbounded_channel();
+        let (out, mut inbox) = mpsc::channel(8);
+        let forward = tokio::spawn(forward_tx_limit(from_engine, out));
+        for e in [TxLimitEvent::StopFailed, TxLimitEvent::Stopped] {
+            events.send(e).unwrap();
+            let got = tokio::time::timeout(Duration::from_secs(2), inbox.recv()).await.expect("forwarded");
+            assert_eq!(got, Some(RigMsg::TxLimit(e)));
+        }
+        drop(events);
+        tokio::time::timeout(Duration::from_secs(2), forward).await.expect("ends with the engine").unwrap();
     }
 }
