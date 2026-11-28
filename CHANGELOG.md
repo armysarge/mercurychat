@@ -2,7 +2,7 @@
 
 ## Unreleased: pre-beta audit fixes
 
-- **Heard list:** updating one station no longer sums up every station, and records older than 30 days are now removed once a day while the app runs, not only when a station opens.
+- **Heard list:** updating one station no longer sums up every station, and records older than 30 days are now removed once a day while the app runs, not only when a station opens. The heard list and the latest broadcasts on screen drop them at the same time.
 - **Built-in modem:** every shipped file, libraries included, is checked before Mercury or rigctld is started.
 - **Files:** a received file can no longer be saved over one that appeared under the same name at the last moment. Only the newest 20 automatically refused offers stay listed.
 - **A crash was removed:** a long error text in another script could stop the app while it was being shortened.

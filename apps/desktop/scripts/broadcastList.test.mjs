@@ -3,7 +3,7 @@
 // node --test apps/desktop/scripts/broadcastList.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LATEST_MAX, longUtc, shortUtc, snrText, upsertLatest } from "../src/broadcastList.ts";
+import { dropBefore, LATEST_MAX, longUtc, shortUtc, snrText, upsertLatest } from "../src/broadcastList.ts";
 
 const at = (minute, second = "00") => `2026-11-26T14:${String(minute).padStart(2, "0")}:${second}.000Z`;
 const b = (id, atUtc, snr = null) => ({ id, callsign: "ZS6ABC", message: `m${id}`, atUtc, snr, mode: snr ? "DATAC3" : null });
@@ -58,4 +58,11 @@ test("dates_are_utc_with_the_month_in_the_ui_language", () => {
 test("a_time_that_cannot_be_read_is_a_dash", () => {
   assert.equal(shortUtc("", "en"), "—");
   assert.equal(longUtc("not a time", "en"), "—");
+});
+
+test("a_purge_drops_the_rows_from_before_it", () => {
+  const list = [b(3, at(3)), b(2, at(2)), b(1, at(1))];
+  assert.deepEqual(ids(dropBefore(list, at(2))), [3, 2], "a row at the cut-off is kept, as the core keeps it");
+  assert.deepEqual(ids(list), [3, 2, 1], "the list given is not changed");
+  assert.deepEqual(ids(dropBefore(list, "not a time")), [3, 2, 1], "a time it cannot read drops nothing");
 });

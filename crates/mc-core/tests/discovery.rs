@@ -696,4 +696,11 @@ async fn heard_older_than_30_days_is_purged_while_running() {
         assert!(Instant::now() < deadline, "still listed: {calls:?}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    // The screen is told, so it drops what it still shows from before then.
+    let before = wait_for(&mut rx, 5, |e| match e {
+        AppEvent::HeardPurged { before_utc } => Some(before_utc.clone()),
+        _ => None,
+    })
+    .await;
+    assert!(ago(31) < before && before < ago(29), "{before}");
 }

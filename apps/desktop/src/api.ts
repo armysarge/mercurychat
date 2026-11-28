@@ -72,6 +72,8 @@ export interface MirrorHooks {
   heard?: (station: HeardStation) => void;
   /** A general broadcast heard, or its S/N, which follows a moment later. */
   broadcastHeard?: (broadcast: HeardBroadcast) => void;
+  /** Heard stations and broadcasts from before this time were removed. */
+  heardPurged?: (beforeUtc: string) => void;
   /** A line for the activity log. */
   activity?: (entry: ActivityEntry) => void;
   /** What became of a CQ or a beacon. */
@@ -226,6 +228,9 @@ export class Mirror {
         break;
       case "broadcastHeard":
         this.hooks.broadcastHeard?.(ev.broadcast);
+        break;
+      case "heardPurged":
+        this.hooks.heardPurged?.(ev.beforeUtc);
         break;
       case "activity":
         this.hooks.activity?.(ev.entry);

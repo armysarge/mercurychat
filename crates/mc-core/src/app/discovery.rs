@@ -775,6 +775,9 @@ impl Discovery {
                 Err(e) => tracing::warn!("could not purge old {what}: {e}"),
             }
         }
+        if !out.is_empty() {
+            out.push(AppEvent::HeardPurged { before_utc: cutoff });
+        }
         out
     }
 }
@@ -820,7 +823,8 @@ mod tests {
         let events = Discovery::default().purge(&mut store);
         assert!(latest_broadcasts(&store).unwrap().is_empty());
         assert!(
-            matches!(&events[..], [AppEvent::Activity { entry }] if entry.text.contains("1 broadcast(s)")),
+            matches!(&events[..], [AppEvent::Activity { entry }, AppEvent::HeardPurged { .. }]
+                if entry.text.contains("1 broadcast(s)")),
             "{events:?}"
         );
     }

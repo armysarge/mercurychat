@@ -21,6 +21,13 @@ export function upsertLatest(list: HeardBroadcast[], b: HeardBroadcast): HeardBr
     .slice(0, LATEST_MAX);
 }
 
+/** `list` without the rows received before `beforeUtc` (a purge in the core). */
+export function dropBefore(list: HeardBroadcast[], beforeUtc: string): HeardBroadcast[] {
+  const cut = Date.parse(beforeUtc);
+  if (Number.isNaN(cut)) return list;
+  return list.filter((x) => !(Date.parse(x.atUtc) < cut));
+}
+
 /** The parts of a UTC time as this app words them, or null if it is not one. */
 function parts(iso: string, locale: string) {
   const d = new Date(iso);

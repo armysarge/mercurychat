@@ -131,6 +131,11 @@ pub enum AppEvent {
     BroadcastHeard {
         broadcast: HeardBroadcast,
     },
+    /// Heard observations or broadcasts from before `before_utc` were removed
+    /// (the 30-day retention): the lists shown drop what is from before then.
+    HeardPurged {
+        before_utc: String,
+    },
     /// A line was added to the activity log.
     Activity {
         entry: ActivityEntry,

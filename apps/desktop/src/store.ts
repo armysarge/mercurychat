@@ -5,7 +5,7 @@ import { computed, reactive, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
-import { upsertLatest } from "./broadcastList";
+import { dropBefore, upsertLatest } from "./broadcastList";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -128,6 +128,10 @@ export const mirror = new Mirror((v) => (app.view = v), {
     discovery.broadcasts = upsertLatest(discovery.broadcasts, b);
     // The open details gain the S/N too, even if the row has left the list.
     if (discovery.opened?.id === b.id) discovery.opened = b;
+  },
+  heardPurged: (beforeUtc) => {
+    discovery.broadcasts = dropBefore(discovery.broadcasts, beforeUtc);
+    void reloadHeard();
   },
   activity: (e) => {
     discovery.activity.unshift(e);
@@ -267,6 +271,19 @@ function onHeard(st: HeardStation) {
   }, HIGHLIGHT_MS + 50);
   if (app.sideTab !== "heard") discovery.unseen++;
   if (st.source !== "session") discovery.announce = t("heard.announce", { callsign: st.callsign, source: t(`heard.source.${st.source}`) });
+}
+
+/** Re-read the heard list alone: a station's observations may all be gone,
+ *  leaving a favourite with nothing heard. */
+async function reloadHeard() {
+  const profile = activeProfile.value?.id;
+  if (!profile) return;
+  try {
+    const h = await call({ type: "heard" });
+    if (activeProfile.value?.id === profile && h.type === "heard") discovery.heard = [...h.stations].sort(heardOrder);
+  } catch {
+    // The next event or resync fills it.
+  }
 }
 
 /** Re-read the heard list, the latest broadcasts and the activity log (start-up, resync, a new station). */
