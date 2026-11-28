@@ -152,6 +152,17 @@ fn received_by(peer_db: &Path) -> Vec<(String, [u8; 16])> {
         .collect()
 }
 
+/// Once the stopped app's simulator has let go of SIM1's data. It stops on its
+/// own after the app does, and a slow machine takes longer than the 2 s the
+/// next start waits.
+async fn released(peer_dir: &Path) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while mc_core::lock::lock_data_root(peer_dir).is_err() {
+        assert!(tokio::time::Instant::now() < deadline, "the stopped simulator still holds {}", peer_dir.display());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
 fn sim_peer_db(root: &Path, id: &str) -> PathBuf {
     root.join("stations").join(id).join("sim-peer").join("station.db")
 }
@@ -289,6 +300,7 @@ async fn restart_keeps_queued_and_sends_once() {
         (app.id, m)
     }; // the service stops before anything was submitted
     tokio::time::sleep(Duration::from_millis(300)).await;
+    released(&sim_peer_db(dir.path(), &id).with_file_name("")).await;
     let mut app = start(&db, dir.path(), None).await;
     assert_eq!(app.id, id);
     let before = history(&app.h, PEER).await;
@@ -535,6 +547,7 @@ async fn draft_survives_restart_and_is_never_sent() {
         app.id
     };
     tokio::time::sleep(Duration::from_millis(300)).await;
+    released(&sim_peer_db(dir.path(), &id).with_file_name("")).await;
     let mut app = start(&db, dir.path(), None).await;
     let convs = match app.h.call(AppCommand::Conversations).await.unwrap() {
         CommandOk::Conversations { conversations } => conversations,
