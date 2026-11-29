@@ -48,8 +48,8 @@ async fn ptt_frames_each_transmission() {
             assert_eq!(*on, i % 2 == 0, "PTT lines do not alternate from ON: {ptt:?}");
         }
         assert_eq!(ptt.last(), Some(&false), "a PTT ON was left open: {ptt:?}");
-        for pair in lines.chunks_exact(2) {
-            let keyed = pair[1].0.duration_since(pair[0].0);
+        for [on, off] in lines.as_chunks::<2>().0 {
+            let keyed = off.0.duration_since(on.0);
             assert!(keyed < LONGEST, "a transmission lasted {keyed:?}, over {LONGEST:?}");
         }
     })
