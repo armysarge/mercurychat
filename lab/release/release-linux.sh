@@ -2,7 +2,7 @@
 # The release .deb (M5 Task 12), inside mercurychat-app-build:jammy.
 # Mounts: /src the worktree (ro, the UI already built in apps/desktop/dist),
 #         /bundle the built-in modem for linux-amd64 (ro: mercury, rigctld,
-#         BUILD.txt, MANIFEST.sha256), /hostreg the host crate cache (ro),
+#         BUILD.txt, MANIFEST.sha256), /hostreg the host crate cache (ro; optional: without it, crates are downloaded),
 #         /build a volume, /tools a volume (tauri-cli, installed once), /out.
 set -euo pipefail
 rm -rf /build/src && mkdir -p /build/src
@@ -14,7 +14,11 @@ test -f /bundle/MANIFEST.sha256 || { echo "FAIL no built-in modem at /bundle" >&
 export CARGO_TARGET_DIR=/build/target CARGO_HOME=/build/cargo-home
 mkdir -p "$CARGO_HOME/registry"
 # Refreshed every run (-u copies only what is newer): a copy taken once goes stale when a crate is added.
-cp -ru /hostreg/cache /hostreg/index "$CARGO_HOME/registry/"
+offline=false
+if [ -d /hostreg/cache ]; then
+  cp -ru /hostreg/cache /hostreg/index "$CARGO_HOME/registry/"
+  offline=true
+fi
 if ! command -v cargo-tauri >/dev/null; then
   cargo install tauri-cli --version 2.12.4 --locked --root /tools
 fi
@@ -31,7 +35,7 @@ cat > /build/release.json <<JSON
 {"build":{"beforeBuildCommand":""},"bundle":{"linux":{"deb":{"files":{${files%,}}}}}}
 JSON
 cat /build/release.json
-export MC_BUNDLE_MANIFEST=/build/modem/MANIFEST.sha256 CARGO_NET_OFFLINE=true
+export MC_BUNDLE_MANIFEST=/build/modem/MANIFEST.sha256 CARGO_NET_OFFLINE=$offline
 cargo tauri build --bundles deb --config /build/release.json -- --no-default-features   # no simulator in a release (M5 §5.6)
 
 # A release carries no simulator: its fake station must not be in the binary.
