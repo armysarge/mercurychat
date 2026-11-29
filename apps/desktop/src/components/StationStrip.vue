@@ -31,6 +31,7 @@ import Popover from "./Popover.vue";
 import RigPopover from "./RigPopover.vue";
 import Waterfall from "./Waterfall.vue";
 import { settingsTabRequest } from "../builtin";
+import { summaryLine } from "../errorText";
 
 const { t } = useI18n();
 const props = defineProps<{ now: number }>();
@@ -39,10 +40,6 @@ const open = stripOpen;
 
 // The built-in modem's own state (M5): a sound card to choose, starting, stopped.
 const builtinDetail = computed(() => snapshot.value?.builtinDetail ?? null);
-const lastLine = (s: string) => {
-  const lines = s.split("\n").map((l) => l.trim()).filter(Boolean);
-  return lines.length ? lines[lines.length - 1] : s;
-};
 function openAudio() {
   settingsTabRequest.value = "audio";
   app.page = "settings";
@@ -175,7 +172,7 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
         <div class="status small">
           <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="builtin-note link warn line" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
           <span v-else-if="builtinDetail?.kind === 'startingMercury'" class="builtin-note muted line" role="status">{{ t("strip.startingMercury") }}</span>
-          <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: lastLine(builtinDetail.reason) }) }}</span>
+          <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
           <span v-if="fault" class="chip ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>
           <span v-if="checkOff" class="chip ptt-check-off" :title="t('strip.pttCheckOffTitle')">{{ t("strip.pttCheckOff") }}</span>
           <span v-if="activeProfile && !idle" class="muted idle-only line" :title="t('strip.idleOnly')">{{ t("strip.idleOnly") }}</span>
@@ -213,7 +210,7 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
   <!-- With the panel closed, what needs the operator's eye still shows: a sound card to choose, Mercury stopped, a PTT fault, a refused rig command. -->
   <p v-if="!open && alerting" class="strip-alerts small">
     <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="link warn alert-sound-card" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
-    <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="err line alert-mercury-stopped" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: lastLine(builtinDetail.reason) }) }}</span>
+    <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="err line alert-mercury-stopped" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
     <span v-if="fault" class="chip ptt-fault alert-ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>
     <span v-if="rigUi.error" class="warn line alert-rig-error" role="alert" :title="rigUi.error">{{ rigUi.error }}</span>
   </p>

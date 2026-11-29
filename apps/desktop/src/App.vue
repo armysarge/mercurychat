@@ -23,6 +23,8 @@ import Settings from "./views/Settings.vue";
 import Welcome from "./views/Welcome.vue";
 import Wizard from "./views/Wizard.vue";
 import AppLogo from "./components/AppLogo.vue";
+import MoreDetails from "./components/MoreDetails.vue";
+import { hasMore, summaryLine } from "./errorText";
 import BroadcastDetail from "./components/BroadcastDetail.vue";
 import ContextMenu from "./components/ContextMenu.vue";
 import StationMenu from "./components/StationMenu.vue";
@@ -144,8 +146,16 @@ const banner = computed(() => {
   switch (modemState.value) {
     case "recovering":
       return { tone: "warn", role: "alert", text: t("banner.recovering") };
-    case "faulted":
-      return { tone: "err", role: "alert", text: t("banner.fault", { detail: detail.value ?? t("banner.faultUnknown") }) };
+    case "faulted": {
+      // The first line only; a log tail after it is behind "Details".
+      const d = detail.value ?? "";
+      return {
+        tone: "err",
+        role: "alert",
+        text: t("banner.fault", { detail: d ? summaryLine(d) : t("banner.faultUnknown") }),
+        more: d && hasMore(d) ? d : undefined,
+      };
+    }
     case "draining":
       return detail.value === "aborting"
         ? { tone: "warn", role: "status", text: t("banner.aborting") }
@@ -330,7 +340,10 @@ onUnmounted(() => {
       {{ t("banner.receiveOnlyFailed", { reason: rxError }) }}
       <button class="quiet" @click="rxError = ''">{{ t("banner.dismiss") }}</button>
     </p>
-    <p v-if="banner" :class="['banner', banner.tone]" :role="banner.role">{{ banner.text }}</p>
+    <div v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
+      <span>{{ banner.text }}</span>
+      <MoreDetails v-if="banner.more" :text="banner.more" />
+    </div>
     <p v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">
       {{ b.text }}
       <button v-if="b.canDismiss" class="quiet" @click="dismissRigBanner(b.banner)">{{ t("banner.dismiss") }}</button>
