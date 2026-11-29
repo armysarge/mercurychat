@@ -1,0 +1,184 @@
+# A whole MercuryChat release, built on GitHub (design: docs/superpowers/specs/
+# 2026-11-29-release-workflow-design.md). Started by hand from main:
+#   Actions -> release -> Run workflow.
+# Run it once with "approve" empty: it looks up the newest Mercury and Hamlib
+# releases, prints them and the line to approve them with, and stops. Check them,
+# then run again with that line in "approve". The files come out as the
+# "mercurychat-<version>-release" artifact; nothing is published or tagged.
+# Actions are pinned by commit; the token can only read the repository.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: 'The line a first run printed, e.g. hamlib=4.7.2 mercury=33efac4e3089 (empty: only show the versions)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "FAIL a release is built only from main, not ${GITHUB_REF}" >&2
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Find the newest modem sources and check the approval
+        env:
+          APPROVE: ${{ inputs.approve }}
+        run: |
+          out="$RUNNER_TEMP/resolved"
+          if [ -n "$APPROVE" ]; then
+            bash lab/release/resolve-release.sh "$out" --approve "$APPROVE" < /dev/null
+          else
+            bash lab/release/resolve-release.sh "$out" < /dev/null
+          fi
+          cp lab/release/approved-modem.txt "$out/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: resolved
+          path: ${{ runner.temp }}/resolved/
+          retention-days: 1
+
+  modem:
+    needs: resolve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: resolved
+          path: ${{ runner.temp }}/resolved
+      - name: Build the modem images
+        run: |
+          docker build -q -f lab/docker/Dockerfile.bundle -t mercurychat-bundle:jammy lab/docker
+          docker build -q -f lab/docker/Dockerfile -t mercurychat-lab:m0 lab/docker
+      - name: Build the modem (Mercury and Hamlib) for Linux and Windows
+        run: |
+          out="$RUNNER_TEMP/modem"; mkdir -p "$out"
+          M=(-v "$PWD/lab/docker:/scripts:ro" -v "$PWD/lab:/pins:ro" -v "$PWD/lab/mercury-patches:/patches:ro"
+             -v "$RUNNER_TEMP/resolved:/resolved:ro" -v "$out:/out")
+          docker run --rm "${M[@]}" mercurychat-bundle:jammy bash /scripts/build-bundle.sh --latest linux-amd64
+          docker run --rm "${M[@]}" mercurychat-lab:m0 bash /scripts/build-bundle.sh --latest windows-x64
+          for t in linux-amd64 windows-x64; do test -f "$out/$t/MANIFEST.sha256"; done
+          grep -h "_version=\|^mode=" "$out/linux-amd64/BUILD.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem/
+          retention-days: 1
+
+  windows:
+    needs: modem
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem
+      - name: Build the UI, with the licence list at the modem's versions
+        run: |
+          npm --prefix apps/desktop ci
+          MC_BUNDLE_BUILD="$RUNNER_TEMP/modem/linux-amd64/BUILD.txt" node lab/release/third-party.mjs
+          npm --prefix apps/desktop run build
+      - name: Install the Tauri command line
+        run: cargo install tauri-cli --version 2.12.4 --locked
+      - name: Build the Windows installer (no simulator)
+        run: |
+          wb=$(cygpath -m "$RUNNER_TEMP/modem/windows-x64")
+          MC_BUNDLE_MANIFEST="$wb/MANIFEST.sha256" cargo tauri build --bundles nsis \
+            --config "{\"build\":{\"beforeBuildCommand\":\"\"},\"bundle\":{\"resources\":{\"$wb/\":\"modem/\"}}}" \
+            -- --no-default-features
+      - name: Check the release app
+        run: |
+          if grep -aq "SIM1 station notes" target/release/mercurychat.exe; then
+            echo "FAIL the release app contains the simulator" >&2; exit 1
+          fi
+          cmp target/release/modem/MANIFEST.sha256 "$RUNNER_TEMP/modem/windows-x64/MANIFEST.sha256" \
+            || { echo "FAIL the installer's modem is not the one built" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/windows"
+          cp target/release/bundle/nsis/*.exe THIRD-PARTY.md "$RUNNER_TEMP/windows/"
+          ls -l "$RUNNER_TEMP/windows"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows
+          path: ${{ runner.temp }}/windows/
+          retention-days: 1
+
+  linux:
+    needs: modem
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem
+      - name: Build the UI, with the licence list at the modem's versions
+        run: |
+          npm --prefix apps/desktop ci
+          MC_BUNDLE_BUILD="$RUNNER_TEMP/modem/linux-amd64/BUILD.txt" node lab/release/third-party.mjs
+          npm --prefix apps/desktop run build
+      - name: Build the package images
+        run: |
+          docker build -q -f lab/docker/Dockerfile.app --build-arg ARCH=amd64 -t mercurychat-app-build:amd64 lab/docker
+          docker build -q -f lab/docker/Dockerfile.app-jammy -t mercurychat-app-build:jammy lab/docker
+          docker build -q -f lab/docker/Dockerfile.arch -t mercurychat-arch-build lab/docker
+      - name: Build the .deb and the Arch package (no simulator)
+        run: |
+          out="$RUNNER_TEMP/linux"; mkdir -p "$out"
+          chmod -R a+rX "$RUNNER_TEMP/modem"
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/modem/linux-amd64:/bundle:ro" \
+            -v mc-release-jammy:/build -v mc-release-tools:/tools -v "$out:/out" \
+            mercurychat-app-build:jammy bash /src/lab/release/release-linux.sh
+          deb=$(cd "$out/linux-amd64" && ls *.deb | head -1)
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          docker run --rm -v "$out/linux-amd64:/pkg:ro" -v "$PWD/packaging/arch:/packaging:ro" \
+            -v "$PWD/lab/release:/s:ro" -v "$out:/out" mercurychat-arch-build bash /s/release-arch.sh "$deb" "$version"
+          ls -lR "$out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux
+          path: ${{ runner.temp }}/linux/
+          retention-days: 1
+
+  package:
+    needs: [resolve, modem, windows, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/parts
+      - name: Put the release together, with checksums
+        id: pack
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          p="$RUNNER_TEMP/parts"; out="$RUNNER_TEMP/release/$version"
+          mkdir -p "$out/source"
+          cp "$p"/windows/*.exe "$p/windows/THIRD-PARTY.md" "$out/"
+          cp -r "$p/linux/linux-amd64" "$p/linux/arch" "$out/"
+          git archive --format=zip --prefix="mercurychat-$version/" -o "$out/source/mercurychat-$version-source.zip" HEAD
+          cp "$p"/modem/source/* "$out/source/"
+          cp LICENSE "$p/resolved/approved-modem.txt" "$out/"
+          cp "$p/modem/linux-amd64/BUILD.txt" "$out/BUILD-linux-amd64.txt"
+          cp "$p/modem/windows-x64/BUILD.txt" "$out/BUILD-windows-x64.txt"
+          ( cd "$out" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
+          cat "$out/SHA256SUMS"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mercurychat-${{ steps.pack.outputs.version }}-release
+          path: ${{ runner.temp }}/release/
+          retention-days: 14
