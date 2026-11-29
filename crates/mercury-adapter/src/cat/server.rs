@@ -21,6 +21,11 @@ use tokio::time::Instant;
 /// Hamlib's own reply to `\dump_state` for a dummy rig (4.7.2). Mercury asks
 /// for it when it connects, so it has to be the real thing.
 const DUMP_STATE: &str = include_str!("dump_state.txt");
+/// What rigctld adds to `\dump_state` for a client that asked `\chk_vfo`
+/// first, as Hamlib's own network client (Mercury's) does: `key=value` lines
+/// up to `done`, which that client reads to the end. Ours says only what this
+/// server does: frequency, VFO A, and PTT through the radio.
+const DUMP_STATE_TAIL: &str = include_str!("dump_state_tail.txt");
 
 /// The longest one transmission may last. Mercury's longest is about 33 s
 /// (a 30 s data round with its keying delay and padding).
@@ -81,6 +86,8 @@ pub struct Engine {
     /// last asked to transmit: its leaving unkeys the radio.
     asking: Option<u64>,
     keyed_by: Option<u64>,
+    /// Connections that asked `\chk_vfo`: they get the long `\dump_state`.
+    vfo_checked: std::collections::HashSet<Option<u64>>,
     released: bool,
     limit: Duration,
     /// When the transmission now going on began.
@@ -117,6 +124,7 @@ impl Engine {
             ptt: false,
             asking: None,
             keyed_by: None,
+            vfo_checked: Default::default(),
             released: false,
             limit: TX_LIMIT,
             keyed_since: None,
@@ -251,6 +259,7 @@ impl Engine {
     /// Connection `client` has ended. If it was the last to key the radio and
     /// the radio is still keyed, nobody is left to unkey it.
     fn client_left(&mut self, client: u64) {
+        self.vfo_checked.remove(&Some(client));
         if self.keyed_by != Some(client) {
             return;
         }
@@ -356,8 +365,17 @@ impl Engine {
             },
             "l" | "\\get_level" => err("get_level", ENAVAIL),
             "L" | "\\set_level" => err("set_level", ENAVAIL),
-            "\\chk_vfo" | "chk_vfo" => ok("chk_vfo", &[("ChkVFO", "0".into())]),
-            "\\dump_state" => DUMP_STATE.replace("\r\n", "\n"),
+            "\\chk_vfo" | "chk_vfo" => {
+                self.vfo_checked.insert(self.asking);
+                ok("chk_vfo", &[("ChkVFO", "0".into())])
+            }
+            "\\dump_state" => {
+                let mut s = DUMP_STATE.replace("\r\n", "\n");
+                if self.vfo_checked.contains(&self.asking) {
+                    s.push_str(&DUMP_STATE_TAIL.replace("\r\n", "\n"));
+                }
+                s
+            }
             "\\dump_caps" => self.dump_caps(),
             other => err(other.trim_start_matches('\\'), -4),
         })
@@ -683,7 +701,30 @@ mod tests {
         let s = e.answer("\\dump_state").unwrap();
         assert!(s.starts_with("1\n1\n0\n"), "{s:?}");
         assert!(!s.contains('\r'));
+        assert!(!s.contains("done"), "a client that never asked \\chk_vfo gets the short form, as from rigctld");
         assert_eq!(e.answer("\\chk_vfo").unwrap(), "0\n");
+    }
+
+    /// Hamlib's network client (Mercury's) asks `\chk_vfo` first and then
+    /// reads `\dump_state` up to `done`; rigctld only adds that part for such
+    /// clients. Without it Hamlib waits 20 s and gives up.
+    #[test]
+    fn dump_state_after_chk_vfo_ends_with_done() {
+        let (mut e, _) = icom();
+        e.asking = Some(7);
+        assert_eq!(e.answer("\\chk_vfo").unwrap(), "0\n");
+        let s = e.answer("\\dump_state").unwrap();
+        assert!(s.starts_with(&DUMP_STATE.replace("\r\n", "\n")), "{s:?}");
+        assert!(s.ends_with("\ndone\n"), "{s:?}");
+        assert!(s.contains("\nptt_type=0x1\n"), "keyed through CAT: {s:?}");
+        assert!(!s.contains('\r'));
+        // Another connection that did not ask gets the short form.
+        e.asking = Some(8);
+        assert!(!e.answer("\\dump_state").unwrap().contains("done"));
+        // Once the first has gone, a new one with its number starts again.
+        e.client_left(7);
+        e.asking = Some(7);
+        assert!(!e.answer("\\dump_state").unwrap().contains("done"));
     }
 
     #[test]

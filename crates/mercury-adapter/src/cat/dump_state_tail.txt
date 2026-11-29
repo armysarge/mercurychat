@@ -1,0 +1,16 @@
+vfo_ops=0x0
+ptt_type=0x1
+targetable_vfo=0x0
+has_set_vfo=0
+has_get_vfo=1
+has_set_freq=1
+has_get_freq=1
+has_set_conf=0
+has_get_conf=0
+has_power2mW=0
+has_mW2power=0
+has_get_ant=0
+has_set_ant=0
+timeout=0
+rig_model=1
+done
