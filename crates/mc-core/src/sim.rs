@@ -245,7 +245,7 @@ pub type Received = (String, ObjectId, String);
 /// A headless MercuryChat peer (the simulator's SIM1, and `m0-client peer`
 /// in the real-Mercury labs): answer every call and run the session. Each
 /// new chat is reported on `received` once it has been stored (its receipt
-/// is already on the way); with `echo`, it is answered with `echo: {text}`.
+/// is already on the way); with `echo`, the same text is sent back.
 /// Returns when the modem's control connection is gone.
 pub async fn serve_peer(peer: Station, echo: bool, received: Option<mpsc::UnboundedSender<Received>>) {
     serve_peer_with(peer, echo, received, false).await
@@ -328,7 +328,7 @@ pub async fn serve_peer_with(
                     }
                     if echo {
                         let _ = cmd_tx
-                            .send(SessionCommand::SendChat { id: ObjectId::random(), text: format!("echo: {text}") })
+                            .send(SessionCommand::SendChat { id: ObjectId::random(), text: text.clone() })
                             .await;
                     }
                 }
