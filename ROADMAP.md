@@ -15,6 +15,8 @@ MercuryChat is an early alpha. Nothing is released yet and it has not been teste
 - **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or MercuryChat's own CAT control with importable command files. PTT is cross-checked against the modem.
 - **Operator extras:** QSY proposals, SNR and station information requests, and extended beacons.
 - **Files:** consent before receiving, compression, photo shrinking and a checksum on every received file.
+- **Live readings:** SNR, transmit or receive, queued bytes, throughput, audio health and the radio's frequency.
+- **Languages:** English, Spanish, French and Brazilian Portuguese.
 - **Packaging:** a built-in Mercury modem, a first-run wizard, a diagnostics file, a Windows installer, and `.deb` and Arch packages.
 
 ## Before the public beta
@@ -51,3 +53,15 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 ## After everything above
 
 - **Games over the air:** turn-based games between two stations, such as tic-tac-toe, battleships and chess.
+
+## Ideas, not yet scheduled
+
+Each would need a place in the order above before work starts.
+
+- **Typing indicator:** see when the other station is typing. It costs airtime, so it would be sparing and could be turned off.
+- **Chat sounds and emoji:** short sounds and emoji reactions in chat.
+- **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
+- **Spell check** as you type.
+- **UI modes:** Simple, Advanced and EmComm layouts.
+- **Link check (ping):** test that a station can be reached before starting a QSO.
+- **More languages:** at least 10 in total.
