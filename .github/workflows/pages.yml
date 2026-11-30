@@ -1,10 +1,11 @@
-# The website, mercurychat.armysarge.co.za, from site/. It runs when site/
-# changes on main, or by hand. The page fetches stars, releases, commits and
-# screenshots from GitHub in the visitor's browser, so it stays current
-# without a new deploy. Actions are pinned by commit.
+# The website, https://armysarge.github.io/mercurychat/, from site/. It runs
+# when site/ changes on main, or by hand. The page fetches stars, releases,
+# release notes and screenshots from GitHub in the visitor's browser, so it
+# stays current without a new deploy. Actions are pinned by commit.
 #
-# One-time setup: Settings -> Pages -> Source: GitHub Actions, then a DNS CNAME
-# record for mercurychat.armysarge.co.za pointing at armysarge.github.io.
+# One-time setup: Settings -> Pages -> Source: GitHub Actions. For a custom
+# domain, set it there (a CNAME file is ignored by this kind of deploy) and
+# point a DNS CNAME record at armysarge.github.io.
 name: pages
 on:
   push:
