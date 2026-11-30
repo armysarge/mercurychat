@@ -685,17 +685,13 @@ mod tests {
     #[test]
     fn keying_puts_the_radio_in_usb_data_first() {
         let (mut e, log) = icom();
-        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0
-");
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0\n");
         let sent = log.lock().unwrap().sent.clone();
         let n = sent.len();
         assert_eq!(sent[n - 2..], [hex_bytes("FEFE94E02600010101FD"), hex_bytes("FEFE94E01C0001FD")]);
-        assert_eq!(e.answer("m").unwrap(), "PKTUSB
-0
-");
+        assert_eq!(e.answer("m").unwrap(), "PKTUSB\n0\n");
         // Keyed already: asking again does not send the mode again.
-        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0
-");
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0\n");
         assert_eq!(log.lock().unwrap().sent.len(), n + 1);
     }
 
