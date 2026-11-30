@@ -15,7 +15,16 @@ test("every workflow limits its token to reading the repository", () => {
     const block = text.match(/^permissions:\n((?:[ \t]+.*\n)+)/m);
     assert.ok(block, `${name}: no top-level permissions block`);
     assert.equal(block[1].trim(), "contents: read", name);
-    assert.equal(text.match(/^\s*permissions\s*:/gm).length, 1, `${name}: a job overrides the permissions`);
+    const overrides = text.match(/^\s*permissions\s*:/gm).length - 1;
+    if (name === "pages.yml") {
+      // The one exception: the Pages deploy job publishes the site.
+      const job = text.match(/^ {4}permissions:\n((?: {6}.*\n)+)/m);
+      assert.ok(job && overrides === 1, `${name}: only the deploy job may add permissions`);
+      const granted = job[1].split("\n").map((l) => l.trim()).filter(Boolean);
+      assert.deepEqual(granted, ["contents: read", "pages: write", "id-token: write"], name);
+    } else {
+      assert.equal(overrides, 0, `${name}: a job overrides the permissions`);
+    }
   }
 });
 
