@@ -1,4 +1,84 @@
-# Radios that ship with MercuryChat, written from the makers' published CAT manuals.
+# Radios that ship with MercuryChat, written from the makers' published CAT
+# manuals and checked against Hamlib 4.7.2's drivers for the same radios.
+# Only the Icom IC-7300 has been tried on a real radio so far.
+# Icom radios use their factory CI-V address; if yours was changed, import a
+# copy of the radio with the new address in place of the second byte pair
+# after FEFE (94 for the IC-7300).
+
+[Icom IC-705]
+encoding      = hex
+ptt_on        = FEFEA4E01C0001FD
+ptt_off       = FEFEA4E01C0000FD
+mode_usb      = FEFEA4E02600010001FD
+mode_usb_data = FEFEA4E02600010101FD
+mode_lsb      = FEFEA4E02600000001FD
+mode_lsb_data = FEFEA4E02600000101FD
+mode_fm       = FEFEA4E02600050001FD
+mode_am       = FEFEA4E02600020001FD
+mode_cw       = FEFEA4E02600030001FD
+set_freq      = FEFEA4E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEA4E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+# The IC-7000 has no data mode: use USB.
+[Icom IC-7000]
+encoding    = hex
+ptt_on      = FEFE70E01C0001FD
+ptt_off     = FEFE70E01C0000FD
+mode_usb    = FEFE70E00601FD
+mode_lsb    = FEFE70E00600FD
+mode_fm     = FEFE70E00605FD
+mode_am     = FEFE70E00602FD
+mode_cw     = FEFE70E00603FD
+set_freq    = FEFE70E005{}FD
+freq_coding = bcd
+freq_digits = 10
+read_freq   = FEFE70E003FD
+read_len    = 22
+read_start  = 10
+read_digits = 10
+
+[Icom IC-7100]
+encoding      = hex
+ptt_on        = FEFE88E01C0001FD
+ptt_off       = FEFE88E01C0000FD
+mode_usb      = FEFE88E0060101FD,FEFE88E01A060000FD
+mode_usb_data = FEFE88E0060101FD,FEFE88E01A060101FD
+mode_lsb      = FEFE88E0060001FD,FEFE88E01A060000FD
+mode_lsb_data = FEFE88E0060001FD,FEFE88E01A060101FD
+mode_fm       = FEFE88E0060501FD,FEFE88E01A060000FD
+mode_am       = FEFE88E0060201FD,FEFE88E01A060000FD
+mode_cw       = FEFE88E0060301FD
+set_freq      = FEFE88E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE88E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7200]
+encoding      = hex
+ptt_on        = FEFE76E01C0001FD
+ptt_off       = FEFE76E01C0000FD
+mode_usb      = FEFE76E0060101FD,FEFE76E01A040000FD
+mode_usb_data = FEFE76E0060101FD,FEFE76E01A040101FD
+mode_lsb      = FEFE76E0060001FD,FEFE76E01A040000FD
+mode_lsb_data = FEFE76E0060001FD,FEFE76E01A040101FD
+mode_fm       = FEFE76E0060501FD,FEFE76E01A040000FD
+mode_am       = FEFE76E0060201FD,FEFE76E01A040000FD
+mode_cw       = FEFE76E0060301FD
+set_freq      = FEFE76E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE76E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
 
 [Icom IC-7300]
 encoding      = hex
@@ -19,24 +99,251 @@ read_len      = 22
 read_start    = 10
 read_digits   = 10
 
-[Yaesu FT-991A]
+[Icom IC-7300MK2]
+encoding      = hex
+ptt_on        = FEFEB6E01C0001FD
+ptt_off       = FEFEB6E01C0000FD
+mode_usb      = FEFEB6E02600010001FD
+mode_usb_data = FEFEB6E02600010101FD
+mode_lsb      = FEFEB6E02600000001FD
+mode_lsb_data = FEFEB6E02600000101FD
+mode_fm       = FEFEB6E02600050001FD
+mode_am       = FEFEB6E02600020001FD
+mode_cw       = FEFEB6E02600030001FD
+set_freq      = FEFEB6E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEB6E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7410]
+encoding      = hex
+ptt_on        = FEFE80E01C0001FD
+ptt_off       = FEFE80E01C0000FD
+mode_usb      = FEFE80E0060101FD,FEFE80E01A060000FD
+mode_usb_data = FEFE80E0060101FD,FEFE80E01A060101FD
+mode_lsb      = FEFE80E0060001FD,FEFE80E01A060000FD
+mode_lsb_data = FEFE80E0060001FD,FEFE80E01A060101FD
+mode_fm       = FEFE80E0060501FD,FEFE80E01A060000FD
+mode_am       = FEFE80E0060201FD,FEFE80E01A060000FD
+mode_cw       = FEFE80E0060301FD
+set_freq      = FEFE80E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE80E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7600]
+encoding      = hex
+ptt_on        = FEFE7AE01C0001FD
+ptt_off       = FEFE7AE01C0000FD
+mode_usb      = FEFE7AE0060101FD,FEFE7AE01A060000FD
+mode_usb_data = FEFE7AE0060101FD,FEFE7AE01A060101FD
+mode_lsb      = FEFE7AE0060001FD,FEFE7AE01A060000FD
+mode_lsb_data = FEFE7AE0060001FD,FEFE7AE01A060101FD
+mode_fm       = FEFE7AE0060501FD,FEFE7AE01A060000FD
+mode_am       = FEFE7AE0060201FD,FEFE7AE01A060000FD
+mode_cw       = FEFE7AE0060301FD
+set_freq      = FEFE7AE005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE7AE003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7610]
+encoding      = hex
+ptt_on        = FEFE98E01C0001FD
+ptt_off       = FEFE98E01C0000FD
+mode_usb      = FEFE98E02600010001FD
+mode_usb_data = FEFE98E02600010101FD
+mode_lsb      = FEFE98E02600000001FD
+mode_lsb_data = FEFE98E02600000101FD
+mode_fm       = FEFE98E02600050001FD
+mode_am       = FEFE98E02600020001FD
+mode_cw       = FEFE98E02600030001FD
+set_freq      = FEFE98E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE98E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7760]
+encoding      = hex
+ptt_on        = FEFEB2E01C0001FD
+ptt_off       = FEFEB2E01C0000FD
+mode_usb      = FEFEB2E02600010001FD
+mode_usb_data = FEFEB2E02600010101FD
+mode_lsb      = FEFEB2E02600000001FD
+mode_lsb_data = FEFEB2E02600000101FD
+mode_fm       = FEFEB2E02600050001FD
+mode_am       = FEFEB2E02600020001FD
+mode_cw       = FEFEB2E02600030001FD
+set_freq      = FEFEB2E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEB2E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-7850/7851]
+encoding      = hex
+ptt_on        = FEFE8EE01C0001FD
+ptt_off       = FEFE8EE01C0000FD
+mode_usb      = FEFE8EE02600010001FD
+mode_usb_data = FEFE8EE02600010101FD
+mode_lsb      = FEFE8EE02600000001FD
+mode_lsb_data = FEFE8EE02600000101FD
+mode_fm       = FEFE8EE02600050001FD
+mode_am       = FEFE8EE02600020001FD
+mode_cw       = FEFE8EE02600030001FD
+set_freq      = FEFE8EE005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE8EE003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-9100]
+encoding      = hex
+ptt_on        = FEFE7CE01C0001FD
+ptt_off       = FEFE7CE01C0000FD
+mode_usb      = FEFE7CE0060101FD,FEFE7CE01A060000FD
+mode_usb_data = FEFE7CE0060101FD,FEFE7CE01A060101FD
+mode_lsb      = FEFE7CE0060001FD,FEFE7CE01A060000FD
+mode_lsb_data = FEFE7CE0060001FD,FEFE7CE01A060101FD
+mode_fm       = FEFE7CE0060501FD,FEFE7CE01A060000FD
+mode_am       = FEFE7CE0060201FD,FEFE7CE01A060000FD
+mode_cw       = FEFE7CE0060301FD
+set_freq      = FEFE7CE005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFE7CE003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Icom IC-9700]
+encoding      = hex
+ptt_on        = FEFEA2E01C0001FD
+ptt_off       = FEFEA2E01C0000FD
+mode_usb      = FEFEA2E02600010001FD
+mode_usb_data = FEFEA2E02600010101FD
+mode_lsb      = FEFEA2E02600000001FD
+mode_lsb_data = FEFEA2E02600000101FD
+mode_fm       = FEFEA2E02600050001FD
+mode_am       = FEFEA2E02600020001FD
+mode_cw       = FEFEA2E02600030001FD
+set_freq      = FEFEA2E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEA2E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Elecraft K3/K3S]
 encoding      = text
-ptt_on        = TX1;
-ptt_off       = TX0;
-mode_usb      = MD02;
-mode_usb_data = MD0C;
-mode_lsb      = MD01;
-mode_lsb_data = MD08;
-mode_fm       = MD04;
-mode_am       = MD05;
-mode_cw       = MD03;
+ptt_on        = TX;
+ptt_off       = RX;
+mode_usb      = MD2;
+mode_usb_data = MD6;,DT0;
+mode_lsb      = MD1;
+mode_lsb_data = MD9;,DT0;
+mode_fm       = MD4;
+mode_am       = MD5;
+mode_cw       = MD3;
 set_freq      = FA{};
 freq_coding   = text
-freq_digits   = 9
+freq_digits   = 11
 read_freq     = FA;
-read_len      = 12
+read_len      = 14
 read_start    = 2
-read_digits   = 9
+read_digits   = 11
+
+[Elecraft K4]
+encoding      = text
+ptt_on        = TX;
+ptt_off       = RX;
+mode_usb      = MD2;
+mode_usb_data = MD6;,DT0;
+mode_lsb      = MD1;
+mode_lsb_data = MD9;,DT0;
+mode_fm       = MD4;
+mode_am       = MD5;
+mode_cw       = MD3;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 11
+read_freq     = FA;
+read_len      = 14
+read_start    = 2
+read_digits   = 11
+
+[Elecraft KX2/KX3]
+encoding      = text
+ptt_on        = TX;
+ptt_off       = RX;
+mode_usb      = MD2;
+mode_usb_data = MD6;,DT0;
+mode_lsb      = MD1;
+mode_lsb_data = MD9;,DT0;
+mode_fm       = MD4;
+mode_am       = MD5;
+mode_cw       = MD3;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 11
+read_freq     = FA;
+read_len      = 14
+read_start    = 2
+read_digits   = 11
+
+[FlexRadio 6000 series (SmartSDR CAT)]
+encoding      = text
+ptt_on        = TX;
+ptt_off       = RX;
+mode_usb      = MD2;
+mode_usb_data = MD9;
+mode_lsb      = MD1;
+mode_lsb_data = MD6;
+mode_fm       = MD4;
+mode_am       = MD5;
+mode_cw       = MD3;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 11
+read_freq     = FA;
+read_len      = 14
+read_start    = 2
+read_digits   = 11
+
+# TX1 keys with the rear ACC2 data audio.
+[Kenwood TS-480]
+encoding    = text
+ptt_on      = TX1;
+ptt_off     = RX;
+mode_usb    = MD2;
+mode_lsb    = MD1;
+mode_fm     = MD4;
+mode_am     = MD5;
+mode_cw     = MD3;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
 
 [Kenwood TS-590S/SG]
 encoding      = text
@@ -56,3 +363,374 @@ read_freq     = FA;
 read_len      = 14
 read_start    = 2
 read_digits   = 11
+
+[Kenwood TS-850]
+encoding    = text
+ptt_on      = TX;
+ptt_off     = RX;
+mode_usb    = MD2;
+mode_lsb    = MD1;
+mode_fm     = MD4;
+mode_am     = MD5;
+mode_cw     = MD3;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
+
+# Set the mode on the radio: the TS-890S sets modes in a way this file cannot describe.
+[Kenwood TS-890S]
+encoding    = text
+ptt_on      = TX1;
+ptt_off     = RX;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
+
+# Needs Kenwood's IF-10 serial interface.
+[Kenwood TS-940]
+encoding    = text
+ptt_on      = TX;
+ptt_off     = RX;
+mode_usb    = MD2;
+mode_lsb    = MD1;
+mode_fm     = MD4;
+mode_am     = MD5;
+mode_cw     = MD3;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
+
+[Kenwood TS-2000]
+encoding    = text
+ptt_on      = VX0;,TX;
+ptt_off     = RX;
+mode_usb    = MD2;
+mode_lsb    = MD1;
+mode_fm     = MD4;
+mode_am     = MD5;
+mode_cw     = MD3;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
+
+[Lab599 TX-500]
+encoding    = text
+ptt_on      = TX;
+ptt_off     = RX;
+mode_usb    = MD2;
+mode_lsb    = MD1;
+mode_fm     = MD4;
+mode_am     = MD5;
+mode_cw     = MD3;
+set_freq    = FA{};
+freq_coding = text
+freq_digits = 11
+read_freq   = FA;
+read_len    = 14
+read_start  = 2
+read_digits = 11
+
+# Uses the G90's default CI-V address (A4).
+[Xiegu G90]
+encoding      = hex
+ptt_on        = FEFEA4E01C0001FD
+ptt_off       = FEFEA4E01C0000FD
+mode_usb      = FEFEA4E0060101FD,FEFEA4E01A060000FD
+mode_usb_data = FEFEA4E0060101FD,FEFEA4E01A060101FD
+mode_lsb      = FEFEA4E0060001FD,FEFEA4E01A060000FD
+mode_lsb_data = FEFEA4E0060001FD,FEFEA4E01A060101FD
+mode_fm       = FEFEA4E0060501FD,FEFEA4E01A060000FD
+mode_am       = FEFEA4E0060201FD,FEFEA4E01A060000FD
+mode_cw       = FEFEA4E0060301FD
+set_freq      = FEFEA4E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEA4E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+[Xiegu X6100]
+encoding      = hex
+ptt_on        = FEFEA4E01C0001FD
+ptt_off       = FEFEA4E01C0000FD
+mode_usb      = FEFEA4E0060101FD,FEFEA4E01A060000FD
+mode_usb_data = FEFEA4E0060101FD,FEFEA4E01A060101FD
+mode_lsb      = FEFEA4E0060001FD,FEFEA4E01A060000FD
+mode_lsb_data = FEFEA4E0060001FD,FEFEA4E01A060101FD
+mode_fm       = FEFEA4E0060501FD,FEFEA4E01A060000FD
+mode_am       = FEFEA4E0060201FD,FEFEA4E01A060000FD
+mode_cw       = FEFEA4E0060301FD
+set_freq      = FEFEA4E005{}FD
+freq_coding   = bcd
+freq_digits   = 10
+read_freq     = FEFEA4E003FD
+read_len      = 22
+read_start    = 10
+read_digits   = 10
+
+# Data USB is the DIG mode: set the radio's DIG mode to USER-U.
+[Yaesu FT-817/818]
+encoding      = hex
+ptt_on        = 0000000008
+ptt_off       = 0000000088
+mode_usb      = 0100000007
+mode_usb_data = 0A00000007
+mode_lsb      = 0000000007
+mode_fm       = 0800000007
+mode_am       = 0400000007
+mode_cw       = 0200000007
+set_freq      = {}01
+freq_coding   = bcd-be
+freq_digits   = 8
+freq_step_hz  = 10
+read_freq     = 0000000003
+read_len      = 10
+read_start    = 0
+read_digits   = 8
+
+# Data USB is the DIG mode: set the radio's DIG mode to USER-U.
+[Yaesu FT-857/857D]
+encoding      = hex
+ptt_on        = 0000000008
+ptt_off       = 0000000088
+mode_usb      = 0100000007
+mode_usb_data = 0A00000007
+mode_lsb      = 0000000007
+mode_fm       = 0800000007
+mode_am       = 0400000007
+mode_cw       = 0200000007
+set_freq      = {}01
+freq_coding   = bcd-be
+freq_digits   = 8
+freq_step_hz  = 10
+read_freq     = 0000000003
+read_len      = 10
+read_start    = 0
+read_digits   = 8
+
+# Data USB is the DIG mode: set the radio's DIG mode to USER-U.
+[Yaesu FT-897/897D]
+encoding      = hex
+ptt_on        = 0000000008
+ptt_off       = 0000000088
+mode_usb      = 0100000007
+mode_usb_data = 0A00000007
+mode_lsb      = 0000000007
+mode_fm       = 0800000007
+mode_am       = 0400000007
+mode_cw       = 0200000007
+set_freq      = {}01
+freq_coding   = bcd-be
+freq_digits   = 8
+freq_step_hz  = 10
+read_freq     = 0000000003
+read_len      = 10
+read_start    = 0
+read_digits   = 8
+
+[Yaesu FT-450/450D]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 8
+read_freq     = FA;
+read_len      = 11
+read_start    = 2
+read_digits   = 8
+
+[Yaesu FT-710]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 9
+read_freq     = FA;
+read_len      = 12
+read_start    = 2
+read_digits   = 9
+
+[Yaesu FT-891]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 9
+read_freq     = FA;
+read_len      = 12
+read_start    = 2
+read_digits   = 9
+
+[Yaesu FT-950]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 8
+read_freq     = FA;
+read_len      = 11
+read_start    = 2
+read_digits   = 8
+
+[Yaesu FT-991A]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 9
+read_freq     = FA;
+read_len      = 12
+read_start    = 2
+read_digits   = 9
+
+[Yaesu FTdx10]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 9
+read_freq     = FA;
+read_len      = 12
+read_start    = 2
+read_digits   = 9
+
+[Yaesu FTdx101D/MP]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 9
+read_freq     = FA;
+read_len      = 12
+read_start    = 2
+read_digits   = 9
+
+[Yaesu FTdx1200]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 8
+read_freq     = FA;
+read_len      = 11
+read_start    = 2
+read_digits   = 8
+
+[Yaesu FTdx3000]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 8
+read_freq     = FA;
+read_len      = 11
+read_start    = 2
+read_digits   = 8
+
+[Yaesu FTdx5000]
+encoding      = text
+ptt_on        = TX1;
+ptt_off       = TX0;
+mode_usb      = MD02;
+mode_usb_data = MD0C;
+mode_lsb      = MD01;
+mode_lsb_data = MD08;
+mode_fm       = MD04;
+mode_am       = MD05;
+mode_cw       = MD03;
+set_freq      = FA{};
+freq_coding   = text
+freq_digits   = 8
+read_freq     = FA;
+read_len      = 11
+read_start    = 2
+read_digits   = 8

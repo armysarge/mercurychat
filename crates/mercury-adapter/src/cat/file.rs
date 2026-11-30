@@ -499,4 +499,53 @@ PTTOn=FEF
             assert!(!r.ptt_on.is_empty() && !r.ptt_off.is_empty(), "{} has no PTT", r.name);
         }
     }
+
+    /// One radio of each command style sets and reads 14.074 MHz byte for
+    /// byte as its maker's manual (and Hamlib) has it.
+    #[test]
+    fn each_command_style_sets_and_reads_the_frequency() {
+        let all = builtin();
+        let radio = |n: &str| all.iter().find(|r| r.name == n).unwrap_or_else(|| panic!("no {n}")).clone();
+        let hex = |s: &str| hex_to_bytes(s).unwrap();
+
+        // Icom CI-V, least significant byte first, with the reply's echo.
+        let r = radio("Icom IC-705");
+        assert_eq!(r.set_freq_bytes(14_074_000).unwrap(), hex("FEFEA4E0050040071400FD"));
+        assert_eq!(r.parse_freq_reply(&hex("FEFEA4E003FDFEFEE0A4030040071400FD")).unwrap(), 14_074_000);
+        assert_eq!(r.modes["PKTUSB"], vec![hex("FEFEA4E02600010101FD")]);
+        // An older Icom sets the mode, then data on or off.
+        let r = radio("Icom IC-7100");
+        assert_eq!(r.modes["PKTUSB"], vec![hex("FEFE88E0060101FD"), hex("FEFE88E01A060101FD")]);
+        assert_eq!(r.modes["USB"], vec![hex("FEFE88E0060101FD"), hex("FEFE88E01A060000FD")]);
+        assert_eq!(radio("Icom IC-7200").modes["PKTUSB"][1], hex("FEFE76E01A040101FD"));
+        // Yaesu's five-byte commands: tens of Hz, most significant byte first.
+        let r = radio("Yaesu FT-817/818");
+        assert_eq!(r.set_freq_bytes(14_074_000).unwrap(), hex("0140740001"));
+        assert_eq!(r.parse_freq_reply(&hex("0140740001")).unwrap(), 14_074_000);
+        assert_eq!(r.ptt_on, vec![hex("0000000008")]);
+        // Yaesu text, eight digits and nine.
+        let r = radio("Yaesu FT-450/450D");
+        assert_eq!(r.set_freq_bytes(14_074_000).unwrap(), b"FA14074000;");
+        assert_eq!(r.parse_freq_reply(b"FA14074000;").unwrap(), 14_074_000);
+        let r = radio("Yaesu FTdx10");
+        assert_eq!(r.set_freq_bytes(14_074_000).unwrap(), b"FA014074000;");
+        assert_eq!(r.parse_freq_reply(b"FA014074000;").unwrap(), 14_074_000);
+        // Kenwood text, eleven digits; Elecraft data mode is two commands.
+        let r = radio("Kenwood TS-2000");
+        assert_eq!(r.set_freq_bytes(14_074_000).unwrap(), b"FA00014074000;");
+        assert_eq!(r.parse_freq_reply(b"FA00014074000;").unwrap(), 14_074_000);
+        assert_eq!(r.ptt_on, vec![b"VX0;".to_vec(), b"TX;".to_vec()]);
+        assert_eq!(radio("Elecraft K3/K3S").modes["PKTUSB"], vec![b"MD6;".to_vec(), b"DT0;".to_vec()]);
+        assert!(radio("Kenwood TS-890S").modes.is_empty(), "the TS-890S mode is set on the radio");
+    }
+
+    /// No two built-in radios share a name (the list shows names).
+    #[test]
+    fn built_in_names_are_unique() {
+        let mut names: Vec<String> = builtin().into_iter().map(|r| r.name).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n);
+    }
 }
