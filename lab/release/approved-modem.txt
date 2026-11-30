@@ -6,3 +6,4 @@
 # The first two are the lab pins (lab/hamlib-pin.env, lab/mercury-pin.env).
 hamlib 4.7.2 ae1fcf2dbc80ea0786ea8f047b09399c3f7737d1930442f61a031708ed33e88f
 mercury v1.9.25 33efac4e3089f64f493fde1232b8e96305d15185
+mercury v1.9.26 834d91bbd9380d93fdac29039cb1591a2d5d7859
