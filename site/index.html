@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -48,7 +48,7 @@
           <li><a href="#how">How it works</a></li>
           <li><a href="#features">Features</a></li>
           <li><a href="#box">What's inside</a></li>
-          <li><a href="#new">What's new</a></li>
+          <li><a href="#download">Download</a></li>
           <li><a href="#roadmap">Roadmap</a></li>
         </ul>
       </nav>
@@ -76,28 +76,21 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="dot-live" aria-hidden="true"></span> Early alpha · in active development</p>
         <h1 id="hero-title" class="split">Chat over <em>HF&nbsp;radio.</em></h1>
-        <p class="lead reveal">Open-source messaging for Windows and Linux, powered by the Mercury HF modem.</p>
+        <p class="lead reveal">Free keyboard-to-keyboard messaging for amateur radio. Chat with other stations over HF, as easily as any chat app on your phone.</p>
         <ul class="checks hero-checks reveal">
-          <li>Free and open source, GPL-3.0</li>
+          <li>Free and open source</li>
+          <li>Powered by Mercury, the open HF modem</li>
           <li>Radio to radio, no internet needed</li>
-          <li>Mercury modem and Hamlib built in</li>
+          <li>Everything included in one install</li>
         </ul>
         <div class="cta reveal">
           <a class="btn btn-primary magnetic" id="hero-download" href="#download">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
             <span class="btn-text">Download</span>
           </a>
-          <div class="cmd">
-            <span class="cmd-label">or build it from source:</span>
-            <span class="cmd-box">
-              <code id="clone-cmd">git clone https://github.com/armysarge/mercurychat</code>
-              <button class="copy" type="button" data-copy="#clone-cmd" aria-label="Copy the git clone command">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>
-              </button>
-            </span>
-          </div>
+          <a class="btn btn-ghost" href="#how">See how it works</a>
         </div>
-        <p class="version reveal" id="hero-version">Windows · Ubuntu 22.04 / 24.04 · Debian 12 · Arch</p>
+        <p class="version reveal" id="hero-version">Windows and Linux · Mac and Android after 1.0</p>
       </div>
 
       <div class="hero-shot reveal" id="hero-shot">
@@ -119,11 +112,9 @@
         <span>Live from <a href="https://github.com/armysarge/mercurychat" rel="noopener">github.com/armysarge/mercurychat</a></span>
       </div>
       <dl class="stats-grid">
-        <div class="stat reveal"><dt>Stars</dt><dd data-stat="stars" data-count>–</dd></div>
-        <div class="stat reveal"><dt>Forks</dt><dd data-stat="forks" data-count>–</dd></div>
-        <div class="stat reveal"><dt>Open issues</dt><dd data-stat="issues" data-count>–</dd></div>
-        <div class="stat reveal"><dt>Last commit</dt><dd data-stat="pushed">–</dd></div>
-        <div class="stat reveal"><dt>Latest release</dt><dd data-stat="release">–</dd></div>
+        <div class="stat reveal"><dt>Stars on GitHub</dt><dd data-stat="stars" data-count>–</dd></div>
+        <div class="stat reveal"><dt>Last updated</dt><dd data-stat="pushed">–</dd></div>
+        <div class="stat reveal"><dt>Latest version</dt><dd data-stat="release">–</dd></div>
       </dl>
     </section>
 
@@ -137,10 +128,10 @@
 
       <div class="how-grid">
         <ol class="path reveal" id="signal-path">
-          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/></svg></span><div><h3>You type</h3><p>The composer is always ready. Messages wait in a saved outbox until the link is up.</p></div></li>
-          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span><div><h3>Mercury modulates</h3><p>The open-source Mercury HF modem turns the message into audio. Use the built-in one or your own.</p></div></li>
-          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 21h8M5 8a8 8 0 0 1 14 0M8 10.5a4.5 4.5 0 0 1 8 0"/><circle cx="12" cy="13" r="1.4"/></svg></span><div><h3>Your radio transmits</h3><p>Rig control keys the radio through Hamlib, FLRig or built-in CAT commands.</p></div></li>
-          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h3>They confirm</h3><p>The other station's MercuryChat sends back a delivery receipt. Nothing is marked delivered on a guess.</p></div></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/></svg></span><div><h3>You type</h3><p>Write a message like in any chat app. It waits in your outbox until you're connected.</p></div></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span><div><h3>It becomes sound</h3><p>The free Mercury HF modem, built in, turns your message into audio for the radio.</p></div></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 21h8M5 8a8 8 0 0 1 14 0M8 10.5a4.5 4.5 0 0 1 8 0"/><circle cx="12" cy="13" r="1.4"/></svg></span><div><h3>Your radio sends it</h3><p>MercuryChat keys your radio and sets the frequency for you.</p></div></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h3>They confirm</h3><p>The other station sends back a receipt, so you know your message arrived.</p></div></li>
         </ol>
 
         <div class="chat-demo reveal" aria-label="An example conversation between N0CALL and the simulator station SIM1">
@@ -175,6 +166,41 @@
       </div>
     </section>
 
+    <!-- MERCURY MODEM -->
+    <section class="mercury" id="mercury" aria-labelledby="mercury-title">
+      <div class="mercury-grid">
+        <div class="mercury-head">
+          <p class="kicker reveal">The modem</p>
+          <h2 id="mercury-title" class="reveal">Powered by Mercury. <em>Open to every ham.</em></h2>
+          <p class="sub reveal">Mercury is a free, open-source HF modem from the Rhizomatica project, and it's the open modem many hams have been waiting for. MercuryChat builds it in, so it works from the first run.</p>
+          <div class="wave reveal" aria-hidden="true">
+            <svg viewBox="0 0 600 80" preserveAspectRatio="none">
+              <path class="w1" d="M0 40 Q 25 10 50 40 T 100 40 T 150 40 T 200 40 T 250 40 T 300 40 T 350 40 T 400 40 T 450 40 T 500 40 T 550 40 T 600 40"/>
+              <path class="w2" d="M0 40 Q 25 64 50 40 T 100 40 T 150 40 T 200 40 T 250 40 T 300 40 T 350 40 T 400 40 T 450 40 T 500 40 T 550 40 T 600 40"/>
+            </svg>
+          </div>
+          <a class="btn btn-ghost reveal" href="https://github.com/Rhizomatica/mercury" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg>
+            Mercury on GitHub
+          </a>
+        </div>
+        <div class="mercury-points">
+          <article class="mpoint reveal">
+            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8H4v-8M2 7h20v5H2ZM12 21V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5ZM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5Z"/></svg></span>
+            <div><h3>Free, for everyone</h3><p>No licence keys to buy and no paid upgrades. Every ham gets the same modem.</p></div>
+          </article>
+          <article class="mpoint reveal">
+            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>
+            <div><h3>Open source</h3><p>Anyone can read the code, see how it works and help make it better. It belongs to the amateur radio community.</p></div>
+          </article>
+          <article class="mpoint reveal">
+            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+            <div><h3>Built right in</h3><p>MercuryChat comes with Mercury installed and set up for you. Already run your own Mercury? Use that instead.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- FEATURES: zig-zag rows -->
     <section class="features" id="features" aria-labelledby="features-title">
       <div class="section-head center">
@@ -194,12 +220,12 @@
         <div class="row-text reveal">
           <span class="row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>
           <h3>Conversations that feel familiar</h3>
-          <p>A chat list, message bubbles and a composer that is always ready, with clear delivery status on every message.</p>
+          <p>A list of your chats, message bubbles and a box to type in. If you've used a chat app on your phone, you already know how it works.</p>
           <ul class="checks">
-            <li>Calls with auto-answer</li>
-            <li>A saved outbox</li>
-            <li>Delivery receipts from the other station</li>
-            <li>After a failure, unconfirmed messages are marked uncertain, never quietly resent</li>
+            <li>Call a station, or let MercuryChat answer for you</li>
+            <li>Messages wait in your outbox until you're connected</li>
+            <li>See when the other station has received each message</li>
+            <li>If the band drops out, you'll know which messages may not have arrived</li>
           </ul>
         </div>
       </div>
@@ -214,14 +240,13 @@
         <div class="row-text reveal">
           <span class="row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.6"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></span>
           <h3>See who's on the band</h3>
-          <p>The station home puts the dial, the bands and everything you've heard on one calm screen.</p>
+          <p>The home screen puts the dial, the bands and every station you've heard on one calm screen.</p>
           <ul class="checks">
-            <li>Call CQ or send an opt-in beacon</li>
-            <li>A heard list with each station's S/N</li>
-            <li>Short broadcasts to every station</li>
-            <li>The latest broadcasts heard, right on the idle screen</li>
+            <li>Call CQ with one click</li>
+            <li>Send a beacon so others know you're on, if you want to</li>
+            <li>See every station you've heard, with a signal report</li>
+            <li>Send a short message to everyone listening</li>
           </ul>
-          <p class="note">No broadcast is ever shown as confirmed received.</p>
         </div>
       </div>
 
@@ -236,12 +261,12 @@
         <div class="row-text reveal">
           <span class="row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
           <h3>Log the QSO without leaving the chat</h3>
-          <p>The QSO record sits beside the conversation and fills in the frequency and band from the rig.</p>
+          <p>The QSO record sits beside the conversation and fills in the frequency and band from your radio.</p>
           <ul class="checks">
-            <li>ADIF 3.1.4 and CSV export</li>
-            <li>QSY proposals, SNR and station info requests</li>
-            <li>Macros, history search and notifications</li>
-            <li>A QSO with no band or frequency is flagged before export</li>
+            <li>Export your log as ADIF for your usual logging program</li>
+            <li>Suggest a frequency change to the other station</li>
+            <li>Macros for the things you send often</li>
+            <li>Search your past conversations</li>
           </ul>
         </div>
       </div>
@@ -250,18 +275,18 @@
         <div class="row-shot reveal">
           <div class="window">
             <div class="window-bar"><i></i><i></i><i></i><span>Settings · Rig</span></div>
-            <img src="https://raw.githubusercontent.com/armysarge/mercurychat/main/design/screenshots/settings-rig.png" alt="Settings, Rig tab: the external rigctld address and a link test with every step passing" width="1500" height="920" loading="lazy">
+            <img src="https://raw.githubusercontent.com/armysarge/mercurychat/main/design/screenshots/settings-rig.png" alt="Settings, Rig tab: the radio connection and a link test with every step passing" width="1500" height="920" loading="lazy">
           </div>
         </div>
         <div class="row-text reveal">
           <span class="row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="15.5" cy="12.5" r="2.5"/><path d="M6 11h4M6 14h4M8 7l6-4"/></svg></span>
-          <h3>Your rig, your way</h3>
-          <p>Use the bundled Hamlib, your own, FLRig, or talk to the radio directly. A link test shows each step passing.</p>
+          <h3>Works with your radio</h3>
+          <p>MercuryChat keys your radio and follows its frequency, so you don't have to.</p>
           <ul class="checks">
-            <li>Bundled or your own Hamlib <code>rigctld</code>, or FLRig</li>
-            <li>Built-in CAT control with importable command files</li>
-            <li>Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included</li>
-            <li>Built-in CAT sends the stop command after 60 s of transmitting</li>
+            <li>Connects through your radio's CAT port, Hamlib or FLRig</li>
+            <li>Ready-made settings for the Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG</li>
+            <li>Add other radios from a command file</li>
+            <li>A one-click test checks the link to your radio</li>
           </ul>
           <div class="freq mono" aria-hidden="true"><span id="freq-readout">14.074.000</span><small>MHz</small></div>
         </div>
@@ -276,13 +301,13 @@
         </div>
         <div class="row-text reveal">
           <span class="row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>
-          <h3>Guided from the first run</h3>
-          <p>A wizard walks you through station, modem, audio and rig, and you decide what your station shares.</p>
+          <h3>Easy to set up</h3>
+          <p>A setup wizard walks you through your station, sound card and radio, one step at a time.</p>
           <ul class="checks">
-            <li>A first-run wizard that picks up again after a restart</li>
-            <li>Built-in Mercury and Hamlib, checked against a SHA-256 manifest before they start</li>
-            <li>Or point it at your own Mercury modem</li>
-            <li>A diagnostics file that never includes your messages or files</li>
+            <li>One install with everything you need, modem included</li>
+            <li>You choose what your station shares with others</li>
+            <li>Bigger text and a light theme if you prefer</li>
+            <li>In English, Spanish, French and Brazilian Portuguese</li>
           </ul>
         </div>
       </div>
@@ -295,13 +320,13 @@
         <h2 id="box-title" class="reveal">Everything for an HF chat station.</h2>
       </div>
       <div class="box-grid">
-        <div class="box-col reveal"><h3>Chat</h3><ul><li>Calls and auto-answer</li><li>Saved outbox</li><li>Delivery receipts</li><li>Uncertain-delivery marking</li><li>Disconnect and abort</li><li>Conversation export as text</li></ul></div>
-        <div class="box-col reveal"><h3>Discovery</h3><ul><li>Call CQ</li><li>Opt-in beacons</li><li>Heard list with S/N</li><li>Broadcasts to all stations</li><li>Latest broadcasts heard</li><li>Busy detector</li></ul></div>
-        <div class="box-col reveal"><h3>Files</h3><ul><li>Accept or decline first</li><li>Compression</li><li>Photos shrunk, metadata removed</li><li>Checksum on every file</li></ul></div>
-        <div class="box-col reveal"><h3>Rig control</h3><ul><li>Hamlib <code>rigctld</code></li><li>FLRig</li><li>Built-in CAT control</li><li>Importable CAT command files</li><li>Link test</li></ul></div>
-        <div class="box-col reveal"><h3>Logging &amp; tools</h3><ul><li>QSO record</li><li>Logbook</li><li>ADIF 3.1.4 and CSV export</li><li>QSY proposals</li><li>SNR and station info requests</li><li>Macros and history search</li></ul></div>
-        <div class="box-col reveal"><h3>Setup</h3><ul><li>Built-in Mercury modem</li><li>Bundled Hamlib</li><li>Your own Mercury</li><li>First-run wizard</li><li>Diagnostics file</li></ul></div>
-        <div class="box-col reveal"><h3>Look &amp; feel</h3><ul><li>Midnight and Daylight themes</li><li>Your own custom themes</li><li>Compact density</li><li>Font scaling</li><li>Keyboard and zoom friendly</li></ul></div>
+        <div class="box-col reveal"><h3>Chat</h3><ul><li>Calls and auto-answer</li><li>Outbox</li><li>Delivery receipts</li><li>Save a chat as text</li></ul></div>
+        <div class="box-col reveal"><h3>On the band</h3><ul><li>Call CQ</li><li>Beacons</li><li>Stations heard, with signal reports</li><li>Messages to everyone</li><li>Listen before transmit</li></ul></div>
+        <div class="box-col reveal"><h3>Files &amp; pictures</h3><ul><li>Send pictures and files</li><li>The other station accepts first</li><li>Photos made smaller for you</li><li>Damaged files are never saved</li></ul></div>
+        <div class="box-col reveal"><h3>Your radio</h3><ul><li>CAT control</li><li>Hamlib</li><li>FLRig</li><li>IC-7300, FT-991A, TS-590S/SG ready</li><li>Radio link test</li></ul></div>
+        <div class="box-col reveal"><h3>Logging</h3><ul><li>QSO record</li><li>Logbook</li><li>ADIF and CSV export</li><li>Frequency change suggestions</li><li>Signal reports on request</li><li>Macros and search</li></ul></div>
+        <div class="box-col reveal"><h3>Setup</h3><ul><li>Mercury modem included</li><li>Setup wizard</li><li>Works with your own Mercury modem too</li><li>Support file for problem reports</li></ul></div>
+        <div class="box-col reveal"><h3>Look &amp; feel</h3><ul><li>Dark and light themes</li><li>Make your own theme</li><li>Bigger text</li><li>Compact layout</li></ul></div>
         <div class="box-col reveal"><h3>Languages</h3><ul><li lang="en">English</li><li lang="es">Español</li><li lang="fr">Français</li><li lang="pt-BR">Português (BR)</li></ul></div>
       </div>
     </section>
@@ -328,7 +353,7 @@
       <div class="section-head center">
         <p class="kicker reveal">Screenshots</p>
         <h2 id="screens-title" class="reveal">Every screen, straight from the repository.</h2>
-        <p class="sub reveal">Taken of the real app by its own CI, and loaded from GitHub, so they update when the app does. Select one to enlarge it.</p>
+        <p class="sub reveal">Real screenshots of the app, kept up to date automatically. Select one to enlarge it.</p>
       </div>
       <ul class="thumbs" id="thumbs" role="list"></ul>
     </section>
@@ -337,30 +362,25 @@
     <section class="status" id="status" aria-labelledby="status-title">
       <div class="section-head center">
         <p class="kicker reveal">Where it stands</p>
-        <h2 id="status-title" class="reveal">Honest about the state of things.</h2>
-        <p class="sub reveal">MercuryChat is early alpha and not ready for on-air use. Interfaces and stored data may still change without notice.</p>
+        <h2 id="status-title" class="reveal">Honest about where it stands.</h2>
+        <p class="sub reveal">MercuryChat is still in its early days and not ready for use on the air yet. Star it on GitHub to follow along.</p>
       </div>
       <div class="status-grid">
         <div class="status-card ok reveal">
-          <h3><span aria-hidden="true">●</span> Built and tested</h3>
+          <h3><span aria-hidden="true">●</span> Done so far</h3>
           <ul>
-            <li>Every beta feature, against a built-in simulator</li>
-            <li>Real Mercury modems over virtual audio</li>
-            <li>Hamlib dummy rigs</li>
-            <li>Keyboard, contrast and zoom checks in both themes</li>
+            <li>Everything planned for the beta is built</li>
+            <li>Tested against a built-in practice station</li>
+            <li>Tested with the real Mercury modem</li>
           </ul>
         </div>
         <div class="status-card wait reveal">
-          <h3><span aria-hidden="true">●</span> Not yet</h3>
+          <h3><span aria-hidden="true">●</span> Still to come</h3>
           <ul>
-            <li>No radio transmissions have been made</li>
-            <li>Rig control has not been tried on a real radio</li>
-            <li>Raspberry Pi testing is still to be done</li>
+            <li>The first contacts on the air</li>
+            <li>Testing with real radios</li>
+            <li>Raspberry Pi support</li>
           </ul>
-        </div>
-        <div class="status-card note reveal">
-          <h3><span aria-hidden="true">!</span> A safety note</h3>
-          <p>Built-in CAT control sends the radio its stop command after 60 seconds of transmitting, but it can't help if the computer freezes, sleeps or MercuryChat crashes. Turn on your radio's own transmit time-out too.</p>
         </div>
       </div>
     </section>
@@ -377,42 +397,58 @@
         <article class="dl-card reveal" data-os="windows">
           <div class="dl-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3ZM11.5 4.4 21 3v8.5h-9.5ZM3 12.5h7.5v7L3 18.5ZM11.5 12.5H21V21l-9.5-1.4Z"/></svg></div>
           <h3>Windows</h3>
-          <p>A per-user installer with the Mercury modem and Hamlib built in.</p>
+          <p>One installer with everything included.</p>
           <div class="dl-files" data-files="windows"><span class="dl-pending">Coming with the public beta</span></div>
         </article>
         <article class="dl-card reveal" data-os="debian">
           <div class="dl-os"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 8.5a4 4 0 1 0 .5 6"/></svg></div>
           <h3>Debian &amp; Ubuntu</h3>
-          <p>A <code>.deb</code> for Ubuntu 22.04 and 24.04 and Debian 12, with the modem.</p>
+          <p>For Ubuntu 22.04 and 24.04 and Debian 12, with everything included.</p>
           <div class="dl-files" data-files="debian"><span class="dl-pending">Coming with the public beta</span></div>
         </article>
         <article class="dl-card reveal" data-os="arch">
           <div class="dl-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 3 21c3-1.8 5.4-2.8 9-2.8s6 1 9 2.8Z"/><path d="M9.5 15.5c1-1.3 4-1.3 5 0"/></svg></div>
           <h3>Arch Linux</h3>
-          <p>An Arch package, <code>mercurychat</code>, with the modem.</p>
+          <p>A package for Arch Linux, with everything included.</p>
           <div class="dl-files" data-files="arch"><span class="dl-pending">Coming with the public beta</span></div>
+        </article>
+      </div>
+
+      <div class="soon-grid">
+        <article class="soon-card reveal" data-os="mac">
+          <div class="dl-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3c.2 1.3-.4 2.6-1.2 3.4-.8.9-2 1.5-3.1 1.4-.2-1.2.4-2.5 1.2-3.3.8-.9 2.1-1.5 3.1-1.5Z"/><path d="M19.8 16.6c-.5 1.1-.8 1.6-1.4 2.6-.9 1.4-2.2 3.1-3.8 3.1-1.4 0-1.8-.9-3.7-.9s-2.4.9-3.8.9c-1.6 0-2.8-1.6-3.7-3-2.5-3.9-2.8-8.4-1.2-10.8C3.3 6.8 5 5.8 6.6 5.8c1.6 0 2.7.9 4 .9s2.1-.9 4-.9c1.4 0 2.9.8 4 2.1-3.5 1.9-2.9 6.9 1.2 8.7Z"/></svg></div>
+          <div>
+            <h3>Mac</h3>
+            <p>Coming after 1.0</p>
+          </div>
+        </article>
+        <article class="soon-card reveal" data-os="android">
+          <div class="dl-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1Z"/><path d="M5 9a7 7 0 0 1 14 0Z"/><path d="M8 3.5 9.5 6M16 3.5 14.5 6M2.5 11v5M21.5 11v5M9 19v2.5M15 19v2.5"/></svg></div>
+          <div>
+            <h3>Android</h3>
+            <p>Coming after 1.0</p>
+          </div>
         </article>
       </div>
 
       <div class="dl-extra reveal" id="dl-extra">
         <a class="btn btn-ghost" id="dl-all" href="https://github.com/armysarge/mercurychat/releases" rel="noopener">All releases on GitHub</a>
-        <a class="btn btn-ghost" href="https://github.com/armysarge/mercurychat/blob/main/docs/DEVELOPING.md" rel="noopener">Build from source</a>
       </div>
-      <p class="fine reveal">Every release carries <code>SHA256SUMS</code>, the GPL-3.0 licence, the third-party list and the source of MercuryChat and the patched modem.</p>
+      <p class="fine reveal">Free and open source, under the GPL licence.</p>
     </section>
 
     <!-- WHAT'S NEW -->
-    <section class="new" id="new" aria-labelledby="new-title">
+    <!-- Shown only once a release is published: its own notes, written for users. -->
+    <section class="new" id="new" aria-labelledby="new-title" hidden>
       <div class="new-grid">
         <div class="new-head">
           <p class="kicker reveal">What's new</p>
-          <h2 id="new-title" class="reveal">Latest changes.</h2>
-          <p class="sub reveal">Straight from the changelog on the main branch.</p>
-          <a class="btn btn-ghost reveal" href="https://github.com/armysarge/mercurychat/blob/main/CHANGELOG.md" rel="noopener">Full changelog</a>
+          <h2 id="new-title" class="reveal">In the latest version.</h2>
+          <a class="btn btn-ghost reveal" id="notes-link" href="https://github.com/armysarge/mercurychat/releases" rel="noopener">Full release notes</a>
         </div>
-        <article class="changelog reveal" id="changelog" aria-live="polite">
-          <h3 id="changelog-title">Loading…</h3>
-          <ul id="changelog-list"><li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li></ul>
+        <article class="changelog reveal">
+          <h3 id="changelog-title"></h3>
+          <ul id="changelog-list"></ul>
         </article>
       </div>
     </section>
@@ -428,17 +464,17 @@
         <li class="reveal now">
           <span class="when">Mid-December 2026</span>
           <h3>Public beta</h3>
-          <p>Windows and Linux: chat, discovery, files, rig control and logging, after a security and optimisation audit and a clean install test on Windows.</p>
+          <p>Chat, calling CQ, files, radio control and logging, for Windows and Linux.</p>
         </li>
         <li class="reveal">
           <span class="when">February 2027</span>
           <h3>1.0</h3>
-          <p>Encryption and signed messages, on-air field testing and Raspberry Pi support.</p>
+          <p>Signed messages, testing on the air and Raspberry Pi support.</p>
         </li>
         <li class="reveal">
           <span class="when">After 1.0</span>
-          <h3>Further out</h3>
-          <p>An animated tour, remote station control and a mobile app, mail and relay, a GPS link with a world map and PSK Reporter, frequency slots and a user manual.</p>
+          <h3>Mac and Android</h3>
+          <p>MercuryChat on the Mac and an Android app, plus remote station control, mail and relay, a world map with PSK Reporter, and a user manual.</p>
         </li>
         <li class="reveal">
           <span class="when">Later</span>
@@ -446,17 +482,6 @@
           <p>Tic-tac-toe, battleships and chess, played across the band.</p>
         </li>
       </ol>
-    </section>
-
-    <!-- ACTIVITY -->
-    <section class="activity" id="activity" aria-labelledby="activity-title">
-      <div class="section-head center">
-        <p class="kicker reveal">Built in the open</p>
-        <h2 id="activity-title" class="reveal">Fresh off the main branch.</h2>
-      </div>
-      <ul class="commits" id="commits">
-        <li class="commit skeleton"></li><li class="commit skeleton"></li><li class="commit skeleton"></li>
-      </ul>
     </section>
 
     <!-- FINAL CTA -->
@@ -504,6 +529,6 @@
     <button class="lb-nav next" type="button" aria-label="Next screenshot">›</button>
   </dialog>
 
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=10" defer></script>
 </body>
 </html>

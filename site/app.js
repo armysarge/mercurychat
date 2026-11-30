@@ -111,22 +111,6 @@
   }, { rootMargin: "-45% 0px -50% 0px" });
   navLinks.forEach((a) => { const s = $(a.getAttribute("href")); if (s) sectionIO.observe(s); });
 
-  /* ---------------- Copy command ---------------- */
-  $$(".copy").forEach((b) => {
-    b.addEventListener("click", async () => {
-      const text = $(b.dataset.copy).textContent.trim();
-      try {
-        await navigator.clipboard.writeText(text);
-        b.classList.add("done");
-        b.setAttribute("aria-label", "Copied");
-        setTimeout(() => { b.classList.remove("done"); b.setAttribute("aria-label", "Copy the git clone command"); }, 1800);
-      } catch (e) {
-        const r = document.createRange(); r.selectNodeContents($(b.dataset.copy));
-        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      }
-    });
-  });
-
   /* ---------------- Waterfall ---------------- */
   (() => {
     const canvas = $("#waterfall");
@@ -368,94 +352,49 @@
   // Repository numbers.
   gh("").then((r) => {
     setStat("stars", r.stargazers_count);
-    setStat("forks", r.forks_count);
-    setStat("issues", r.open_issues_count);
+    setStat("pushed", rel(r.pushed_at), true);
     $(".star-pill").setAttribute("aria-label", `Star MercuryChat on GitHub (${r.stargazers_count.toLocaleString()} stars)`);
   }).catch(() => {
-    $$('[data-stat="stars"],[data-stat="forks"],[data-stat="issues"]').forEach((el) => { el.textContent = "—"; });
+    $$('[data-stat="stars"],[data-stat="pushed"]').forEach((el) => { el.textContent = "—"; });
   });
 
-  // Commits.
-  gh("/commits?per_page=20").then((list) => {
-    const ul = $("#commits");
-    ul.textContent = "";
-    if (list[0]) setStat("pushed", rel(list[0].commit.committer.date), true);
-    list.filter((c) => !HIDDEN.test(c.commit.message)).slice(0, 6).forEach((c, i) => {
-      const li = document.createElement("li");
-      li.className = "commit reveal";
-      li.style.setProperty("--d", i * 0.05 + "s");
-      const a = document.createElement("a");
-      a.href = c.html_url; a.rel = "noopener";
-      const sha = document.createElement("span"); sha.className = "sha"; sha.textContent = c.sha.slice(0, 7);
-      const msg = document.createElement("span"); msg.className = "msg"; msg.textContent = c.commit.message.split("\n")[0];
-      const when = document.createElement("time"); when.className = "when";
-      when.dateTime = c.commit.committer.date; when.textContent = rel(c.commit.committer.date);
-      a.append(sha, msg, when);
-      li.appendChild(a);
-      ul.appendChild(li);
-    });
-    observeReveals(ul);
-  }).catch(() => {
-    const ul = $("#commits");
-    ul.textContent = "";
-    const li = document.createElement("li"); li.className = "commit";
-    const a = document.createElement("a"); a.href = "https://github.com/" + REPO + "/commits/main"; a.rel = "noopener";
-    a.append(Object.assign(document.createElement("span"), { className: "sha", textContent: "main" }),
-      Object.assign(document.createElement("span"), { className: "msg", textContent: "See the latest commits on GitHub" }),
-      Object.assign(document.createElement("span"), { className: "when", textContent: "→" }));
-    li.appendChild(a); ul.appendChild(li);
-    setStat("pushed", "—");
-  });
-
-  // Changelog: the newest section of CHANGELOG.md on main.
-  (() => {
-    const title = $("#changelog-title");
-    const list = $("#changelog-list");
+  // Release notes: the latest release's own notes, written for users.
+  const showNotes = (relse) => {
     const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const shorten = (s, max) => {
-      if (s.length <= max) return s;
-      const cut = s.slice(0, max);
-      const dot = cut.lastIndexOf(". ");
-      let out = dot > max * 0.4 ? cut.slice(0, dot + 1) : cut.replace(/\s+\S*$/, "") + "…";
-      if ((out.match(/\*\*/g) || []).length % 2) out = out.replace(/\*\*(?!.*\*\*)/, "");
-      if ((out.match(/`/g) || []).length % 2) out = out.replace(/`(?!.*`)/, "");
-      return out;
-    };
-    const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
-    cached("mc-changelog", RAW + "CHANGELOG.md", "text").then((md) => {
-      const sections = md.split(/^## /m).slice(1);
-      const first = sections.find((s) => !HIDDEN.test(s.split("\n")[0]));
-      if (!first) throw new Error("empty");
-      const lines = first.split("\n");
-      const head = lines[0].trim();
-      const bullets = lines.slice(1).filter((l) => /^- /.test(l)).map((l) => l.slice(2).trim()).filter((l) => !HIDDEN.test(l));
-      title.textContent = "";
-      let m;
-      if ((m = head.match(/^Unreleased:?\s*(.*)$/i))) {
-        title.append(Object.assign(document.createElement("span"), { className: "tag", textContent: "Unreleased" }), m[1].charAt(0).toUpperCase() + m[1].slice(1));
-      } else if ((m = head.match(/^v?([\d.]+)\s*[—–-]\s*(.*)$/))) {
-        title.append(Object.assign(document.createElement("span"), { className: "tag", textContent: "v" + m[1] }), m[2]);
-      } else {
-        title.textContent = head;
-      }
-      list.innerHTML = bullets.slice(0, 6).map((b) => `<li>${inline(shorten(b, 230))}</li>`).join("");
-    }).catch(() => {
-      title.textContent = "See the changelog on GitHub";
-      list.textContent = "";
+    const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[(.+?)\]\([^)]*\)/g, "$1");
+    const shorten = (s) => s.length <= 220 ? s : s.slice(0, 220).replace(/\s+\S*$/, "") + "…";
+    const body = (relse.body || "").split("\n").map((l) => l.trim());
+    let items = body.filter((l) => /^[-*] /.test(l)).map((l) => l.slice(2));
+    if (!items.length) items = body.filter((l) => l && !/^#/.test(l)).slice(0, 3);
+    items = items.filter((l) => !HIDDEN.test(l)).slice(0, 6);
+    if (!items.length) return;
+    const title = $("#changelog-title");
+    title.textContent = "";
+    title.append(Object.assign(document.createElement("span"), { className: "tag", textContent: relse.tag_name }),
+      (relse.name && relse.name !== relse.tag_name ? relse.name + " · " : "") + new Date(relse.published_at).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }));
+    $("#changelog-list").innerHTML = items.map((b) => `<li>${inline(shorten(b))}</li>`).join("");
+    $("#notes-link").href = relse.html_url;
+    $("#new").hidden = false;
+    const link = document.createElement("li");
+    $$('.nav nav ul li a[href="#download"]').forEach((a) => {
+      link.append(Object.assign(document.createElement("a"), { href: "#new", textContent: "What's new" }));
+      a.parentElement.after(link);
     });
-  })();
+    observeReveals($("#new"));
+  };
 
   // Releases and downloads.
   const os = (() => {
     const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
     const ua = navigator.userAgent;
-    if (/android|iphone|ipad|ipod/i.test(ua)) return "mobile";
+    if (/android/i.test(ua)) return "android";
+    if (/iphone|ipad|ipod/i.test(ua)) return "mobile";
     if (/win/i.test(p) || /windows/i.test(ua)) return "windows";
     if (/mac/i.test(p)) return "mac";
     if (/linux|x11/i.test(p + ua)) return /arch/i.test(ua) ? "arch" : "debian";
     return "";
   })();
-  const mineCard = $(`.dl-card[data-os="${os}"]`);
+  const mineCard = os && $(`.dl-card[data-os="${os}"], .soon-card[data-os="${os}"]`);
   if (mineCard) mineCard.classList.add("yours");
 
   const classify = (name) => {
@@ -465,7 +404,7 @@
     return null;
   };
   const OS_NAME = { windows: "Windows", debian: "Linux (.deb)", arch: "Arch Linux" };
-  const PLATFORMS = "Windows · Ubuntu 22.04 / 24.04 · Debian 12 · Arch";
+  const PLATFORMS = "Windows and Linux · Mac and Android after 1.0";
 
   gh("/releases?per_page=10").then((list) => {
     const relse = (list || []).find((r) => !r.draft);
@@ -474,12 +413,13 @@
     if (!relse) {
       summary.textContent = "The first public beta is planned for mid-December 2026. Watch the repository on GitHub to hear when it lands.";
       setStat("release", "Beta Dec 2026", true);
-      $("#hero-version").textContent = "Public beta mid-December 2026 · " + PLATFORMS;
+      $("#hero-version").textContent = "Public beta in mid-December 2026 · " + PLATFORMS;
       $("#dl-all").textContent = "Watch the repository on GitHub";
       $("#dl-all").href = "https://github.com/" + REPO;
       return;
     }
     setStat("release", relse.tag_name, true);
+    showNotes(relse);
     $("#hero-version").textContent = `${relse.tag_name}${relse.prerelease ? " (pre-release)" : ""} · ${PLATFORMS}`;
     const total = relse.assets.reduce((n, a) => n + (a.download_count || 0), 0);
     summary.textContent = `${relse.name || relse.tag_name}${relse.prerelease ? " (pre-release)" : ""}, published ${rel(relse.published_at)}` +
@@ -525,7 +465,7 @@
     "qso-card": ["QSO record", "Frequency, band, RST, name, QTH and notes for the session."],
     "logbook": ["Logbook", "A draft record for SIM1, ready for ADIF export."],
     "settings-station": ["Settings · Station", "Station information and what is shared with other stations."],
-    "settings-rig": ["Settings · Rig", "The rigctld address and a link test with every step passing."],
+    "settings-rig": ["Settings · Rig", "The radio connection and a link test with every step passing."],
   };
   const ORDER = Object.keys(CAPTIONS);
   const FALLBACK = ORDER.map((k) => ({ name: k + ".png", url: RAW + "design/screenshots/" + k + ".png" }));
