@@ -327,9 +327,7 @@ pub async fn serve_peer_with(
                         let _ = tx.send((from.clone(), id, text.clone()));
                     }
                     if echo {
-                        let _ = cmd_tx
-                            .send(SessionCommand::SendChat { id: ObjectId::random(), text: text.clone() })
-                            .await;
+                        let _ = cmd_tx.send(SessionCommand::SendChat { id: ObjectId::random(), text }).await;
                     }
                 }
             }
