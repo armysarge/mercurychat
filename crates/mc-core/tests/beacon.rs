@@ -353,6 +353,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn beacons_off_by_default() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
         tokio::time::pause();
@@ -368,6 +369,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn first_beacon_within_jitter_bounds() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, mut rx) = ready(dir.path(), profile(&net, Some("KG33xx"))).await;
         tokio::time::pause();
@@ -410,6 +412,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn interval_is_validated_and_kept_per_profile() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
         for bad in [0, 4, 61, 1000] {
@@ -428,6 +431,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn channel_unknown_until_first_busy_line() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
         tokio::time::pause();
@@ -446,6 +450,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn busy_suppresses_then_hold_caps_at_10s() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, mut rx) = ready(dir.path(), profile(&net, None)).await;
         tokio::time::pause();
@@ -478,6 +483,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn recovery_disarms_beacons_and_keeps_preference() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, mut rx) = ready(dir.path(), profile(&net, None)).await;
         done(&h, AppCommand::SetBeacon { on: true }).await;
@@ -506,6 +512,7 @@ mod service {
         let dir = tempfile::tempdir().unwrap();
         let db = dir.path().join("mercurychat.db");
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         {
             let (h, _rx) = ready_on(Store::open(&db).unwrap(), dir.path(), profile(&net, None)).await;
             done(&h, AppCommand::SetBeacon { on: true }).await;
@@ -530,6 +537,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn turning_beacons_off_stops_them_and_says_why() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
         tokio::time::pause();
@@ -562,6 +570,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn a_broadcast_message_goes_out_as_a_general_broadcast() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
         tokio::time::pause();
@@ -604,6 +613,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn beacon_now_goes_through_the_gate_and_leaves_the_schedule_alone() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         net.set_unanswered_calls(true);
         let dir = tempfile::tempdir().unwrap();
         let (h, mut rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
@@ -723,6 +733,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn a_silent_message_resets_the_port_and_leaves_beacons_alone() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let fake = stalled_broadcast_port().await;
         let mut p = profile(&net, Some("KG33"));
         if let ModemTarget::Existing { broadcast_port, .. } = &mut p.modem {
@@ -775,6 +786,7 @@ mod service {
     /// must come back once the modem is idle, or nothing more is heard.
     async fn not_keyed_before_a_call(send: AppCommand, kind: BroadcastKind) {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         net.set_unanswered_calls(true);
         let fake = stalled_broadcast_port().await;
         let mut p = profile(&net, Some("KG33"));
@@ -845,6 +857,7 @@ mod service {
     async fn a_silent_broadcast_connection_is_reset_and_requires_rearming() {
         // Lab F3 and F5: another program holds Mercury's broadcast port.
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let fake = stalled_broadcast_port().await;
         let mut p = profile(&net, Some("KG33"));
         if let ModemTarget::Existing { broadcast_port, .. } = &mut p.modem {
@@ -924,6 +937,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn a_beacon_the_modem_keyed_has_no_port_reason() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, mut rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
         tokio::time::pause();
@@ -940,6 +954,7 @@ mod service {
     #[tokio::test(flavor = "current_thread")]
     async fn beacon_without_grid_when_include_grid_is_off() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, Some("KG33xx"))).await;
         tokio::time::pause();
@@ -983,6 +998,7 @@ mod refused {
     #[tokio::test(flavor = "current_thread")]
     async fn refused_beacon_does_not_advance_last_utc() {
         let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let mut p = StationProfile::new_existing("ZS6ABC");
         p.modem = ModemTarget::Existing {
@@ -1146,6 +1162,7 @@ mod extended {
         async fn ticked_fields_send_kind2() {
             let dir = tempfile::tempdir().unwrap();
             let net = FakeNet::start().await;
+            net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
             let (h, _rx) = app(dir.path(), &net, None).await;
             h.call(content(true, true, Some("QRV 40m"))).await.unwrap();
             h.call(AppCommand::SetBeacon { on: true }).await.unwrap();
@@ -1166,6 +1183,7 @@ mod extended {
         async fn selection_over_capacity_not_saved() {
             let dir = tempfile::tempdir().unwrap();
             let net = FakeNet::start().await;
+            net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
             let ws = FakeWs::start().await;
             ws.set_status(Some(&status_on_mode(7))); // DATAC15: 27 bytes
             let (h, _rx) = app(dir.path(), &net, Some(&ws)).await;
@@ -1196,6 +1214,7 @@ mod extended {
         async fn a_message_over_the_modes_capacity_is_refused() {
             let dir = tempfile::tempdir().unwrap();
             let net = FakeNet::start().await;
+            net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
             let ws = FakeWs::start().await;
             ws.set_status(Some(&status_on_mode(7))); // DATAC15: 27 bytes
             let (h, _rx) = app(dir.path(), &net, Some(&ws)).await;
@@ -1222,6 +1241,7 @@ mod extended {
         async fn kind2_fills_heard_name_qth_status() {
             let dir = tempfile::tempdir().unwrap();
             let net = FakeNet::start().await;
+            net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
             let (_h, mut rx) = app(dir.path(), &net, None).await;
             let b = Beacon::new(3, "ZS1XYZ", Some("JF96"), CAP_CHAT).unwrap();
             let tlvs = vec![Tlv::Name("Sam".into()), Tlv::Qth("Cape Town".into()), Tlv::Status("QRV 20m".into())];

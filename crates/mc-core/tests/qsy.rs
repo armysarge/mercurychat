@@ -173,6 +173,7 @@ struct Two {
 
 async fn two(root: &Path, offset_b: i32, b_rig: bool) -> Two {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ra = FakeRigctld::start().await;
     let rb = if b_rig { Some(FakeRigctld::start().await) } else { None };
     let a = app(root, &net, 0, A, Some((&ra, 0))).await;
@@ -252,6 +253,7 @@ async fn qsy_fallback_restores_original() {
 async fn qsy_refused_without_capability() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let a = app(dir.path(), &net, 0, A, None).await;
     // A minor-0 peer (no qsy/1) calls A.
     let mut cfg = StationConfig::defaults(
@@ -336,6 +338,7 @@ fn kind3_sent_by(net: &FakeNet, side: usize) -> usize {
 async fn suggestion_reaches_addressee_only() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let a = app(dir.path(), &net, 0, A, None).await;
     let mut b = app(dir.path(), &net, 1, B, None).await;
     let id = a.entry("40m chat", NEW_HZ).await;
@@ -357,6 +360,7 @@ async fn suggestion_reaches_addressee_only() {
 async fn suggestion_counts_as_heard_for_others() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let mut a = app(dir.path(), &net, 0, A, None).await;
     assert!(net.air_broadcast(1, suggestion(OTHER, "ZS6OTHR")));
     let heard = a.event(10, |e| matches!(e, AppEvent::Heard { station } if station.callsign == OTHER)).await;
@@ -374,6 +378,7 @@ fn status_on_mode(listen_mode: u8) -> String {
 async fn suggestion_over_capacity_refused() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ws = mercury_adapter::fake_ws::FakeWs::start().await;
     ws.set_status(Some(&status_on_mode(7))); // DATAC15: 27 bytes
     let a = app_with(dir.path(), &net, 0, A, None, Some(ws.url.clone())).await;
@@ -410,6 +415,7 @@ async fn suggestion_tune_refused_while_busy() {
 async fn suggestion_never_sent_automatically() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let mut a = app(dir.path(), &net, 0, A, None).await;
     a.h.call(AppCommand::SetBeacon { on: true }).await.unwrap();
     a.h.call(AppCommand::SendBeaconNow).await.unwrap();
@@ -523,6 +529,7 @@ async fn abandoned_qsy_keeps_the_session() {
 async fn no_reading_fallback_says_return_by_hand() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let rb = FakeRigctld::start().await;
     // A has no rig and no telemetry: its dial is unknown.
     let mut a = app(dir.path(), &net, 0, A, None).await;

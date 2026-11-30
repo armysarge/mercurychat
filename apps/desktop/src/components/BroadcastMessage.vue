@@ -19,7 +19,7 @@ const MAX = 40;
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
 const usable = computed(() => !!activeProfile.value && idle.value);
 const bytes = computed(() => new TextEncoder().encode(text.value.trim()).length);
-const canSend = computed(() => usable.value && bytes.value > 0 && bytes.value <= MAX);
+const canSend = computed(() => usable.value && !discovery.onAir && bytes.value > 0 && bytes.value <= MAX);
 /** What became of the latest message: "transmitted", never "delivered" (DSC-02). */
 const outcome = computed(() => {
   const o = discovery.outcome.message;

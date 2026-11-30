@@ -366,10 +366,11 @@ impl Station {
         self.cmd(Command::Public(false)).await?;
         self.cmd(Command::Listen(false)).await?;
         self.cmd(Command::Bw(self.cfg.bandwidth)).await?;
-        // DATAC3 listen mode and CQ monitoring are best effort: a modem that
-        // refuses either still attaches.
-        self.listen_mode = match self.cmd(Command::Mode(1)).await {
-            Ok(()) => Some(1),
+        // The broadcast listen mode (MFSK) and CQ monitoring are best effort:
+        // a modem that refuses either still attaches.
+        let mode = mercury_adapter::kiss::BROADCAST_MODE;
+        self.listen_mode = match self.cmd(Command::Mode(mode)).await {
+            Ok(()) => Some(mode),
             Err(StationError::Wrong(_)) => None,
             Err(e) => return Err(e),
         };

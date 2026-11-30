@@ -12,6 +12,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from "v
 import { useI18n } from "vue-i18n";
 import { claimSpectrum } from "../spectrumDemand";
 import { snapshot } from "../store";
+import { adjust, BRIGHTNESS, CONTRAST, type Look, PALETTES, paletteLut, readLook, rowEvery, SPEEDS } from "../waterfallLook";
 
 /** `large`: the station home's full-width form (owner, 24 Nov: bigger), open unless closed there. */
 const props = defineProps<{ shown: boolean; large?: boolean }>();
@@ -39,6 +40,25 @@ watch(open, (v) => {
     // Storage may be unavailable: the choice then lasts for this run only.
   }
 });
+
+// Speed, colours, brightness and contrast (owner, 30 Nov), per computer.
+const LOOK_KEY = "mc.waterfallLook";
+const look = ref<Look>((() => {
+  try {
+    return readLook(localStorage.getItem(LOOK_KEY));
+  } catch {
+    return readLook(null);
+  }
+})());
+watch(look, (v) => {
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(v));
+  } catch {
+    // Storage may be unavailable: the choice then lasts for this run only.
+  }
+}, { deep: true });
+/** Frames since the panel opened: a slower speed keeps one in every few as a row. */
+let frames = 0;
 
 const link = computed(() => snapshot.value?.telemetry.link.type ?? "unconfigured");
 const up = computed(() => link.value === "up");
@@ -118,15 +138,16 @@ function drawWaterfall() {
     canvas.width = width;
     canvas.height = ROWS;
   }
-  const lo = channels("waterfall-low"), hi = channels("waterfall-high");
+  const { palette, brightness, contrast } = look.value;
+  const lut = paletteLut(palette, channels("waterfall-low"), channels("waterfall-high"));
   const img = ctx.createImageData(width, ROWS);
   rows.forEach((row, y) => {
     for (let x = 0; x < width; x++) {
-      const v = level(row[x] ?? DB_MIN);
+      const i = Math.round(adjust(level(row[x] ?? DB_MIN), brightness, contrast) * 255) * 3;
       const o = (y * width + x) * 4;
-      img.data[o] = lo[0] + (hi[0] - lo[0]) * v;
-      img.data[o + 1] = lo[1] + (hi[1] - lo[1]) * v;
-      img.data[o + 2] = lo[2] + (hi[2] - lo[2]) * v;
+      img.data[o] = lut[i];
+      img.data[o + 1] = lut[i + 1];
+      img.data[o + 2] = lut[i + 2];
       img.data[o + 3] = 255;
     }
   });
@@ -142,8 +163,10 @@ function onFrame(f: Frame | null) {
     return;
   }
   drawing.value = true;
-  rows.unshift(Float32Array.from(f.bins));
-  if (rows.length > ROWS) rows.length = ROWS;
+  if (frames++ % rowEvery(look.value.speed) === 0) {
+    rows.unshift(Float32Array.from(f.bins));
+    if (rows.length > ROWS) rows.length = ROWS;
+  }
   const now = performance.now();
   if (reduceMotion.value && now - lastDraw < 1000) return;
   lastDraw = now;
@@ -163,6 +186,7 @@ async function setForwarding(on: boolean) {
 
 watch(active, async (on) => {
   void setForwarding(on);
+  frames = 0;
   if (!on) {
     rows.length = 0;
     drawing.value = false;
@@ -214,6 +238,29 @@ const AXIS_DB = [-20, -70, -120];
           <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
         </figure>
       </div>
+      <div v-if="large && up" class="look small">
+        <label>
+          {{ t("waterfall.speed") }}
+          <select v-model="look.speed" class="wf-speed">
+            <option v-for="s in SPEEDS" :key="s" :value="s">{{ t(`waterfall.speedOpt.${s}`) }}</option>
+          </select>
+        </label>
+        <label>
+          {{ t("waterfall.colours") }}
+          <select v-model="look.palette" class="wf-palette">
+            <option v-for="p in PALETTES" :key="p" :value="p">{{ t(`waterfall.palette.${p}`) }}</option>
+          </select>
+        </label>
+        <label>
+          {{ t("waterfall.brightness") }}
+          <input v-model.number="look.brightness" class="wf-brightness" type="range" :min="BRIGHTNESS.min" :max="BRIGHTNESS.max" step="0.05" />
+        </label>
+        <label>
+          {{ t("waterfall.contrast") }}
+          <input v-model.number="look.contrast" class="wf-contrast" type="range" :min="CONTRAST.min" :max="CONTRAST.max" step="0.1" />
+        </label>
+        <button class="quiet small wf-reset" type="button" @click="look = readLook(null)">{{ t("waterfall.reset") }}</button>
+      </div>
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </div>
     <p v-else class="muted small closed-note" :title="up ? undefined : t(link === 'unconfigured' ? 'waterfall.howUnconfigured' : 'waterfall.howLost')">{{ up ? t("waterfall.closed") : t("strip.telemetryUnavailable") }}</p>
@@ -238,6 +285,9 @@ canvas { width: 100%; height: 100%; display: block; background: var(--canvas); b
 .waterfall.large .panel { width: 100%; height: 120px; }
 .waterfall.large .panel + .panel { height: 180px; }
 .waterfall.large .x, .waterfall.large .y { font-size: 10px; }
+.look { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 16px; margin-top: 8px; color: var(--text-2); }
+.look label { display: grid; gap: 2px; }
+.look input[type="range"] { width: 120px; }
 .x, .y { position: absolute; pointer-events: none; font-size: 9px; line-height: 1; color: var(--text-2); opacity: 0.85; }
 .x { left: 3px; right: 3px; bottom: 2px; display: flex; justify-content: space-between; }
 .y { top: 2px; bottom: 12px; left: 3px; display: flex; flex-direction: column; justify-content: space-between; }

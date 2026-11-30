@@ -6,6 +6,7 @@ import { call, describeError, Mirror, type View } from "./api";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
 import { dropBefore, upsertLatest } from "./broadcastList";
+import { isBusyRefusal, nextOnAir } from "./onAir";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -137,11 +138,17 @@ export const mirror = new Mirror((v) => (app.view = v), {
     discovery.activity.unshift(e);
     if (discovery.activity.length > ACTIVITY_MAX) discovery.activity.length = ACTIVITY_MAX;
   },
-  broadcast: (kind, outcome) => (discovery.outcome[kind] = outcome),
+  broadcast: (kind, outcome) => {
+    discovery.onAir = nextOnAir(discovery.onAir, kind, outcome);
+    // "Still being sent" is said once, by the on-air notice, not under each button.
+    if (outcome.type === "refused" && isBusyRefusal(outcome.reason)) return;
+    discovery.outcome[kind] = outcome;
+  },
   qso: upsertQso,
   transfer: (v: TransferView) => applyTransfer(files.t, v),
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
+    discovery.onAir = null;
     void reloadChat();
     void reloadDiscovery();
     void reloadLogbook();
@@ -238,6 +245,8 @@ export const discovery = reactive({
   opened: null as HeardBroadcast | null,
   /** The activity log, newest first. */
   activity: [] as ActivityEntry[],
+  /** The broadcast on air now (sent to the modem, its outcome not yet in). */
+  onAir: null as BroadcastKind | null,
   /** The latest outcome of each kind of broadcast this run. */
   outcome: {} as Partial<Record<BroadcastKind, BroadcastOutcome>>,
   /** Stations heard since the Heard tab was last shown. */
@@ -325,7 +334,9 @@ async function discoveryAct(slot: keyof typeof discoveryError, step: () => Promi
   try {
     await step();
   } catch (e) {
-    discoveryError[slot] = describeError(e);
+    const text = describeError(e);
+    // The on-air notice already says a broadcast is going out.
+    if (!isBusyRefusal(text)) discoveryError[slot] = text;
   }
 }
 
