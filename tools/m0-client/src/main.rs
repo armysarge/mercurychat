@@ -34,7 +34,7 @@ enum Cmd {
     /// A headless MercuryChat station on one Mercury: LISTEN ON, answer every
     /// call, run the session, and print one JSON line per stored message
     /// ({"event":"received", utc, peer, id, bytes, sha256}). With --echo, reply
-    /// "echo: <text>" to each.
+    /// with the same text to each.
     Peer {
         #[arg(long, default_value = "127.0.0.1")]
         host: String,

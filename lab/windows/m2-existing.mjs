@@ -86,7 +86,7 @@ export async function existingRun({ exe, dataDir, port, host, controlPort, peer,
     }
     const storedAt = Date.parse(atPeer[0].utc);
     if (!(storedAt <= deliveredSeen + 500)) throw new Error(`the peer stored it at ${atPeer[0].utc}, after the window showed delivered`);
-    await until(s, `${transcript}.some(m => m.direction === 'in' && m.body === ${JSON.stringify("echo: " + sent)})`, "the echo", 180000);
+    await until(s, `${transcript}.some(m => m.direction === 'in' && m.body === ${JSON.stringify(sent)})`, "the echo", 180000);
     results.push(
       `PASS chat: ${Buffer.byteLength(sent)} B in ${((deliveredSeen - t0) / 1000).toFixed(1)} s; peer sha256 ${sha(sent).slice(0, 16)}… equal; ` +
         `peer stored at ${atPeer[0].utc}, window showed delivered ${new Date(deliveredSeen).toISOString()}; echo verbatim`,

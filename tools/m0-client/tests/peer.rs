@@ -69,7 +69,7 @@ async fn peer_echo_over_fake_pair() {
     })
     .await
     .expect("an echo within 15 s");
-    assert_eq!(got, format!("echo: {text}"));
+    assert_eq!(got, text);
 
     // The peer's own record of what it stored.
     let logged = tokio::time::timeout(Duration::from_secs(5), async {

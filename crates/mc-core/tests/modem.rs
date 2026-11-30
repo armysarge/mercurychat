@@ -203,5 +203,5 @@ async fn sim_peer_echoes() {
     })
     .await
     .expect("echo within 15 s");
-    assert_eq!(got, "echo: hi 👋");
+    assert_eq!(got, "hi 👋");
 }

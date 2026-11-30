@@ -100,7 +100,7 @@ try {
   const delivered = await until(
     s,
     `(() => { const t = ${transcript}; const m = t.find(m => m.direction === 'out' && m.body === ${JSON.stringify(sent)});
-       const e = t.find(m => m.direction === 'in' && m.body === ${JSON.stringify("echo: " + sent)});
+       const e = t.find(m => m.direction === 'in' && m.body === ${JSON.stringify(sent)});
        return m && m.state === 'delivered' && e ? m : null; })()`,
     "delivered and echoed",
     20000,
@@ -110,7 +110,7 @@ try {
   results.push(`PASS chat: ${new TextEncoder().encode(sent).length}-byte Unicode message, status "${delivered.status}", echo verbatim`);
 
   for (let i = 0; i < 30; i++) await s.eval(compose(`page ${i}`));
-  await until(s, `(() => { const t = ${transcript}; return t.filter(m => m.direction === 'in' && m.body.startsWith('echo: page ')).length === 30; })()`, "30 echoes", 60000);
+  await until(s, `(() => { const t = ${transcript}; return t.filter(m => m.direction === 'in' && m.body.startsWith('page ')).length === 30; })()`, "30 echoes", 60000);
   // Reopening the conversation from the list loads its latest page only.
   await s.eval(`(${button("Conversations")}).click()`);
   await until(s, "[...document.querySelectorAll('.list .item')].some(b => b.textContent.includes('SIM1'))", "the conversation list");

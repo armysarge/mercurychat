@@ -214,9 +214,9 @@ async fn send_while_connected_reaches_delivered() {
     assert_eq!(seen.first().map(String::as_str), Some("queued"), "{seen:?}");
     assert!(seen.windows(2).all(|w| rank(&w[0]) < rank(&w[1])), "states went backwards or repeated: {seen:?}");
     let echo = message(&mut app.rx, None, 15).await;
-    assert_eq!((echo.body.as_str(), echo.peer.as_str()), ("echo: hi", PEER));
+    assert_eq!((echo.body.as_str(), echo.peer.as_str()), ("hi", PEER));
     let h = history(&app.h, PEER).await;
-    assert_eq!(h.iter().map(|m| m.body.as_str()).collect::<Vec<_>>(), ["hi", "echo: hi"]);
+    assert_eq!(h.iter().map(|m| m.body.as_str()).collect::<Vec<_>>(), ["hi", "hi"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -228,7 +228,7 @@ async fn unicode_and_newlines_survive() {
     let m = send(&app.h, PEER, text).await.unwrap();
     states_of(&mut app.rx, &m.id, "delivered", 15).await;
     let echo = message(&mut app.rx, None, 15).await;
-    assert_eq!(echo.body.as_bytes(), format!("echo: {text}").as_bytes());
+    assert_eq!(echo.body.as_bytes(), text.as_bytes());
     let at_sim1 = received_by(&sim_peer_db(dir.path(), &app.id));
     assert_eq!(at_sim1.len(), 1);
     assert_eq!(at_sim1[0].0.as_bytes(), text.as_bytes());
