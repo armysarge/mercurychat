@@ -224,6 +224,19 @@ impl Engine {
         if on && self.hold {
             return Err(EREJECTED);
         }
+        // Everything sent is data on upper sideband: on voice the radio sends
+        // its microphone instead (owner, 30 Nov: keyed on LSB). The mode is
+        // set at each key-up, as the radio may have been changed by hand.
+        if on && !self.ptt {
+            if let Some(data) = self.radio.modes.get("PKTUSB").cloned() {
+                self.send_all(&data)?;
+                let passband = match &self.mode {
+                    Some((m, p)) if m == "PKTUSB" => *p,
+                    _ => 0,
+                };
+                self.mode = Some(("PKTUSB".to_string(), passband));
+            }
+        }
         // Keyed from the first command on: a partial key is still unkeyed on release.
         if on {
             // Asking again does not restart the clock.
@@ -665,6 +678,25 @@ mod tests {
         assert_eq!(e.answer("T 0").unwrap(), "RPRT 0\n");
         assert!(!log.lock().unwrap().keyed);
         assert_eq!(e.answer("T x").unwrap(), "RPRT -1\n");
+    }
+
+    /// Owner, 30 Nov: the radio was on LSB and sent its microphone. Every
+    /// transmission is data on upper sideband, so keying sets USB data first.
+    #[test]
+    fn keying_puts_the_radio_in_usb_data_first() {
+        let (mut e, log) = icom();
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0
+");
+        let sent = log.lock().unwrap().sent.clone();
+        let n = sent.len();
+        assert_eq!(sent[n - 2..], [hex_bytes("FEFE94E02600010101FD"), hex_bytes("FEFE94E01C0001FD")]);
+        assert_eq!(e.answer("m").unwrap(), "PKTUSB
+0
+");
+        // Keyed already: asking again does not send the mode again.
+        assert_eq!(e.answer("T 1").unwrap(), "RPRT 0
+");
+        assert_eq!(log.lock().unwrap().sent.len(), n + 1);
     }
 
     #[test]

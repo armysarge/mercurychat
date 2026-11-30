@@ -46,8 +46,8 @@ use freq::FreqSide;
 use rig::RigSide;
 
 const ACTIVE_PROFILE: &str = "activeProfileId";
-/// The listen mode set at attach (MODE 1).
-const DATAC3: u8 = 1;
+/// The listen mode set at attach (MFSK).
+const LISTEN_MODE: u8 = mercury_adapter::kiss::BROADCAST_MODE;
 /// The setting holding the interface language (`system` when absent).
 pub const UI_LANGUAGE_SETTING: &str = "ui.language";
 /// The values `ui.language` may hold. The UI maps `system` to the OS language.
@@ -765,7 +765,7 @@ impl App {
                 let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
                 let status = status.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
                 let prefs = BeaconPrefs { name, qth, status, ..self.beacon.prefs.clone() };
-                let left = bytes_left(&prefs, &p, self.listen_mode.current().unwrap_or(DATAC3));
+                let left = bytes_left(&prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE));
                 Ok(CommandOk::BeaconContent(BeaconContentView {
                     include_grid: prefs.include_grid,
                     name,
@@ -1210,7 +1210,7 @@ impl App {
     /// The beacon these settings make, checked against the listen mode (B7).
     fn beacon_fits(&self, prefs: &BeaconPrefs) -> Result<(), AppError> {
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        let left = bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(DATAC3));
+        let left = bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE));
         if left < 0 {
             let why = format!("That beacon does not fit the listen mode: {} bytes over", -left);
             return Err(AppError::Validation { errors: chat::field("beacon", why) });
@@ -1226,7 +1226,7 @@ impl App {
             name: prefs.name,
             qth: prefs.qth,
             status: prefs.status.clone(),
-            bytes_left: bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(DATAC3)),
+            bytes_left: bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE)),
         }))
     }
 
@@ -1276,8 +1276,8 @@ impl App {
         // Keying now would hold the QSY's retune back (M4 B7).
         self.qsy_owns_rig()?;
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        // Without a known listen mode the gate refuses it anyway; DATAC3 is the one set at attach.
-        let mode = self.listen_mode.current().unwrap_or(DATAC3);
+        // Without a known listen mode the gate refuses it anyway; MFSK is the one set at attach.
+        let mode = self.listen_mode.current().unwrap_or(LISTEN_MODE);
         let payload = match self.beacon.payload(&p, mode) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Beacon, why)),
@@ -1289,7 +1289,7 @@ impl App {
     fn send_broadcast_message(&mut self, text: &str) -> Result<(), AppError> {
         self.qsy_owns_rig()?;
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        let mode = self.listen_mode.current().unwrap_or(DATAC3);
+        let mode = self.listen_mode.current().unwrap_or(LISTEN_MODE);
         let payload = match broadcast_text::compose(&p.callsign, text, mode) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Message, why)),
@@ -1785,7 +1785,7 @@ impl App {
             ReportKind::ListenMode(mode) => {
                 self.listen_mode.set_attach(mode);
                 if mode.is_none() {
-                    let why = "the modem did not accept listen mode DATAC3: beacons are not sent; CQ still works";
+                    let why = "the modem did not accept listen mode MFSK: beacons are not sent; CQ still works";
                     let line = self.discovery.note("broadcast", why);
                     self.emit(line);
                 }

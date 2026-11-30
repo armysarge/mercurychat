@@ -8,11 +8,12 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { settingsTabRequest } from "../builtin";
 import { currentBand, refusalText, rigRefusal, rigSet, rigUi, rigUp, rigView, shownBandwidth, shownFreq, shownMode, tuneToEntry } from "../rig";
-import { activeProfile, app, discoveryError, modemState, sendCq } from "../store";
+import { activeProfile, app, discovery, discoveryError, modemState, sendCq } from "../store";
 import BeaconControl from "./BeaconControl.vue";
 import BroadcastMessage from "./BroadcastMessage.vue";
 import FreqDigits from "./FreqDigits.vue";
 import LatestBroadcasts from "./LatestBroadcasts.vue";
+import SavedFreqPicker from "./SavedFreqPicker.vue";
 import Waterfall from "./Waterfall.vue";
 
 const { t } = useI18n();
@@ -35,13 +36,6 @@ const bands = computed(() => {
   return [...seen].map(([band, id]) => ({ band, id }));
 });
 const tuneFreq = (hz: number) => void rigSet({ type: "frequency", hz });
-/** The saved frequency list as a dropdown (owner, 24 Nov): picking one tunes to it. */
-const picked = ref("");
-function pick() {
-  if (picked.value) void tuneToEntry(picked.value);
-  picked.value = "";
-}
-const entryText = (e: { name: string; freqHz: number }) => `${e.name} · ${(e.freqHz / 1e6).toFixed(3)} MHz`;
 function savedFrequencies() {
   settingsTabRequest.value = "rig";
   app.page = "settings";
@@ -60,13 +54,7 @@ function savedFrequencies() {
       </div>
       <p class="muted small source">{{ source }}</p>
       <p class="small tune-hint muted">{{ rigUp && !freqRefusal ? t("home.tuneHint") : t("home.noRigHint") }}</p>
-      <label v-if="rigUi.entries.length" class="freq-pick small">
-        {{ t("home.pickFreq") }}
-        <select v-model="picked" class="saved-frequency" :disabled="!!freqRefusal" :title="freqRefusal || undefined" @change="pick">
-          <option value="" disabled>{{ t("home.pickPlaceholder") }}</option>
-          <option v-for="e in rigUi.entries" :key="e.id" :value="e.id">{{ entryText(e) }}</option>
-        </select>
-      </label>
+      <SavedFreqPicker />
     </div>
 
     <div class="card bands">
@@ -96,7 +84,7 @@ function savedFrequencies() {
     <div class="card cq-card">
       <span class="label">{{ t("home.cqTitle") }}</span>
       <p class="muted small">{{ t("home.cqBody") }}</p>
-      <button class="primary send-cq" :disabled="!activeProfile || !idle" :title="t('strip.idleOnly')" @click="sendCq">{{ t("home.cqNow") }}</button>
+      <button class="primary send-cq" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendCq">{{ t("home.cqNow") }}</button>
       <p v-if="discoveryError.cq" class="warn small" role="alert">{{ discoveryError.cq }}</p>
     </div>
 
@@ -123,7 +111,6 @@ function savedFrequencies() {
 .dial { grid-area: dial; display: grid; gap: 6px; align-content: start; }
 .dial .big { font-size: calc(48px * var(--font-scale)); line-height: 1.1; }
 .tune-hint { margin: 0; }
-.freq-pick { display: grid; gap: 4px; color: var(--text-2); max-width: 360px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .source { margin: 0; }
 .tag { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); line-height: 1.5; white-space: nowrap; }

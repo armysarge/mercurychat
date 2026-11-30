@@ -335,6 +335,8 @@ onUnmounted(() => {
 
     <!-- The station panel drops from the header's station pill; closed, it shows only what needs attention. -->
     <StationStrip v-if="snapshot && !setup" :now="now.getTime()" />
+    <!-- One notice while a CQ, beacon, broadcast or QSY is going out (owner, 30 Nov); the other sends wait, disabled. -->
+    <p v-if="discovery.onAir && !setup" class="banner info on-air" role="status">{{ t(`banner.onAir.${discovery.onAir}`) }}</p>
 
     <p v-if="rxError" class="banner err" role="alert">
       {{ t("banner.receiveOnlyFailed", { reason: rxError }) }}

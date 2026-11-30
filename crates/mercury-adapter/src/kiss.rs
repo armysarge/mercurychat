@@ -41,6 +41,13 @@ pub fn listen_mode_frame(index: u8) -> Option<(&'static str, usize)> {
     })
 }
 
+/// The listen mode MercuryChat sets at attach: CQ aside, everything sent to
+/// everyone (beacons, broadcast messages, QSY) goes out on it, and only
+/// stations listening on the same mode hear it. MFSK (owner, 30 Nov: the
+/// slowest, most easily heard): half its frames still arrive at -11 dB SNR,
+/// where DATAC3, the mode before, fails below about 0 dB.
+pub const BROADCAST_MODE: u8 = 11;
+
 /// Largest wrapped-message payload that survives intact on a listen mode.
 /// Mercury silently truncates anything longer (lab finding, 15 Nov 2026).
 pub fn wrapped_capacity(listen_mode: u8) -> Option<usize> {

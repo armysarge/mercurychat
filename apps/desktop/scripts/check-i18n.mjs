@@ -257,6 +257,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "notify.fault.": () => ["faulted", "recovering"],
     // M3b: the rig's banners (from the contract) and the gate's reasons (rig.ts mirrors the core's).
     "banner.rig.": () => unionOf("RigBanner.ts"),
+    // The on-air notice (owner, 30 Nov): every kind of broadcast has its words.
+    "banner.onAir.": () => unionOf("BroadcastKind.ts"),
+    // The waterfall's look (owner, 30 Nov).
+    "waterfall.speedOpt.": () => constOf("waterfallLook.ts", "SPEEDS"),
+    "waterfall.palette.": () => constOf("waterfallLook.ts", "PALETTES"),
     "rig.refused.": () => constOf("rig.ts", "REFUSALS"),
     "settings.tabs.": () => constOf("views/Settings.vue", "TABS"),
     // M3b.1: Settings → Rig's dropdowns (rigForm.ts) and Settings → Audio's channels.

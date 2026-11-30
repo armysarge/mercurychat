@@ -123,6 +123,7 @@ async fn listed(h: &AppHandle) -> Vec<HeardBroadcast> {
 #[tokio::test]
 async fn a_general_broadcast_is_listed() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
 
@@ -135,13 +136,14 @@ async fn a_general_broadcast_is_listed() {
     assert_eq!(settled.id, first.id);
     let snr = settled.snr.clone().expect("the S/N arrives with the second event");
     assert_eq!((snr.value, snr.source.as_str(), snr.at_utc.as_str()), (7.5, "modem monitor", first.at_utc.as_str()));
-    assert_eq!(settled.mode.as_deref(), Some("DATAC3"));
+    assert_eq!(settled.mode.as_deref(), Some("MFSK"), "the listen mode it was heard on");
     assert_eq!(listed(&h).await, vec![settled]);
 }
 
 #[tokio::test]
 async fn the_latest_ten_are_listed_newest_first() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     for n in 0..11 {
@@ -156,6 +158,7 @@ async fn the_latest_ten_are_listed_newest_first() {
 #[tokio::test]
 async fn it_does_not_join_the_heard_list() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     air(&net, b"ZS6PEER: hello all");
@@ -170,6 +173,7 @@ async fn it_does_not_join_the_heard_list() {
 #[tokio::test]
 async fn a_beacon_is_not_a_general_broadcast() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     air(&net, &Beacon::new(7, "ZS6PEER", None, CAP_CHAT).unwrap().encode());
@@ -181,6 +185,7 @@ async fn a_beacon_is_not_a_general_broadcast() {
 #[tokio::test]
 async fn other_broadcasts_are_only_logged() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     air(&net, &[0x01, 0xff, 0x00, 0x42]);
@@ -195,6 +200,7 @@ async fn other_broadcasts_are_only_logged() {
 #[tokio::test]
 async fn no_monitor_report_leaves_snr_blank() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     net.set_mute_reports(0, true);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
@@ -208,6 +214,7 @@ async fn no_monitor_report_leaves_snr_blank() {
 #[tokio::test]
 async fn two_at_once_are_both_blank() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     air(&net, b"ZS6PEER: first");
@@ -223,6 +230,7 @@ async fn two_at_once_are_both_blank() {
 #[tokio::test]
 async fn survives_a_restart() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let app_db = dir.path().join("app.db");
     let h = spawn_app(Store::open(&app_db).unwrap(), opts(dir.path()));
@@ -251,6 +259,7 @@ async fn without_a_station_nothing_happens() {
 #[tokio::test]
 async fn each_station_has_its_own_list() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, first) = ready(dir.path(), &net).await;
     air(&net, b"ZS6PEER: for the first station");

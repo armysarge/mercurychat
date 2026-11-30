@@ -9,11 +9,9 @@
 //     countdown or why it is held; the PTT chips and the next scheduled QSY. Call / Disconnect / Abort stay in the
 //     conversation header, which is always on screen (docs/04 §7), so a
 //     collapsed strip never hides them.
-//  3. Spectrum and waterfall (Waterfall.vue, Task 12): collapsed by default;
-//     "telemetry unavailable" whenever its telemetry is not Up.
-// Collapsible as one unit; the choice is remembered. Shown on every page, as
-// one row no taller than 80 px (owner, 20 Nov); at 1100 px or less only the
-// station and the actions show.
+// The spectrum is on the station home, not here (owner, 30 Nov). The panel
+// closes on a click anywhere outside it (owner, 30 Nov), on Escape and from
+// the header's station pill. One row no taller than 80 px (owner, 20 Nov).
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
@@ -29,7 +27,6 @@ import { countdown } from "./countdown";
 import FreqDigits from "./FreqDigits.vue";
 import Popover from "./Popover.vue";
 import RigPopover from "./RigPopover.vue";
-import Waterfall from "./Waterfall.vue";
 import { settingsTabRequest } from "../builtin";
 import { summaryLine } from "../errorText";
 
@@ -126,18 +123,24 @@ function outcomeText(o: BroadcastOutcome | undefined): string {
 const cqLine = computed(() => discoveryError.cq || outcomeText(discovery.outcome.cq));
 const beaconLine = computed(() => outcomeText(discovery.outcome.beacon));
 const tone = (o: BroadcastOutcome | undefined) => (o?.type === "transmitted" ? "ok" : o?.type === "submitted" ? "muted" : "warn");
-// At 1100 px or less the spectrum group is not shown: nothing is forwarded then.
-const narrowQuery = window.matchMedia("(max-width: 1100px)");
-const narrow = ref(narrowQuery.matches);
-const onNarrow = (e: MediaQueryListEvent) => (narrow.value = e.matches);
-onMounted(() => narrowQuery.addEventListener("change", onNarrow));
-onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
+
+// A click outside the panel closes it. Its own menus (teleported popovers)
+// and the header's station pill (which toggles it itself) are not outside.
+const panel = ref<HTMLElement | null>(null);
+function onAway(e: MouseEvent) {
+  if (!open.value) return;
+  const el = e.target as Element | null;
+  if (!el || panel.value?.contains(el) || el.closest(".popover, .station-pill")) return;
+  open.value = false;
+}
+onMounted(() => document.addEventListener("mousedown", onAway, true));
+onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 </script>
 
 <template>
   <div class="strip-host">
   <!-- The station panel (owner, 23 Nov: no permanent bar): it drops from the header's station pill, which opens and closes it. -->
-  <section v-show="open" id="station-panel" class="strip" :aria-label="t('strip.aria')">
+  <section v-show="open" id="station-panel" ref="panel" class="strip" :aria-label="t('strip.aria')">
     <div class="groups">
       <div class="group station">
         <div class="freq">
@@ -161,8 +164,8 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
 
       <div class="group actions">
         <div class="buttons">
-          <button class="cq small" :disabled="!activeProfile || !idle" :title="t('strip.idleOnly')" @click="sendCq">{{ t("strip.cq") }}</button>
-          <button class="beacon-now small" :disabled="!activeProfile || !idle" :title="t('strip.idleOnly')" @click="sendBeaconNow">{{ t("strip.beaconNow") }}</button>
+          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendCq">{{ t("strip.cq") }}</button>
+          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendBeaconNow">{{ t("strip.beaconNow") }}</button>
           <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || t('strip.tuneTitle')" @click="onTune">{{ tuneView?.active ? t("strip.tuneStop", { time: tuneLeft }) : t("strip.tune") }}</button>
           <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
           <span v-if="next" class="mono small next-beacon">{{ t("strip.nextBeacon", { time: next }) }}</span>
@@ -182,10 +185,6 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
           <span v-if="beaconLine" :class="['beacon-outcome', 'line', tone(discovery.outcome.beacon)]" role="status" :title="t('strip.beaconOutcome', { what: beaconLine })">{{ t("strip.beaconOutcome", { what: beaconLine }) }}</span>
           <span v-if="discoveryError.beacon" class="warn beacon-error line" role="alert" :title="discoveryError.beacon">{{ discoveryError.beacon }}</span>
         </div>
-      </div>
-
-      <div v-if="!narrow" class="group spectrum">
-        <Waterfall :shown="open && !narrow" />
       </div>
     </div>
     <Popover :open="bandOpen" :anchor="bandBtn" :label="t('strip.bandMenu', { band: bandName })" @close="bandOpen = false">
@@ -219,8 +218,7 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
 
 <style scoped>
 /* A panel over the workspace, never a bar in the layout (owner, 23 Nov): one row,
-   never taller than 80 px: station, actions, then the spectrum at the right
-   edge. Long status text is cut with an ellipsis and shown in full on hover. */
+   never taller than 80 px: station, then actions. Long status text is cut with an ellipsis and shown in full on hover. */
 .strip-host { position: relative; flex: none; z-index: 25; }
 .strip {
   position: absolute; top: 0; left: calc(var(--space) * 2); right: calc(var(--space) * 2);
@@ -240,7 +238,6 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
 .group + .group { border-left: 1px solid var(--border); padding-left: calc(var(--space) * 2); }
 .station { flex: none; }
 .actions { flex: 1 1 auto; }
-.spectrum { flex: none; margin-left: auto; }
 .freq { display: flex; align-items: baseline; gap: var(--space); line-height: 1; }
 .big { font-size: calc(30px * var(--font-scale)); line-height: 1; }
 .tags { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; }

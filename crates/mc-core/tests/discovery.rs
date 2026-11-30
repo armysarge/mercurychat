@@ -164,6 +164,7 @@ async fn sync_broadcast(rx: &mut Receiver<EventEnvelope>, port: &BroadcastPort, 
 #[tokio::test(flavor = "multi_thread")]
 async fn cq_from_peer_appears_in_heard_with_monitor_snr() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let pdir = tempfile::tempdir().unwrap();
@@ -236,6 +237,7 @@ async fn one_heard_event_and_one_heard_line_per_cq_in_either_order() {
     // Lab F1b: the line that completes a CQ's row is an update of the same
     // observation, not a second hearing.
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     for (i, lines) in [[monitor(PEER, 25.0), cqframe(PEER)], [cqframe(PEER), monitor(PEER, 20.0)]].iter().enumerate() {
@@ -283,6 +285,7 @@ fn monitor_snr(row: &HeardStation) -> f32 {
 async fn monitor_before_cqframe_is_one_cq_with_the_monitor_snr() {
     // Lab Q3: both lines come in one read, MONITOR first in up to 4 of 5 CQs.
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     control_lines(&net, &mut rx, &[monitor(PEER, 25.0), cqframe(PEER)]).await;
@@ -293,6 +296,7 @@ async fn monitor_before_cqframe_is_one_cq_with_the_monitor_snr() {
 #[tokio::test(flavor = "multi_thread")]
 async fn cqframe_before_monitor_is_one_cq_with_the_monitor_snr() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     control_lines(&net, &mut rx, &[cqframe(PEER), monitor(PEER, 25.0)]).await;
@@ -303,6 +307,7 @@ async fn cqframe_before_monitor_is_one_cq_with_the_monitor_snr() {
 #[tokio::test(flavor = "multi_thread")]
 async fn cqframe_without_monitor_has_no_snr_never_zero() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     control_lines(&net, &mut rx, &[cqframe(PEER)]).await;
@@ -313,6 +318,7 @@ async fn cqframe_without_monitor_has_no_snr_never_zero() {
 #[tokio::test(flavor = "multi_thread")]
 async fn two_callsigns_interleaved_keep_their_own_snr() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let lines = [monitor(PEER, 25.0), monitor("ZS1TWO", 12.0), cqframe("ZS1TWO"), cqframe(PEER)];
@@ -333,6 +339,7 @@ async fn two_callsigns_interleaved_keep_their_own_snr() {
 #[tokio::test(flavor = "multi_thread")]
 async fn beacon_from_peer_appears_with_grid_and_caps() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -351,6 +358,7 @@ async fn beacon_from_peer_appears_with_grid_and_caps() {
 #[tokio::test(flavor = "multi_thread")]
 async fn truncated_beacon_is_malformed_not_heard() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -369,6 +377,7 @@ async fn truncated_beacon_is_malformed_not_heard() {
 #[tokio::test(flavor = "multi_thread")]
 async fn unknown_mcb_kind_counts_as_unsupported_not_malformed() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -385,6 +394,7 @@ async fn unknown_mcb_kind_counts_as_unsupported_not_malformed() {
 #[tokio::test(flavor = "multi_thread")]
 async fn kind2_beacon_is_heard_as_a_beacon() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -403,6 +413,7 @@ async fn kind2_beacon_is_heard_as_a_beacon() {
 #[tokio::test(flavor = "multi_thread")]
 async fn foreign_kiss_frame_counts_as_unsupported() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -419,6 +430,7 @@ async fn foreign_kiss_frame_counts_as_unsupported() {
 #[tokio::test(flavor = "multi_thread")]
 async fn invalid_callsign_from_the_air_is_dropped() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let sixteen = "ZS6ABCDEFGHIJKLM";
@@ -441,6 +453,7 @@ async fn invalid_callsign_from_the_air_is_dropped() {
 #[tokio::test(flavor = "multi_thread")]
 async fn heard_ages_from_receiver_clock() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let before = mc_storage::now_utc();
@@ -456,6 +469,7 @@ async fn heard_ages_from_receiver_clock() {
 #[tokio::test(flavor = "multi_thread")]
 async fn heard_older_than_30_days_is_purged_on_open() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
     let id = save(&h, existing(&net)).await;
@@ -549,6 +563,7 @@ async fn simulator_peer_calls_cq_and_beacons() {
 #[tokio::test(flavor = "multi_thread")]
 async fn favourite_is_listed_without_recent_observation() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let ok = h.call(AppCommand::SetFavourite { callsign: "zs6fav".into(), on: true }).await.unwrap();
@@ -577,6 +592,7 @@ async fn favourite_is_listed_without_recent_observation() {
 #[tokio::test(flavor = "multi_thread")]
 async fn activity_ring_is_bounded_at_500() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let text = |n: u64| format!("modem buffer: {n} bytes");
@@ -603,6 +619,7 @@ async fn activity_ring_is_bounded_at_500() {
 #[tokio::test(flavor = "multi_thread")]
 async fn occupied_broadcast_port_is_logged_not_faulted() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     // Another client holds A's broadcast port; Mercury takes one.
     let _other = BroadcastPort::connect("127.0.0.1", net.a_bcast, Duration::from_secs(2)).await.unwrap();
@@ -639,6 +656,7 @@ async fn occupied_broadcast_port_is_logged_not_faulted() {
 #[tokio::test(flavor = "multi_thread")]
 async fn broadcast_port_reopens_after_recovery() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, _) = ready(dir.path(), &net).await;
     let port = peer_broadcast(&net).await;
@@ -660,6 +678,7 @@ async fn broadcast_port_reopens_after_recovery() {
 #[tokio::test(flavor = "multi_thread")]
 async fn heard_older_than_30_days_is_purged_while_running() {
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
     let every = Some(Duration::from_millis(200));
     let h = spawn_app(Store::open_in_memory().unwrap(), AppOptions { purge_every: every, ..opts(dir.path()) });

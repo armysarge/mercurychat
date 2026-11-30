@@ -240,6 +240,14 @@ impl FakeNet {
         self.shared.lock().unwrap().st[i].ptt_hook = Some(std::sync::Arc::new(hook));
     }
 
+    /// Set station `i`'s listen mode as `MODE n` would: for a side the test
+    /// drives by hand, standing in for another MercuryChat (which sets
+    /// `kiss::BROADCAST_MODE` at attach). Broadcasts reach only a station
+    /// listening on the sender's mode.
+    pub fn set_listen_mode(&self, i: usize, mode: u8) {
+        self.shared.lock().unwrap().st[i].mode = Some(mode);
+    }
+
     /// Make station `i` an older Mercury without TUNE.
     pub fn set_no_tune(&self, i: usize, on: bool) {
         self.shared.lock().unwrap().st[i].no_tune = on;

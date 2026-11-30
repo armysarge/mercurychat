@@ -86,6 +86,12 @@
       "txLimitStopped": "MercuryChat sent the radio its stop command after 60 seconds. Check that the radio has stopped transmitting, and what was keying it.",
       "txLimitStopFailed": "The radio has been transmitting for more than 60 seconds and MercuryChat cannot stop it. Switch the radio off or unkey it by hand.",
       "restartModem": "Mercury says it is transmitting but the rig is not keyed after rigctld came back: restart the modem."
+    },
+    "onAir": {
+      "cq": "Sending your CQ… Other broadcasts wait until it has gone out.",
+      "beacon": "Sending your beacon… Other broadcasts wait until it has gone out.",
+      "message": "Sending your broadcast message… Other broadcasts wait until it has gone out.",
+      "qsy": "Sending the frequency change… Other broadcasts wait until it has gone out."
     }
   },
   "latest": {
@@ -777,7 +783,24 @@
     "spectrumAria": "Spectrum: signal level against audio frequency",
     "waterfallAria": "Waterfall: the spectrum over time, newest at the top",
     "spectrumAxis": "dB against audio Hz",
-    "waterfallAxis": "Audio Hz, newest at the top"
+    "waterfallAxis": "Audio Hz, newest at the top",
+    "speed": "Speed",
+    "speedOpt": {
+      "slow": "Slow",
+      "medium": "Medium",
+      "fast": "Fast"
+    },
+    "colours": "Colours",
+    "palette": {
+      "theme": "Theme",
+      "classic": "Classic",
+      "heat": "Heat",
+      "greyscale": "Greyscale",
+      "viridis": "Colour-blind friendly"
+    },
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "reset": "Reset"
   },
   "notifySettings": {
     "title": "Notifications",

@@ -175,6 +175,7 @@ fn up_with_status(t: &TelemetryView) -> bool {
 async fn telemetry_loss_mid_session_leaves_chat_intact() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
@@ -214,6 +215,7 @@ async fn telemetry_loss_mid_session_leaves_chat_intact() {
 async fn garbage_frames_do_not_end_the_session() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
@@ -272,6 +274,7 @@ async fn garbage_frames_do_not_end_the_session() {
 async fn unconfigured_telemetry_shows_unavailable_not_zero() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let (h, _rx) = start(dir.path(), existing(&net, None)).await;
     let t = snapshot(&h).await.telemetry;
     assert_eq!(t.link, TelemetryLinkView::Unconfigured);
@@ -289,6 +292,7 @@ async fn unconfigured_telemetry_shows_unavailable_not_zero() {
 async fn snr_falls_back_to_control_sn_with_its_source() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
@@ -315,6 +319,7 @@ async fn snr_falls_back_to_control_sn_with_its_source() {
 async fn acked_throughput_only_after_first_receipt() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let (h, mut rx) = start(dir.path(), existing(&net, None)).await;
     assert_eq!(snapshot(&h).await.telemetry.acked_bps, None, "no session");
@@ -354,6 +359,7 @@ async fn heard_beacon(net: &FakeNet, rx: &mut Receiver<EventEnvelope>, call: &st
 async fn heard_with(status: &str) -> (HeardStation, HeardStation) {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ws = FakeWs::start().await;
     ws.set_status(Some(status));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
@@ -397,6 +403,7 @@ async fn heard_row_without_fresh_frequency_has_none() {
     // And no telemetry at all.
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let (_h, mut rx) = start(dir.path(), existing(&net, None)).await;
     let ev = heard_beacon(&net, &mut rx, "ZS6PEER").await;
     assert_eq!((ev.freq, ev.band, ev.offset_hz), (None, None, None));
@@ -428,6 +435,7 @@ async fn beacon_now(h: &AppHandle) -> Result<(), String> {
 async fn a_socket_without_statuses_is_lost_and_the_gate_falls_back_to_attach() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ws = FakeWs::start().await;
     // A live listen mode the gate has no capacity for: beacons are refused.
     let odd = LIVE.replace(r#""listen_mode":1,"#, r#""listen_mode":200,"#);
@@ -474,6 +482,7 @@ async fn a_socket_without_statuses_is_lost_and_the_gate_falls_back_to_attach() {
 async fn a_modem_fault_with_telemetry_up_shows_it_lost() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;

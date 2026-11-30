@@ -37,7 +37,7 @@ async fn observer_sees_cq_monitor_busy_and_ptt() {
     b.set_observer(tx);
     a.attach().await.unwrap();
     b.attach().await.unwrap();
-    assert_eq!(b.listen_mode(), Some(1));
+    assert_eq!(b.listen_mode(), Some(mercury_adapter::kiss::BROADCAST_MODE), "MFSK, set at attach");
     a.cq().await.unwrap();
     pump(&mut b, 800).await;
     net.send_control(1, "BUSY ON");

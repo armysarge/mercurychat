@@ -426,9 +426,10 @@ pub fn beacon_payload(prefs: &BeaconPrefs, p: &StationProfile, seq: u32, listen_
 }
 
 /// The listen mode's capacity less this beacon's length (negative: it does
-/// not fit). A mode with no known capacity counts as DATAC3, the one set at attach.
+/// not fit). A mode with no known capacity counts as MFSK, the one set at attach.
 pub fn bytes_left(prefs: &BeaconPrefs, p: &StationProfile, listen_mode: u8) -> i32 {
-    let cap = listen_capacity(listen_mode).or_else(|| listen_capacity(1)).unwrap_or(0) as i32;
+    let attach = mercury_adapter::kiss::BROADCAST_MODE;
+    let cap = listen_capacity(listen_mode).or_else(|| listen_capacity(attach)).unwrap_or(0) as i32;
     cap - encoded(prefs, p, 0).map_or(i32::MAX / 2, |b| b.len() as i32)
 }
 

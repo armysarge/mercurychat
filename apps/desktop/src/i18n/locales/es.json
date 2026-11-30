@@ -87,6 +87,12 @@
       "txLimitStopped": "MercuryChat envió a la radio la orden de parar a los 60 segundos. Compruebe que la radio haya dejado de transmitir y qué la estaba activando.",
       "txLimitStopFailed": "La radio lleva más de 60 segundos transmitiendo y MercuryChat no puede detenerla. Apague la radio o desactive la transmisión a mano.",
       "restartModem": "Mercury dice que transmite pero el equipo no está en transmisión tras volver rigctld: reinicie el módem."
+    },
+    "onAir": {
+      "cq": "Enviando tu CQ… Las demás difusiones esperan a que termine.",
+      "beacon": "Enviando tu baliza… Las demás difusiones esperan a que termine.",
+      "message": "Enviando tu mensaje de difusión… Las demás difusiones esperan a que termine.",
+      "qsy": "Enviando el cambio de frecuencia… Las demás difusiones esperan a que termine."
     }
   },
   "latest": {
@@ -778,7 +784,24 @@
     "spectrumAria": "Espectro: nivel de señal frente a frecuencia de audio",
     "waterfallAria": "Cascada: el espectro en el tiempo, lo más reciente arriba",
     "spectrumAxis": "dB frente a Hz de audio",
-    "waterfallAxis": "Hz de audio, lo más reciente arriba"
+    "waterfallAxis": "Hz de audio, lo más reciente arriba",
+    "speed": "Velocidad",
+    "speedOpt": {
+      "slow": "Lenta",
+      "medium": "Media",
+      "fast": "Rápida"
+    },
+    "colours": "Colores",
+    "palette": {
+      "theme": "Tema",
+      "classic": "Clásico",
+      "heat": "Calor",
+      "greyscale": "Escala de grises",
+      "viridis": "Apto para daltónicos"
+    },
+    "brightness": "Brillo",
+    "contrast": "Contraste",
+    "reset": "Restablecer"
   },
   "notifySettings": {
     "title": "Notificaciones",

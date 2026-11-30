@@ -252,19 +252,19 @@ async fn cq_refused_while_calling_and_not_sent_later() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn beacon_payload_over_123_bytes_is_refused() {
+async fn beacon_payload_over_95_bytes_is_refused_on_mfsk() {
     let net = FakeNet::start().await;
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx) = ready(dir.path(), existing(&net, ME, 0)).await;
-    let why = conflict(h.send_beacon_payload(vec![0x42; 124]).await);
-    assert_eq!(why, "not sent: 124 bytes is over the 123-byte limit");
+    let why = conflict(h.send_beacon_payload(vec![0x42; 96]).await);
+    assert_eq!(why, "not sent: 96 bytes is over the 95-byte limit");
     let (got, _) = outcomes(&mut rx, BroadcastKind::Beacon).await;
     assert_eq!(got, [BroadcastOutcome::Refused { reason: why.clone() }]);
     // Exactly the capacity goes out whole.
-    assert_eq!(h.send_beacon_payload(vec![0x42; 123]).await.unwrap(), CommandOk::Done);
+    assert_eq!(h.send_beacon_payload(vec![0x42; 95]).await.unwrap(), CommandOk::Done);
     let (got, _) = outcomes(&mut rx, BroadcastKind::Beacon).await;
     assert_eq!(got, [BroadcastOutcome::Submitted, BroadcastOutcome::Transmitted]);
-    assert_eq!(net.broadcast_log(), [(0, vec![0x42; 123])]);
+    assert_eq!(net.broadcast_log(), [(0, vec![0x42; 95])]);
     let lines = broadcast_lines(&h).await;
     assert!(lines.iter().any(|l| l.contains(&why)), "{lines:?}");
 }
