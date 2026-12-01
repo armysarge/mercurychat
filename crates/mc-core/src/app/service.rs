@@ -42,9 +42,9 @@ mod freq;
 mod info;
 mod qsy;
 mod rig;
-pub use rig::PTT_RESEND_GAP;
 use freq::FreqSide;
 use rig::RigSide;
+pub use rig::PTT_RESEND_GAP;
 
 const ACTIVE_PROFILE: &str = "activeProfileId";
 /// The listen mode set at attach (MFSK).
