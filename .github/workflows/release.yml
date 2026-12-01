@@ -92,6 +92,14 @@ jobs:
           npm --prefix apps/desktop ci
           MC_BUNDLE_BUILD="$RUNNER_TEMP/modem/linux-amd64/BUILD.txt" node lab/release/third-party.mjs
           npm --prefix apps/desktop run build
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        shell: bash
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal
+          rustup default "$v"
+          rustc --version
       - name: Install the Tauri command line
         run: cargo install tauri-cli --version 2.12.4 --locked
       - name: Build the Windows installer (no simulator)
