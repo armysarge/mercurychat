@@ -16,7 +16,6 @@
     "logbook": "Logbook",
     "files": "Files",
     "chats": "Chats",
-    "heard": "Heard",
     "broadcasts": "Broadcasts"
   },
   "modem": {
@@ -495,7 +494,7 @@
   "sidebar": {
     "label": "Contacts and heard stations",
     "chats": "Chats",
-    "heard": "Heard",
+    "heard": "Heard Stations",
     "heardEmpty": "No stations heard yet. Stations you hear on the air will appear here.",
     "toggle": "Contacts",
     "close": "Close",

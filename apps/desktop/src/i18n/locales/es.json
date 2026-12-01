@@ -17,7 +17,6 @@
     "logbook": "Libro de guardia",
     "files": "Archivos",
     "chats": "Chats",
-    "heard": "Escuchadas",
     "broadcasts": "Difusiones"
   },
   "modem": {
@@ -496,7 +495,7 @@
   "sidebar": {
     "label": "Contactos y estaciones escuchadas",
     "chats": "Chats",
-    "heard": "Escuchadas",
+    "heard": "Estaciones escuchadas",
     "heardEmpty": "Aún no se ha escuchado ninguna estación. Las que escuches en el aire aparecerán aquí.",
     "toggle": "Contactos",
     "close": "Cerrar",

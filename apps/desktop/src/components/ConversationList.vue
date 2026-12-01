@@ -103,7 +103,7 @@ function openEntry() {
 
 <template>
   <div class="conv">
-    <h2 class="list-title">{{ t("sidebar.chats") }}</h2>
+    <!-- The "Chats" heading is the sidebar's own (Sidebar.vue). -->
     <label class="search-box">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4" /></svg>
       <input v-model="query" class="search" type="search" :aria-label="t('conversations.searchAria')" :placeholder="t('conversations.searchPlaceholder')" />
@@ -183,7 +183,6 @@ function openEntry() {
 
 <style scoped>
 .conv { display: grid; gap: calc(var(--space) * 1.25); align-content: start; padding: calc(var(--space) * 2); overflow-y: auto; min-height: 0; height: 100%; }
-.list-title { margin: 0; font-size: calc(20px * var(--font-scale)); font-weight: 700; }
 .search-box { position: relative; display: block; }
 .search-box svg { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
 .search { width: 100%; padding-left: 32px; border-radius: 10px; }

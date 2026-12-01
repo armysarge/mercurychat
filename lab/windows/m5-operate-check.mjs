@@ -38,8 +38,9 @@
 //   O17 the canvas's message and panel details: the time and the double tick
 //      inside the bubble; the composer's macro and attach icons and Send icon;
 //      the panel's QSO record / Session tabs, the 2x2 facts and Save draft / Log QSO
-//   O12 the rail in the canvas's order; Heard on it counts new stations and
-//      opens the Heard list (the count clears)
+//   O12 the rail in the canvas's order, with no Heard (owner, 1 Dec): the
+//      sidebar shows "Heard Stations" unless Chats is chosen; Chats switches
+//      it to the chats and Operate back
 // Usage: node lab/windows/m5-operate-check.mjs <mercurychat.exe> <empty data dir> <png out dir> [port]
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { firstUse, kill, launch, page, sleep, until } from "./cdp.mjs";
@@ -117,15 +118,17 @@ try {
   await until(s, "!document.querySelector('header .beacon-in')", "the countdown gone with beacons off", 15000);
   results.push(`PASS O13 header: "${beaconIn}" while beacons are on, gone when off; status capsule tinted ok`);
 
-  // ---- O12: the rail; Heard's count, then the Heard list from the rail.
+  // ---- O12: the rail, with no Heard; the sidebar's heading follows Chats and Operate.
   const order = await s.eval("[...document.querySelectorAll('.rail button')].map(b => b.dataset.rail).join(',')");
-  if (order !== "operate,chats,heard,files,broadcasts,logbook,diagnostics,settings") throw new Error(`O12: rail order ${order}`);
-  await until(s, "!!document.querySelector('.rail [data-rail=heard] .rail-badge')", "the Heard count on the rail", 20000);
-  const badge = await s.eval(text(".rail [data-rail=heard] .rail-badge"));
-  await s.eval("document.querySelector('.rail [data-rail=heard]').click()");
-  await until(s, "document.querySelector('#side-tab-heard')?.getAttribute('aria-selected') === 'true' && !document.querySelector('.rail [data-rail=heard] .rail-badge')", "the Heard list open, the count cleared");
-  if ((await s.eval("document.querySelector('.rail [data-rail=heard]').getAttribute('aria-current')")) !== "page") throw new Error("O12: Heard is not marked current");
-  results.push(`PASS O12 rail: ${order}; Heard counted "${badge}", opened the Heard list and cleared`);
+  if (order !== "operate,chats,files,broadcasts,logbook,diagnostics,settings") throw new Error(`O12: rail order ${order}`);
+  if (await s.eval("!!document.querySelector('.sidebar [role=tab]')")) throw new Error("O12: the sidebar still has tabs");
+  const heardTitle = await s.eval(text("#side-title"));
+  if (heardTitle !== "Heard Stations" || !(await s.eval("getComputedStyle(document.getElementById('side-pane-heard')).display !== 'none'"))) throw new Error(`O12: the sidebar shows "${heardTitle}", not the heard list`);
+  await s.eval("document.querySelector('.rail [data-rail=chats]').click()");
+  await until(s, "document.getElementById('side-title')?.textContent.trim() === 'Chats' && getComputedStyle(document.getElementById('side-pane-chats')).display !== 'none'", "the sidebar on Chats");
+  await s.eval("document.querySelector('.rail [data-rail=operate]').click()");
+  await until(s, "document.getElementById('side-title')?.textContent.trim() === 'Heard Stations' && getComputedStyle(document.getElementById('side-pane-heard')).display !== 'none'", "the sidebar back on Heard Stations");
+  results.push(`PASS O12 rail: ${order}; the sidebar shows "Heard Stations", Chats switches it to the chats and Operate back`);
 
   // ---- O3: a session with SIM1, a message each way.
   await until(s, sim1, "SIM1 in the Heard list", 20000);
@@ -167,10 +170,10 @@ try {
   await fits("operate-session");
 
   // ---- O14 (1): the Chats list during the session.
-  await s.eval("document.getElementById('side-tab-chats').click()");
+  await s.eval("document.querySelector('.rail [data-rail=chats]').click()");
   await until(s, "!!document.querySelector('.conv .live-now .conv-row[data-callsign=\"SIM1\"]')", "SIM1 under Live now");
   const chats = await s.eval(`({
-    title: ${text(".conv h2")},
+    title: ${text("#side-title")},
     search: !!document.querySelector('.conv .search-box svg') && !!document.querySelector('.conv input.search'),
     chips: [...document.querySelectorAll('.conv .chips button')].map(b => b.textContent.trim() + ':' + b.getAttribute('aria-pressed')).join(','),
     preview: ${text(".conv .live-now .conv-row[data-callsign=\"SIM1\"] .preview")},
@@ -258,7 +261,8 @@ try {
   results.push("PASS O10 Close conversation: the station home again, no peer header");
 
   // ---- O18: the rail's Operate opens the station home from a conversation.
-  await s.eval("document.querySelector('.rail [data-rail=heard]').click()");
+  // Operate brings the sidebar back to the heard stations (no Heard on the rail).
+  await s.eval("document.querySelector('.rail [data-rail=operate]').click()");
   await until(s, sim1, "SIM1 in the Heard list", 20000);
   await s.eval(`${sim1}.click()`);
   await until(s, "!!document.querySelector('.peer-header h1') && !document.querySelector('.station-home')", "SIM1's conversation open");
@@ -310,8 +314,8 @@ try {
   results.push("PASS O11 restart with history: the station home, no conversation opened");
 
   // ---- O16: Heard is empty after the restart until something is heard; Listen before transmit.
-  await s.eval("document.querySelector('.rail [data-rail=heard]').click()");
-  await until(s, "document.querySelector('#side-tab-heard')?.getAttribute('aria-selected') === 'true'", "the Heard list");
+  await s.eval("document.querySelector('.rail [data-rail=operate]').click()");
+  await until(s, "getComputedStyle(document.getElementById('side-pane-heard')).display !== 'none'", "the Heard list");
   const early = await s.eval("document.querySelectorAll('.heard .row[data-callsign]').length");
   if (early !== 0) throw new Error(`O16: Heard lists ${early} stations at start, before anything was heard`);
   await until(s, "!!document.querySelector('.heard .row[data-callsign=\"SIM1\"]')", "SIM1 heard again this run", 75000);
