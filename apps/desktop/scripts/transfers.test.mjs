@@ -2,7 +2,7 @@
 // Run from the repo root: node --test apps/desktop/scripts/transfers.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { airtime, applyTransfer, emptyTransfers, isFinal, lists, loadTransfers } from "../src/transfers.ts";
+import { airtime, applyTransfer, emptyTransfers, fileKind, isFinal, loadTransfers, receivedFiles, shownName } from "../src/transfers.ts";
 
 const v = (id, over = {}) => ({
   id,
@@ -49,21 +49,6 @@ test("final_states_are_final", () => {
   for (const st of ["offered", "waiting", "sending", "receiving", "verifying"]) assert.ok(!isFinal(st), st);
 });
 
-test("lists_split_newest_first", () => {
-  const s = emptyTransfers();
-  loadTransfers(s, [
-    v("new-in", { direction: "in", state: "complete" }),
-    v("out", { state: "sending" }),
-    v("old-fail", { state: "failed" }),
-    v("old-in", { direction: "in", state: "offered" }),
-  ]);
-  applyTransfer(s, v("newest", { state: "waiting" }));
-  const l = lists(s);
-  assert.deepEqual(l.incoming.map((x) => x.id), ["new-in", "old-in"]);
-  assert.deepEqual(l.outgoing.map((x) => x.id), ["newest", "out"]);
-  assert.deepEqual(l.ended.map((x) => x.id), ["old-fail"], "interrupted and failed in a list of their own");
-});
-
 test("airtime_in_words", () => {
   assert.deepEqual(airtime(42), { key: "files.airtime.seconds", n: 42 });
   assert.deepEqual(airtime(60), { key: "files.airtime.minutes", n: 1 });
@@ -83,4 +68,54 @@ test("helpers", async () => {
   assert.equal(reasonKey("hash_mismatch: declared ab got cd"), null, "an engine's own words are shown as they are");
   assert.equal(offerAirtimeS(1900, "BW500"), 110, "19 B/s nominal plus framing");
   assert.equal(offerAirtimeS(1150, "BW2300"), 11);
+});
+
+// The Files page (owner, 1 Dec): files received from other stations only.
+test("received_files_are_the_completed_incoming_ones_newest_first", () => {
+  const s = emptyTransfers();
+  loadTransfers(s, [
+    v("new-in", { direction: "in", state: "complete", peer: "ZS6ABC", originalName: "map.png" }),
+    v("out-done", { state: "complete" }),
+    v("in-failed", { direction: "in", state: "failed" }),
+    v("in-cut", { direction: "in", state: "interrupted" }),
+    v("in-offer", { direction: "in", state: "offered" }),
+    v("in-moving", { direction: "in", state: "receiving" }),
+    v("old-in", { direction: "in", state: "complete", peer: "SIM1", originalName: "log.txt", savedName: "log (1).txt" }),
+  ]);
+  assert.deepEqual(receivedFiles(s, "").map((x) => x.id), ["new-in", "old-in"]);
+});
+
+test("received_files_are_searched_by_name_saved_name_and_callsign", () => {
+  const s = emptyTransfers();
+  loadTransfers(s, [
+    v("a", { direction: "in", state: "complete", peer: "ZS6ABC", originalName: "map.png" }),
+    v("b", { direction: "in", state: "complete", peer: "SIM1", originalName: "log.txt", savedName: "log (1).txt" }),
+  ]);
+  assert.deepEqual(receivedFiles(s, "MAP").map((x) => x.id), ["a"]);
+  assert.deepEqual(receivedFiles(s, "zs6").map((x) => x.id), ["a"]);
+  assert.deepEqual(receivedFiles(s, "(1)").map((x) => x.id), ["b"]);
+  assert.deepEqual(receivedFiles(s, "  ").map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(receivedFiles(s, "nothing").map((x) => x.id), []);
+});
+
+test("a received file shows the name it was saved under", () => {
+  assert.equal(shownName(v("a", { originalName: "log.txt", savedName: "log (1).txt" })), "log (1).txt");
+  assert.equal(shownName(v("b", { originalName: "log.txt", savedName: null })), "log.txt");
+});
+
+test("file_kind_by_extension", () => {
+  assert.equal(fileKind("photo.JPG"), "image");
+  assert.equal(fileKind("chart.webp"), "image");
+  assert.equal(fileKind("report.pdf"), "pdf");
+  assert.equal(fileKind("notes.docx"), "document");
+  assert.equal(fileKind("table.csv"), "sheet");
+  assert.equal(fileKind("log.txt"), "text");
+  assert.equal(fileKind("qso.adi"), "text");
+  assert.equal(fileKind("pack.zip"), "archive");
+  assert.equal(fileKind("pack.tar.gz"), "archive");
+  assert.equal(fileKind("voice.ogg"), "audio");
+  assert.equal(fileKind("clip.mp4"), "video");
+  assert.equal(fileKind("setup.exe"), "other");
+  assert.equal(fileKind("README"), "other");
+  assert.equal(fileKind(".hidden"), "other");
 });

@@ -1258,12 +1258,6 @@
       "restart": "the app was restarted",
       "unsupported": "not supported by this station"
     },
-    "view": {
-      "incoming": "Incoming",
-      "outgoing": "Outgoing",
-      "ended": "Interrupted or failed",
-      "empty": "Nothing yet"
-    },
     "settings": {
       "title": "Files",
       "maxIncoming": "Largest incoming file (KiB)",
@@ -1283,6 +1277,24 @@
       "overPeerLimit": "over the other station's limit",
       "qsy": "not while a QSY is being arranged",
       "tooLarge": "the file is too large"
+    },
+    "received": {
+      "count": "{n} file received | {n} files received",
+      "search": "Search by name or callsign",
+      "searchAria": "Search the received files",
+      "viewAria": "Show as",
+      "viewTable": "Table",
+      "viewGrid": "Grid",
+      "empty": "No files received yet",
+      "emptyHint": "Files other stations send you in a session appear here once they arrive and check out.",
+      "noMatch": "No received file matches “{query}”.",
+      "colName": "Name",
+      "colFrom": "From",
+      "colSize": "Size",
+      "colWhen": "Received (UTC)",
+      "colActions": "Actions",
+      "sentAs": "Sent as {name}",
+      "tileFrom": "From {peer}"
     }
   },
   "wizard": {
