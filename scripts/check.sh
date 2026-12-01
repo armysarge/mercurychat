@@ -45,6 +45,7 @@ node --test apps/desktop/scripts/logExport.test.mjs
 # The latest broadcasts: the list, its dates and S/N (broadcastList.ts).
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
+node --test apps/desktop/scripts/onAirLog.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs
 # The counters beside Heard, Broadcasts and Chats (badges.ts).

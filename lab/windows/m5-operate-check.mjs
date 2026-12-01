@@ -38,6 +38,8 @@
 //   O17 the canvas's message and panel details: the time and the double tick
 //      inside the bubble; the composer's macro and attach icons and Send icon;
 //      the panel's QSO record / Session tabs, the 2x2 facts and Save draft / Log QSO
+//   O19 the On air log (owner, 1 Dec): the session's chat both ways and a CQ
+//      as rows, the Heard filter, the live strip
 //   O12 the rail in the canvas's order, with no Heard (owner, 1 Dec): the
 //      sidebar shows "Heard Stations" unless Chats is chosen; Chats switches
 //      it to the chats and Operate back
@@ -269,8 +271,24 @@ try {
   await s.eval("document.querySelector('.rail [data-rail=operate]').click()");
   await until(s, "!!document.querySelector('.station-home') && !document.querySelector('.peer-header')", "the station home from Operate");
   if ((await s.eval("document.querySelector('.rail [data-rail=operate]').getAttribute('aria-current')")) !== "page") throw new Error("O18: Operate is not marked current");
-  await s.eval("document.querySelector('.rail [data-rail=chats]').click()");
   results.push("PASS O18 rail Operate: from SIM1's conversation to the station home, marked current");
+
+  // ---- O19: the On air log under the spectrum: the session's chat both ways,
+  // then a CQ from the station home as a sent row; the Heard filter.
+  const air = (sel) => `document.querySelectorAll('.station-home .on-air ${sel}').length`;
+  await until(s, `${air("tr[data-kind=chat][data-dir=tx]")} > 0 && ${air("tr[data-kind=chat][data-dir=rx]")} > 0`, "the session's chat in On air", 10000);
+  const live = await s.eval(text(".station-home .on-air .live"));
+  if (!/Now/i.test(live) || !/Channel/i.test(live)) throw new Error(`O19: the live strip says "${live}"`);
+  await s.eval("document.querySelector('.station-home .on-air .seg[data-filter=rx]').click()");
+  await until(s, `${air("tr[data-dir=tx]")} === 0 && ${air("tr[data-dir=rx]")} > 0`, "only heard rows under Heard");
+  await s.eval("document.querySelector('.station-home .on-air .seg[data-filter=all]').click()");
+  await until(s, "!document.querySelector('.station-home .cq-card button.send-cq').disabled", "Call CQ usable after hanging up", 20000);
+  await s.eval("document.querySelector('.station-home .cq-card button.send-cq').click()");
+  await until(s, `/Sent|Not confirmed/.test(${text(".station-home .on-air tr[data-kind=cq][data-dir=tx] .result")})`, "the CQ and its outcome in On air", 30000);
+  const cqRow = await s.eval(text(".station-home .on-air tr[data-kind=cq][data-dir=tx]"));
+  results.push(`PASS O19 On air: chat sent and heard, CQ row "${cqRow}", Heard filter hides sent rows; live strip "${live.slice(0, 90)}"`);
+  await fits("operate-onair");
+  await s.eval("document.querySelector('.rail [data-rail=chats]').click()");
 
   // ---- O14 (2): after hanging up, the foot's buttons are usable and the reason gone.
   await s.eval("[...document.querySelectorAll('.conv .chips button')].find(b => b.textContent.trim() === 'CQ').click()");

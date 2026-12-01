@@ -1443,5 +1443,83 @@
     },
     "resend": "Enviar de novo",
     "resendTitle": "Enviar isto de novo agora, para todos"
+  },
+  "onAir": {
+    "title": "No ar",
+    "hint": "O que esta estação enviou e ouviu nesta sessão",
+    "filterAria": "Mostrar",
+    "filter": {
+      "all": "Tudo",
+      "tx": "Enviado",
+      "rx": "Ouvido"
+    },
+    "pause": "Pausar",
+    "resume": "Retomar ({n} novo) | Retomar ({n} novos)",
+    "live": {
+      "now": "Agora",
+      "modes": "Modo TX / RX",
+      "snr": "S/R",
+      "channel": "Canal",
+      "queue": "Fila do modem"
+    },
+    "now": {
+      "tx": "Transmitindo · {time}",
+      "busy": "Canal ocupado",
+      "connected": "Conectado a {peer}",
+      "listening": "Ouvindo"
+    },
+    "channel": {
+      "clear": "Livre",
+      "busy": "Ocupado",
+      "unknown": "Desconhecido"
+    },
+    "queueEmpty": "Vazia",
+    "none": "—",
+    "col": {
+      "time": "UTC",
+      "dir": "Dir",
+      "what": "O quê",
+      "detail": "Detalhe",
+      "mode": "Modo",
+      "result": "Resultado"
+    },
+    "dir": {
+      "tx": "TX",
+      "rx": "RX"
+    },
+    "kind": {
+      "cq": "CQ",
+      "beacon": "Baliza",
+      "broadcast": "Difusão",
+      "qsy": "QSY",
+      "chat": "Chat",
+      "file": "Arquivo"
+    },
+    "detail": {
+      "chatTo": "Para {peer}: {text}",
+      "chatFrom": "De {peer}: {text}",
+      "fileTo": "{name} para {peer}",
+      "fileFrom": "{name} de {peer}",
+      "heardBroadcast": "{callsign}: {text}",
+      "sent": {
+        "cq": "Chamada CQ",
+        "beacon": "Baliza",
+        "broadcast": "Mensagem de difusão",
+        "qsy": "Sugestão de QSY"
+      },
+      "heard": {
+        "cq": "{callsign} chamando CQ",
+        "beacon": "Baliza de {callsign}"
+      }
+    },
+    "status": {
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "notConfirmed": "Não confirmado"
+    },
+    "withPtt": "{status} · PTT {time}",
+    "empty": "Nada enviado ou ouvido ainda nesta sessão.",
+    "emptyFiltered": "Nada aqui ainda.",
+    "foot": "Mostra o que o app envia ao Mercury e ouve dele. Os quadros ARQ e as repetições do próprio Mercury não aparecem."
   }
 }

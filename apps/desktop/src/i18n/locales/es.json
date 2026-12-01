@@ -1443,5 +1443,83 @@
     },
     "resend": "Enviar de nuevo",
     "resendTitle": "Enviar esto de nuevo ahora, a todos"
+  },
+  "onAir": {
+    "title": "En el aire",
+    "hint": "Lo que esta estación envió y oyó en esta sesión",
+    "filterAria": "Mostrar",
+    "filter": {
+      "all": "Todo",
+      "tx": "Enviado",
+      "rx": "Oído"
+    },
+    "pause": "Pausar",
+    "resume": "Reanudar ({n} nuevo) | Reanudar ({n} nuevos)",
+    "live": {
+      "now": "Ahora",
+      "modes": "Modo TX / RX",
+      "snr": "S/R",
+      "channel": "Canal",
+      "queue": "Cola del módem"
+    },
+    "now": {
+      "tx": "Transmitiendo · {time}",
+      "busy": "Canal ocupado",
+      "connected": "Conectado con {peer}",
+      "listening": "Escuchando"
+    },
+    "channel": {
+      "clear": "Libre",
+      "busy": "Ocupado",
+      "unknown": "Desconocido"
+    },
+    "queueEmpty": "Vacía",
+    "none": "—",
+    "col": {
+      "time": "UTC",
+      "dir": "Dir",
+      "what": "Qué",
+      "detail": "Detalle",
+      "mode": "Modo",
+      "result": "Resultado"
+    },
+    "dir": {
+      "tx": "TX",
+      "rx": "RX"
+    },
+    "kind": {
+      "cq": "CQ",
+      "beacon": "Baliza",
+      "broadcast": "Difusión",
+      "qsy": "QSY",
+      "chat": "Chat",
+      "file": "Archivo"
+    },
+    "detail": {
+      "chatTo": "A {peer}: {text}",
+      "chatFrom": "De {peer}: {text}",
+      "fileTo": "{name} a {peer}",
+      "fileFrom": "{name} de {peer}",
+      "heardBroadcast": "{callsign}: {text}",
+      "sent": {
+        "cq": "Llamada CQ",
+        "beacon": "Baliza",
+        "broadcast": "Mensaje de difusión",
+        "qsy": "Sugerencia de QSY"
+      },
+      "heard": {
+        "cq": "{callsign} llamando CQ",
+        "beacon": "Baliza de {callsign}"
+      }
+    },
+    "status": {
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "notConfirmed": "No confirmado"
+    },
+    "withPtt": "{status} · PTT {time}",
+    "empty": "Nada enviado ni oído todavía en esta sesión.",
+    "emptyFiltered": "Nada aquí todavía.",
+    "foot": "Muestra lo que la aplicación envía a Mercury y oye de él. Las tramas ARQ y los reintentos propios de Mercury no aparecen."
   }
 }
