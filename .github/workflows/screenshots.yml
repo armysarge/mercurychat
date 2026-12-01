@@ -17,6 +17,14 @@ jobs:
         run: npm --prefix apps/desktop ci
       - name: Build the UI
         run: npm --prefix apps/desktop run build
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        shell: bash
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal
+          rustup default "$v"
+          rustc --version
       - name: Build the app (debug, with the simulator)
         run: cargo build -p mercurychat --features tauri/custom-protocol
       # The runner is elevated, where WebView2 can ignore the environment variable
