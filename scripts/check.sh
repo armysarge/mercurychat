@@ -44,6 +44,7 @@ node --test apps/desktop/scripts/logExport.test.mjs
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
+node --test apps/desktop/scripts/spectrumView.test.mjs
 node --test apps/desktop/scripts/voiceMode.test.mjs
 # The GitHub workflows: read-only token, actions pinned by commit.
 node --test apps/desktop/scripts/workflows.test.mjs
