@@ -5,6 +5,7 @@ import { computed, reactive, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
+import { Badges } from "./badges";
 import { dropBefore, upsertLatest } from "./broadcastList";
 import { isBusyRefusal, nextOnAir } from "./onAir";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
@@ -126,6 +127,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   message: onMessage,
   heard: onHeard,
   broadcastHeard: (b) => {
+    badges.broadcastHeard(String(b.id));
     discovery.broadcasts = upsertLatest(discovery.broadcasts, b);
     // The open details gain the S/N too, even if the row has left the list.
     if (discovery.opened?.id === b.id) discovery.opened = b;
@@ -249,8 +251,6 @@ export const discovery = reactive({
   onAir: null as BroadcastKind | null,
   /** The latest outcome of each kind of broadcast this run. */
   outcome: {} as Partial<Record<BroadcastKind, BroadcastOutcome>>,
-  /** Stations heard since the Heard tab was last shown. */
-  unseen: 0,
   /** Rows heard just now, by callsign: the time they were heard (for the highlight). */
   fresh: {} as Record<string, number>,
   /** The latest polite announcement: "{callsign} heard: {Beacon|CQ}". */
@@ -278,7 +278,7 @@ function onHeard(st: HeardStation) {
   setTimeout(() => {
     if (Date.now() - (discovery.fresh[st.callsign] ?? 0) >= HIGHLIGHT_MS) delete discovery.fresh[st.callsign];
   }, HIGHLIGHT_MS + 50);
-  if (app.sideTab !== "heard") discovery.unseen++;
+  badges.stationHeard(st.callsign);
   if (st.source !== "session") discovery.announce = t("heard.announce", { callsign: st.callsign, source: t(`heard.source.${st.source}`) });
 }
 
@@ -318,12 +318,12 @@ export async function reloadDiscovery() {
   }
 }
 
-// Opening the Heard tab clears its count.
+/** The counters beside Heard, Broadcasts and Chats (badges.ts). App.vue says
+ *  which of the three is on screen; another station starts them afresh. */
+export const badges = reactive(new Badges());
 watch(
-  () => app.sideTab,
-  (tab) => {
-    if (tab === "heard") discovery.unseen = 0;
-  },
+  () => activeProfile.value?.id,
+  () => badges.clearAll(),
 );
 
 /** A discovery command's refusal, shown inline beside the control that sent it. */
@@ -367,6 +367,10 @@ function upsert(m: ChatMessage) {
 
 /** A message changed or arrived. Never moves focus or switches conversations. */
 function onMessage(m: ChatMessage) {
+  if (m.direction === "in" && m.state === "received") {
+    const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");
+    badges.messageReceived(`${m.peer}/${m.id}`, onScreen);
+  }
   if (m.peer === chat.open) upsert(m);
   else if (m.direction === "in" && m.state === "received") chat.unread[m.peer] = (chat.unread[m.peer] ?? 0) + 1;
   clearTimeout(convTimer);

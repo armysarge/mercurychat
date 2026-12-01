@@ -46,6 +46,11 @@ const tab = ref<Tab>(
     }
   })(),
 );
+// Asked for while Settings is already open (the strip's "Add a frequency…").
+watch(settingsTabRequest, (asked) => {
+  if (asked && (TABS as readonly string[]).includes(asked)) tab.value = asked as Tab;
+  if (asked) settingsTabRequest.value = null;
+});
 watch(tab, (v) => {
   try {
     localStorage.setItem(TAB_KEY, v);

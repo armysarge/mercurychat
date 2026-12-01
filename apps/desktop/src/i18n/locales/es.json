@@ -8,6 +8,7 @@
     "closeToExit": "Cierra esta ventana para salir."
   },
   "nav": {
+    "broadcastsNew": "{n} difusión nueva desde la última vez | {n} difusiones nuevas desde la última vez",
     "label": "Secciones",
     "operate": "Operar",
     "conversations": "Historial",
@@ -499,7 +500,8 @@
     "heardEmpty": "Aún no se ha escuchado ninguna estación. Las que escuches en el aire aparecerán aquí.",
     "toggle": "Contactos",
     "close": "Cerrar",
-    "heardNew": "{n} estación oída desde la última vez | {n} estaciones oídas desde la última vez"
+    "heardNew": "{n} estación oída desde la última vez | {n} estaciones oídas desde la última vez",
+    "chatsNew": "{n} mensaje nuevo desde la última vez | {n} mensajes nuevos desde la última vez"
   },
   "heard": {
     "searchAria": "Buscar estaciones oídas",
@@ -620,6 +622,7 @@
     "modeMenu": "Modo",
     "freqList": "Lista de frecuencias",
     "freqListPick": "Sintonizar…",
+    "freqListAdd": "+ Añadir una frecuencia…",
     "entry": "{name} · {mhz}",
     "tune": "Sintonía",
     "tuneTitle": "Transmitir la portadora de sintonía de Mercury para un acoplador de antena (se detiene sola a los 30 s)",
@@ -802,7 +805,8 @@
     },
     "brightness": "Brillo",
     "contrast": "Contraste",
-    "reset": "Restablecer"
+    "reset": "Restablecer",
+    "settings": "Ajustes del espectro"
   },
   "notifySettings": {
     "title": "Notificaciones",
@@ -1381,21 +1385,9 @@
   },
   "home": {
     "aria": "Inicio de la estación",
-    "dial": "Dial",
-    "sourceRig": "Del equipo",
-    "sourceMercury": "De Mercury",
-    "sourceNone": "Aún sin frecuencia",
-    "bands": "Bandas",
-    "tuneBand": "Sintonizar la primera frecuencia guardada en {band}",
-    "noBands": "Aún no hay frecuencias guardadas.",
-    "savedFrequencies": "Frecuencias guardadas…",
     "cqTitle": "Llamar CQ",
     "cqBody": "Pide a cualquier estación a la escucha que responda. El CQ solo sale con el módem en reposo.",
-    "cqNow": "Llamar CQ ahora",
-    "tuneHint": "Gira un dígito, o haz clic y escribe, para sintonizar el equipo.",
-    "noRigHint": "Configura el control del equipo en Ajustes → Equipo para sintonizar desde aquí.",
-    "pickFreq": "Frecuencia guardada",
-    "pickPlaceholder": "Elige una frecuencia guardada…"
+    "cqNow": "Llamar CQ ahora"
   },
   "licences": {
     "title": "Licencias",

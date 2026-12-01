@@ -59,6 +59,20 @@ watch(look, (v) => {
     // Storage may be unavailable: the choice then lasts for this run only.
   }
 }, { deep: true });
+/** The look's controls, in a small panel that slides down from the settings
+ *  button beside Hide (owner, 1 Dec); closed at first, and on Escape. */
+const lookOpen = ref(false);
+const lookId = useId();
+const lookShown = computed(() => props.large && open.value && up.value);
+watch(lookShown, (v) => {
+  if (!v) lookOpen.value = false;
+});
+function onLookKey(e: KeyboardEvent) {
+  if (e.key === "Escape" && lookOpen.value) {
+    lookOpen.value = false;
+    e.stopPropagation();
+  }
+}
 /** Frames since the panel opened: a slower speed keeps one in every few as a row. */
 let frames = 0;
 
@@ -271,25 +285,26 @@ const AXIS_DB = [-20, -70, -120];
   <div :class="['waterfall', { open, large }]">
     <div class="head">
       <span class="label">{{ t("strip.spectrum") }}</span>
-      <button class="quiet wf-toggle small" :aria-expanded="open" :aria-controls="bodyId" @click="open = !open">
-        {{ t(open ? "waterfall.hide" : "waterfall.show") }}
-      </button>
+      <span class="head-buttons">
+        <button
+          v-if="lookShown"
+          :class="['quiet', 'small', 'wf-settings', { on: lookOpen }]"
+          type="button"
+          :aria-expanded="lookOpen"
+          :aria-controls="lookId"
+          :title="t('waterfall.settings')"
+          @click="lookOpen = !lookOpen"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9M9 4h4v4H9zM13 10h4v4h-4zM7 16h4v4H7z" /></svg>
+          <span class="sr-only">{{ t("waterfall.settings") }}</span>
+        </button>
+        <button class="quiet wf-toggle small" :aria-expanded="open" :aria-controls="bodyId" @click="open = !open">
+          {{ t(open ? "waterfall.hide" : "waterfall.show") }}
+        </button>
+      </span>
     </div>
-    <div v-if="open" :id="bodyId" class="body">
-      <p v-if="!up" class="muted small wf-status" role="status">{{ t("waterfall.unavailable", { link: t(`telemetry.link.${link}`) }) }}</p>
-      <p v-if="!up" class="muted small wf-how">{{ t(link === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost") }}</p>
-      <div v-else class="panels" :data-drawing="String(drawing)">
-        <figure class="panel" :title="t('waterfall.spectrumAxis')">
-          <canvas ref="spectrumCanvas" class="spectrum-canvas" role="img" :aria-label="t('waterfall.spectrumAria')"></canvas>
-          <span class="y mono" aria-hidden="true"><span v-for="d in AXIS_DB" :key="d">{{ d }}</span></span>
-          <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
-        </figure>
-        <figure class="panel" :title="t('waterfall.waterfallAxis')">
-          <canvas ref="waterfallCanvas" class="waterfall-canvas" role="img" :aria-label="t('waterfall.waterfallAria')"></canvas>
-          <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
-        </figure>
-      </div>
-      <div v-if="large && up" class="look small">
+    <Transition name="look-slide">
+      <div v-if="lookShown && lookOpen" :id="lookId" class="look small" role="group" :aria-label="t('waterfall.settings')" @keydown="onLookKey">
         <label>
           {{ t("waterfall.speed") }}
           <select v-model="look.speed" class="wf-speed">
@@ -311,6 +326,21 @@ const AXIS_DB = [-20, -70, -120];
           <input v-model.number="look.contrast" class="wf-contrast" type="range" :min="CONTRAST.min" :max="CONTRAST.max" step="0.1" />
         </label>
         <button class="quiet small wf-reset" type="button" @click="look = readLook(null)">{{ t("waterfall.reset") }}</button>
+      </div>
+    </Transition>
+    <div v-if="open" :id="bodyId" class="body">
+      <p v-if="!up" class="muted small wf-status" role="status">{{ t("waterfall.unavailable", { link: t(`telemetry.link.${link}`) }) }}</p>
+      <p v-if="!up" class="muted small wf-how">{{ t(link === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost") }}</p>
+      <div v-else class="panels" :data-drawing="String(drawing)">
+        <figure class="panel" :title="t('waterfall.spectrumAxis')">
+          <canvas ref="spectrumCanvas" class="spectrum-canvas" role="img" :aria-label="t('waterfall.spectrumAria')"></canvas>
+          <span class="y mono" aria-hidden="true"><span v-for="d in AXIS_DB" :key="d">{{ d }}</span></span>
+          <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
+        </figure>
+        <figure class="panel" :title="t('waterfall.waterfallAxis')">
+          <canvas ref="waterfallCanvas" class="waterfall-canvas" role="img" :aria-label="t('waterfall.waterfallAria')"></canvas>
+          <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
+        </figure>
       </div>
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </div>
@@ -335,7 +365,20 @@ canvas { width: 100%; height: 100%; display: block; background: var(--canvas); b
 .waterfall.large .panel { width: 100%; height: 120px; }
 .waterfall.large .panel + .panel { height: 180px; }
 .waterfall.large .x, .waterfall.large .y { font-size: 10px; }
-.look { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 16px; margin-top: 8px; color: var(--text-2); }
+.head-buttons { display: inline-flex; align-items: center; gap: 4px; }
+.wf-settings { padding: 0 6px; }
+.wf-settings svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.wf-settings.on { color: var(--accent); }
+/* The look's small slide-down, under the header (owner, 1 Dec). */
+.look {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 6px 16px; margin: 6px 0 8px; padding: 8px 10px;
+  color: var(--text-2); background: var(--raised); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+}
+.look-slide-enter-active, .look-slide-leave-active { transition: max-height 160ms ease-out, opacity 160ms ease-out; max-height: 160px; }
+.look-slide-enter-from, .look-slide-leave-to { max-height: 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .look-slide-enter-active, .look-slide-leave-active { transition: none; }
+}
 .look label { display: grid; gap: 2px; }
 .look input[type="range"] { width: 120px; }
 .x, .y { position: absolute; pointer-events: none; font-size: 9px; line-height: 1; color: var(--text-2); opacity: 0.85; }

@@ -2,11 +2,11 @@
 // The frequency list (D15), shared by every station: add, edit, delete,
 // reorder and restore the region's suggestions. Suggested entries are a
 // starting point, labelled so, and editable like any other.
-import { computed, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { FrequencyEntry } from "../bindings/FrequencyEntry";
-import { loadFrequencies, rigUi, rigView } from "../rig";
+import { addFrequencyRequest, loadFrequencies, rigUi, rigView } from "../rig";
 import { bandFor, parseFreqInput } from "./freqStep";
 
 const { t } = useI18n();
@@ -23,6 +23,19 @@ const freqText = ref("");
 const error = ref("");
 const note = ref("");
 const formBand = computed(() => bandFor(parseFreqInput(freqText.value)));
+
+// The strip's "Add a frequency…" (owner, 1 Dec): a blank form, in view, its name focused.
+const formEl = ref<HTMLFormElement | null>(null);
+async function showAddForm() {
+  if (!addFrequencyRequest.value) return;
+  addFrequencyRequest.value = false;
+  cancel();
+  await nextTick();
+  formEl.value?.scrollIntoView({ block: "center" });
+  formEl.value?.querySelector<HTMLInputElement>(".entry-name")?.focus({ preventScroll: true });
+}
+onMounted(showAddForm);
+watch(addFrequencyRequest, showAddForm);
 
 function edit(e: FrequencyEntry) {
   form.value = { ...e, purpose: [...e.purpose] };
@@ -129,7 +142,7 @@ const mhz = (hz: number) => t("freqList.mhz", { mhz: (hz / 1e6).toFixed(4) });
       </table>
       <p v-else class="muted">{{ t("freqList.empty") }}</p>
     </div>
-    <form class="entry-form" @submit.prevent="save">
+    <form ref="formEl" class="entry-form" @submit.prevent="save">
       <label>{{ t("freqList.name") }} <input v-model="form.name" class="entry-name" maxlength="64" /></label>
       <label>{{ t("freqList.freq") }} <input v-model="freqText" class="entry-freq mono" inputmode="decimal" /></label>
       <label>{{ t("freqList.mode") }}

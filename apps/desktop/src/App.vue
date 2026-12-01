@@ -9,7 +9,7 @@ import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { t } from "./i18n";
 import {
-  activeProfile, app, canAbort, chat, detail, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
+  activeProfile, app, badges, canAbort, chat, detail, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
@@ -39,6 +39,7 @@ import { isVoiceMode } from "./voiceMode";
 import { builtin, loadBuiltin } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
+import { badgeText, type BadgeItem } from "./badges";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 
 const startupError = ref("");
@@ -138,6 +139,34 @@ const inWizard = computed(() => snapshot.value !== null && wizard.value !== null
 /** Setting up: no strip, no sidebar, the rail only. */
 const setup = computed(() => firstUse.value || inWizard.value);
 const utc = computed(() => now.value.toISOString().slice(11, 19) + " UTC");
+
+// ---- the counters beside Heard, Broadcasts and Chats (owner, 1 Dec): they
+// count only while that item is not on screen. The sidebar's list is on
+// screen beside every page, or below 960 px while its drawer is open.
+const narrow = ref(window.matchMedia("(max-width: 960px)").matches);
+const narrowQuery = window.matchMedia("(max-width: 960px)");
+const onNarrow = (e: MediaQueryListEvent) => (narrow.value = e.matches);
+onMounted(() => narrowQuery.addEventListener("change", onNarrow));
+onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
+watch(
+  () => {
+    const listShown = !!snapshot.value && !setup.value && (!narrow.value || app.drawer === "peers");
+    return [listShown && app.sideTab === "heard", listShown && app.sideTab === "chats", app.page === "broadcasts"] as const;
+  },
+  ([heard, chats, broadcasts]) => {
+    badges.setOpen("heard", heard);
+    badges.setOpen("chats", chats);
+    badges.setOpen("broadcasts", broadcasts);
+  },
+  { immediate: true },
+);
+/** The rail items that carry a counter, and the words read out for it. */
+const RAIL_BADGE: Partial<Record<string, { item: BadgeItem; words: string }>> = {
+  heard: { item: "heard", words: "sidebar.heardNew" },
+  chats: { item: "chats", words: "sidebar.chatsNew" },
+  broadcasts: { item: "broadcasts", words: "nav.broadcastsNew" },
+};
+const railCount = (id: string) => (RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
 const where = computed(() => {
   const p = activeProfile.value;
   if (!p) return "";
@@ -382,13 +411,12 @@ onUnmounted(() => {
           :aria-current="railOn(r) ? 'page' : undefined"
           :title="t(r.label)"
           :aria-label="t(r.label)"
-          :aria-describedby="r.id === 'heard' && discovery.unseen ? 'rail-heard-new' : undefined"
           @click="goRail(r)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="r.icon" /></svg>
           {{ t(r.label) }}
-          <span v-if="r.id === 'heard' && discovery.unseen" id="rail-heard-new" class="rail-badge">
-            <span aria-hidden="true">{{ discovery.unseen }}</span><span class="sr-only">{{ t("sidebar.heardNew", discovery.unseen) }}</span>
+          <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :class="['rail-badge', `rail-badge-${r.id}`]">
+            <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(RAIL_BADGE[r.id]!.words, railCount(r.id)) }}</span>
           </span>
         </button>
       </nav>
