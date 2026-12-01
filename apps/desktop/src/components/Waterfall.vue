@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Spectrum and waterfall (OBS-02, M3a Task 12), side by side in the station
-// strip: the spectrum is dB against audio frequency (0 to half the sample
-// rate, about 4 kHz from Mercury), the waterfall the same feed over time.
+// strip: the spectrum is dB against audio frequency (0 to 3 kHz, centred on
+// Mercury's 1.5 kHz, with the bandwidth in use marked), the waterfall the same
+// feed over time. Both are drawn at the screen's own pixels (spectrumView.ts).
 // Collapsed by default. While it is open and Mercury's telemetry is Up, the
 // shell forwards spectra at most 5 a second (set_waterfall_visible); closing
 // it, hiding the window or losing telemetry stops forwarding and drawing. With
@@ -11,7 +12,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { claimSpectrum } from "../spectrumDemand";
-import { snapshot } from "../store";
+import { session, snapshot } from "../store";
+import { bandEdges, bandwidthHz, CENTRE_HZ, resample, ticks, windowBins, xOf } from "../spectrumView";
 import { adjust, BRIGHTNESS, CONTRAST, type Look, PALETTES, paletteLut, readLook, rowEvery, SPEEDS } from "../waterfallLook";
 
 /** `large`: the station home's full-width form (owner, 24 Nov: bigger), open unless closed there. */
@@ -101,6 +103,38 @@ function fit(canvas: HTMLCanvasElement) {
   }
 }
 
+/** The bandwidth in use: the session's, else the BW2300 set at attach. */
+const bandHz = computed(() => bandwidthHz(session.value?.bandwidth));
+
+/** The bandwidth's edges and the 1.5 kHz centre, over whatever is drawn. */
+function drawBand(ctx: CanvasRenderingContext2D, w: number, h: number, shade: boolean) {
+  const [lo, hi] = bandEdges(bandHz.value).map((hz) => Math.round(xOf(hz, w)));
+  ctx.save();
+  if (shade) {
+    ctx.fillStyle = token("accent");
+    ctx.globalAlpha = 0.08;
+    ctx.fillRect(lo, 0, hi - lo, h);
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = token("accent");
+  ctx.lineWidth = Math.max(1, devicePixelRatio);
+  ctx.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]);
+  for (const x of [lo, hi]) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.5;
+  ctx.setLineDash([1 * devicePixelRatio, 3 * devicePixelRatio]);
+  const c = Math.round(xOf(CENTRE_HZ, w)) + 0.5;
+  ctx.beginPath();
+  ctx.moveTo(c, 0);
+  ctx.lineTo(c, h);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawSpectrum(f: Frame) {
   const canvas = spectrumCanvas.value;
   const ctx = canvas?.getContext("2d");
@@ -111,37 +145,48 @@ function drawSpectrum(f: Frame) {
   ctx.strokeStyle = token("border");
   ctx.lineWidth = 1;
   for (let db = DB_MIN; db <= DB_MAX; db += 20) {
-    const y = h - level(db) * h;
+    const y = Math.round(h - level(db) * h) + 0.5;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
+  drawBand(ctx, w, h, true);
+  // One point per canvas pixel, between Mercury's bins (owner, 1 Dec: too blocky).
+  const line = resample(windowBins(f.bins, f.sampleRate), w);
   ctx.strokeStyle = token("accent");
   ctx.lineWidth = Math.max(1, devicePixelRatio);
+  ctx.lineJoin = "round";
   ctx.beginPath();
-  f.bins.forEach((db, i) => {
-    const x = (i / (f.bins.length - 1)) * w;
+  line.forEach((db, x) => {
     const y = h - level(db) * h;
-    if (i === 0) ctx.moveTo(x, y);
+    if (x === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
   ctx.stroke();
 }
 
+/** The rows at the canvas's own width, before they are stretched to its height. */
+const rowCanvas = document.createElement("canvas");
+
 function drawWaterfall() {
   const canvas = waterfallCanvas.value;
   const ctx = canvas?.getContext("2d");
   if (!canvas || !ctx || !rows.length) return;
-  const width = rows[0].length;
-  if (canvas.width !== width || canvas.height !== ROWS) {
-    canvas.width = width;
-    canvas.height = ROWS;
+  fit(canvas);
+  const { width: w, height: h } = canvas;
+  if (rowCanvas.width !== w || rowCanvas.height !== ROWS) {
+    rowCanvas.width = w;
+    rowCanvas.height = ROWS;
   }
+  const rctx = rowCanvas.getContext("2d");
+  if (!rctx) return;
+  const width = w;
   const { palette, brightness, contrast } = look.value;
   const lut = paletteLut(palette, channels("waterfall-low"), channels("waterfall-high"));
-  const img = ctx.createImageData(width, ROWS);
-  rows.forEach((row, y) => {
+  const img = rctx.createImageData(width, ROWS);
+  rows.forEach((bins, y) => {
+    const row = resample(bins, width);
     for (let x = 0; x < width; x++) {
       const i = Math.round(adjust(level(row[x] ?? DB_MIN), brightness, contrast) * 255) * 3;
       const o = (y * width + x) * 4;
@@ -151,7 +196,12 @@ function drawWaterfall() {
       img.data[o + 3] = 255;
     }
   });
-  ctx.putImageData(img, 0, 0);
+  rctx.putImageData(img, 0, 0);
+  // Rows are stretched to the canvas's height, smoothly, not as blocks.
+  ctx.imageSmoothingEnabled = true;
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(rowCanvas, 0, 0, w, ROWS, 0, 0, w, h);
+  drawBand(ctx, w, h, false);
 }
 
 function onFrame(f: Frame | null) {
@@ -164,7 +214,7 @@ function onFrame(f: Frame | null) {
   }
   drawing.value = true;
   if (frames++ % rowEvery(look.value.speed) === 0) {
-    rows.unshift(Float32Array.from(f.bins));
+    rows.unshift(Float32Array.from(windowBins(f.bins, f.sampleRate)));
     if (rows.length > ROWS) rows.length = ROWS;
   }
   const now = performance.now();
@@ -211,8 +261,9 @@ onUnmounted(() => {
   void setForwarding(false);
 });
 
-/** Axis labels, drawn inside the canvases: kHz along the bottom, dB up the side. */
-const AXIS_KHZ = ["0", "1k", "2k", "3k", "4k"];
+/** Axis labels, drawn inside the canvases: kHz along the bottom (0 to 3 kHz,
+ *  centred on 1.5 kHz), dB up the side. */
+const AXIS_KHZ = ticks().map((t) => t.label);
 const AXIS_DB = [-20, -70, -120];
 </script>
 
@@ -277,7 +328,6 @@ const AXIS_DB = [-20, -70, -120];
 .panels { display: flex; gap: 6px; }
 .panel { position: relative; margin: 0; width: 200px; height: 44px; }
 canvas { width: 100%; height: 100%; display: block; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; box-sizing: border-box; }
-.waterfall-canvas { image-rendering: pixelated; }
 /* The station home's form: the panels stacked, the full width of the card. */
 .waterfall.large { flex-direction: column; align-items: stretch; height: auto; }
 .waterfall.large .head { flex-direction: row; align-items: center; justify-content: space-between; }
