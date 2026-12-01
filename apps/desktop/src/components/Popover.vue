@@ -63,5 +63,7 @@ onUnmounted(() => {
   display: flex; flex-direction: column; gap: 6px; padding: 8px;
   background: var(--raised); color: var(--text);
   border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow);
+  /* Opens with a small scale and fade (owner, 1 Dec). */
+  animation: mc-pop-in 140ms ease-out; transform-origin: top left;
 }
 </style>

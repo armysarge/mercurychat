@@ -333,7 +333,7 @@ onUnmounted(() => {
       <button v-if="!setup" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
         {{ t("sidebar.toggle") }}
         <!-- Below 960 px the heard list is in this drawer: its count is here (the rail has no Heard). -->
-        <span v-if="badges.count('heard')" class="rail-badge toggle-badge">
+        <span v-if="badges.count('heard')" :key="badges.count('heard')" class="rail-badge toggle-badge">
           <span aria-hidden="true">{{ badgeText(badges.count("heard")) }}</span><span class="sr-only">{{ t("sidebar.heardNew", badges.count("heard")) }}</span>
         </span>
       </button>
@@ -424,7 +424,8 @@ onUnmounted(() => {
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="r.icon" /></svg>
           {{ t(r.label) }}
-          <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :class="['rail-badge', `rail-badge-${r.id}`]">
+          <!-- Keyed by its number: each new count pops in (owner, 1 Dec). -->
+          <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :key="railCount(r.id)" :class="['rail-badge', `rail-badge-${r.id}`]">
             <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(RAIL_BADGE[r.id]!.words, railCount(r.id)) }}</span>
           </span>
         </button>
@@ -536,6 +537,7 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 .rail-badge {
   position: absolute; top: 4px; right: 8px; min-width: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--accent); color: var(--accent-text); font-size: calc(10px * var(--font-scale)); line-height: 18px; text-align: center;
+  animation: mc-badge-pop 260ms ease-out;
 }
 .view { min-height: 0; min-width: 0; overflow: hidden; }
 .loading { padding: calc(var(--space) * 3); }

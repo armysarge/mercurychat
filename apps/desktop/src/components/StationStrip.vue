@@ -239,6 +239,8 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
   padding: 6px var(--space) 6px calc(var(--space) * 2);
   background: var(--surface); border: 1px solid var(--border); border-top: 0;
   border-radius: 0 0 12px 12px; box-shadow: 0 10px 24px var(--shadow);
+  /* Drops down as it opens (owner, 1 Dec): it runs each time v-show shows it. */
+  animation: mc-drop 180ms ease-out;
 }
 .strip-alerts {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0;

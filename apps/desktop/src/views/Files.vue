@@ -179,7 +179,8 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
 
 .files-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--space) * 1.5); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .tile { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; padding: calc(var(--space) * 2) var(--space); }
-.tile:hover { border-color: var(--border-strong); }
+.tile { transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+.tile:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow); }
 .tile .name {
   margin-top: 6px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
