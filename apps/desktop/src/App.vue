@@ -40,6 +40,7 @@ import { builtin, loadBuiltin } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
 import { badgeText, type BadgeItem } from "./badges";
+import { showDiagnostics } from "./buildKind";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 
 const startupError = ref("");
@@ -84,6 +85,8 @@ const viaOperate = ref(true);
 const atHome = computed(() => app.page === "operate" && viaOperate.value && !chat.open && !linkedPeer.value);
 // Closing a conversation lands on the station home too.
 watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value = true; });
+/** The rail as shown: Diagnostics only in development builds and pre-releases (owner, 1 Dec). */
+const railItems = computed(() => RAIL.filter((r) => r.id !== "diagnostics" || showDiagnostics(info.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;
@@ -410,7 +413,7 @@ onUnmounted(() => {
     <div :class="['body', { solo: setup || !snapshot }]">
       <nav class="rail" :aria-label="t('nav.label')">
         <button
-          v-for="r in RAIL"
+          v-for="r in railItems"
           :key="r.id"
           :class="{ selected: railOn(r) && !setup }"
           :data-rail="r.id"
@@ -522,6 +525,8 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 .rail button.selected { background: var(--raised); color: var(--accent); }
 .rail button { position: relative; }
 .rail button[data-rail="diagnostics"] { margin-top: auto; }
+/* Without Diagnostics (a release out of beta), Settings goes to the foot alone. */
+.rail button[data-rail="logbook"] + button[data-rail="settings"] { margin-top: auto; }
 .rail-badge {
   position: absolute; top: 4px; right: 8px; min-width: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--accent); color: var(--accent-text); font-size: calc(10px * var(--font-scale)); line-height: 18px; text-align: center;
