@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sound-prefs-load"
+description = "Enables the sound_prefs_load command without any pre-configured scope."
+commands.allow = ["sound_prefs_load"]
+
+[[permission]]
+identifier = "deny-sound-prefs-load"
+description = "Denies the sound_prefs_load command without any pre-configured scope."
+commands.deny = ["sound_prefs_load"]

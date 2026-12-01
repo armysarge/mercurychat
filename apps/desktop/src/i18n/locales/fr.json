@@ -1535,5 +1535,42 @@
   },
   "modal": {
     "close": "Fermer"
+  },
+  "sounds": {
+    "title": "Sons",
+    "intro": "De courts carillons pour ce qui se passe pendant le trafic. Ils ne jouent que sur le haut-parleur choisi, jamais sur la carte son de la radio, et jamais pendant l'émission.",
+    "enabled": "Jouer les sons",
+    "speaker": "Haut-parleur",
+    "systemDefault": "Par défaut du système ({name})",
+    "systemDefaultNone": "Par défaut du système",
+    "unavailable": "{name} (non connecté)",
+    "radioOption": "{name} (la radio : jamais utilisé)",
+    "radioKnown": "Jamais joués sur les périphériques de la radio : {devices}.",
+    "radioUnknownNote": "MercuryChat ne sait pas encore quelle carte son la radio utilise : le périphérique par défaut reste donc muet. Choisissez un haut-parleur qui n'est sûrement pas la radio, ou connectez-vous d'abord à Mercury.",
+    "volume": "Volume : {n} %",
+    "kindsLegend": "Jouer un son quand",
+    "kind": {
+      "message": "Un message arrive",
+      "heard": "Une station est entendue (CQ ou balise)",
+      "broadcast": "Une diffusion est entendue",
+      "file": "Un fichier est reçu",
+      "connected": "Une session se connecte",
+      "failed": "Un appel échoue"
+    },
+    "test": "Jouer un son d'essai",
+    "refresh": "Actualiser les haut-parleurs",
+    "result": {
+      "played": "Joué.",
+      "busy": "Un autre son est en cours ; réessayez.",
+      "off": "Les sons sont désactivés.",
+      "kindOff": "Ce son est désactivé.",
+      "transmitting": "Non joué : la station émet.",
+      "speakerMissing": "Non joué : le haut-parleur choisi n'est pas connecté.",
+      "noSpeaker": "Non joué : cet ordinateur n'a pas de haut-parleur.",
+      "unverifiable": "Non joué : ce haut-parleur est une route générale qui pourrait être la radio. Choisissez un haut-parleur nommé.",
+      "radioUnknown": "Non joué : la carte son de la radio n'est pas encore connue, le périphérique par défaut n'est donc pas utilisé. Choisissez un haut-parleur.",
+      "radioDevice": "Non joué : c'est la carte son de la radio.",
+      "unknownKind": "Non joué."
+    }
   }
 }

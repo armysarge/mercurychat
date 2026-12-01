@@ -43,6 +43,10 @@ fn main() {
         "quit_app",
         "appearance_load",
         "appearance_save",
+        "sound_prefs_load",
+        "sound_prefs_save",
+        "sound_speakers",
+        "play_sound",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("tauri-build failed");
 }

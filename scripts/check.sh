@@ -46,6 +46,7 @@ node --test apps/desktop/scripts/logExport.test.mjs
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/onAirLog.test.mjs
+node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs
 # The counters beside Heard, Broadcasts and Chats (badges.ts).

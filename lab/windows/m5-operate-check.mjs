@@ -359,6 +359,28 @@ try {
   await s.eval("document.querySelector('input.busy-detect').click()");
   await until(s, "document.querySelector('input.busy-detect').checked === false", "the switch off");
   results.push("PASS O16 Heard empty at start, SIM1 listed once heard; Listen before transmit on by default, off when switched");
+
+  // ---- O20: Settings → Notifications → Sounds. On by default with every kind
+  // on. The simulator has no Mercury sound devices, so the system default is
+  // refused (radioUnknown) and nothing plays: this check never picks a speaker.
+  await s.eval(`${rail("Settings")}.click()`);
+  await until(s, "!!document.getElementById('tab-notifications')", "the Settings tabs");
+  await s.eval("document.getElementById('tab-notifications').click()");
+  await until(s, "!!document.querySelector('.sounds input.sounds-enabled')", "the Sounds card", 15000);
+  const snd = await s.eval(`({
+    on: document.querySelector('.sounds input.sounds-enabled').checked,
+    kinds: [...document.querySelectorAll('.sounds .kinds input')].map(i => i.checked).join(','),
+    speaker: document.querySelector('.sounds select.sounds-speaker').value,
+    options: document.querySelectorAll('.sounds select.sounds-speaker option').length,
+    note: document.querySelector('.sounds .radio-note')?.textContent.trim() ?? '',
+  })`);
+  if (!snd.on || snd.kinds !== "true,true,true,true,true,true") throw new Error(`O20: sounds are not all on by default: ${JSON.stringify(snd)}`);
+  if (snd.speaker !== "" || snd.options < 1) throw new Error(`O20: the speaker is not the system default: ${JSON.stringify(snd)}`);
+  await s.eval("document.querySelector('.sounds button.sounds-test').click()");
+  await until(s, "!!document.querySelector('.sounds .sounds-result')", "the test's answer", 10000);
+  const said = await s.eval(text(".sounds .sounds-result"));
+  if (/^Played/.test(said)) throw new Error("O20: a sound played on the system default while the radio's devices were unknown");
+  results.push(`PASS O20 Sounds: on, every kind on, system default (${snd.options} choices); Test without Mercury's devices: "${said}"; note "${snd.note.slice(0, 60)}…"`);
 } catch (e) {
   results.push(...fit);
   results.push(`FAIL ${e.message}`);

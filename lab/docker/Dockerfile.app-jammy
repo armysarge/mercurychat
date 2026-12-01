@@ -11,7 +11,7 @@ FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates build-essential pkg-config file git xz-utils dpkg-dev \
-      libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev \
+      libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev libasound2-dev \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=toolchain /opt/rustup /opt/rustup
 COPY --from=toolchain /opt/cargo /opt/cargo

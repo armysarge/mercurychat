@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sound-speakers"
+description = "Enables the sound_speakers command without any pre-configured scope."
+commands.allow = ["sound_speakers"]
+
+[[permission]]
+identifier = "deny-sound-speakers"
+description = "Denies the sound_speakers command without any pre-configured scope."
+commands.deny = ["sound_speakers"]

@@ -27,6 +27,9 @@ mch-protocol = { path = "../crates/mch-protocol" }
 mercury-adapter = { path = "../crates/mercury-adapter", default-features = false }
 # The file picker for Send file (M4), pinned; only `open` is allowed (capabilities).
 tauri-plugin-dialog = "=2.8.4"
+# App sounds (owner, 1 Dec), pinned: played on a speaker the operator picks,
+# never on a device Mercury uses for the radio (sounds.rs).
+cpal = "=0.18.2"
 
 [features]
 # The simulator (fake Mercury pair, SIM1) for development, tests, the window

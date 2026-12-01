@@ -14,6 +14,7 @@ import DiagnosticsFile from "../components/DiagnosticsFile.vue";
 import Licences from "../components/Licences.vue";
 import MacroEditor from "../components/MacroEditor.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
+import SoundSettings from "../components/SoundSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
@@ -269,6 +270,7 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'notifications'" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />
+      <SoundSettings v-if="tab === 'notifications'" />
     </div>
     <div v-show="tab === 'about'" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />

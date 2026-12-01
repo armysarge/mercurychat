@@ -7,6 +7,7 @@ mod appearance;
 mod devserver;
 mod links;
 mod probe;
+mod sounds;
 mod spectrum;
 mod startup;
 mod window_state;
@@ -187,6 +188,140 @@ fn report_ipc(p50: f64, p95: f64, max: f64, samples: u32) {
 
 #[tauri::command]
 fn ping() {}
+
+// ---- app sounds (sounds.rs)
+
+/// The sound settings (the defaults when none were saved).
+#[tauri::command]
+fn sound_prefs_load(app: tauri::AppHandle) -> Result<sounds::SoundPrefs, String> {
+    Ok(sounds::load(&data_root(&app).map_err(|e| e.to_string())?))
+}
+
+/// Save the sound settings; the radio devices last seen are kept, not the page's.
+#[tauri::command]
+fn sound_prefs_save(app: tauri::AppHandle, prefs: sounds::SoundPrefs) -> Result<(), String> {
+    let root = data_root(&app).map_err(|e| e.to_string())?;
+    let kept = sounds::load(&root).radio_devices;
+    sounds::save(&root, &sounds::SoundPrefs { radio_devices: kept, ..prefs })
+}
+
+/// Mercury's devices now (its input and output, by name), or none when it cannot say.
+async fn radio_devices(core: &Core) -> Vec<String> {
+    let Ok(CommandOk::Audio(v)) = core.call(AppCommand::AudioSettings).await else { return Vec::new() };
+    let named = |id: &str, list: &[mc_core::app::AudioDeviceView]| -> Option<String> {
+        if id.is_empty() {
+            return None;
+        }
+        Some(list.iter().find(|d| d.id == id).map(|d| d.name.clone()).unwrap_or_else(|| id.to_string()))
+    };
+    [named(&v.input, &v.inputs), named(&v.output, &v.outputs)].into_iter().flatten().collect()
+}
+
+/// When Mercury's devices were last asked for: a burst of chimes asks once.
+static RADIO_ASKED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+/// How long a reading of Mercury's devices stands (the settings card asks afresh).
+const RADIO_FRESH: Duration = Duration::from_secs(30);
+
+/// Mercury's devices now, remembered for when it cannot say; else as last seen.
+/// `fresh`: ask now (the settings card), else at most every 30 s.
+async fn radio_now(app: &tauri::AppHandle, core: Option<&Core>, fresh: bool) -> Vec<String> {
+    let Ok(root) = data_root(app) else { return Vec::new() };
+    let mut prefs = sounds::load(&root);
+    let due = {
+        let mut asked = RADIO_ASKED.lock().unwrap_or_else(|e| e.into_inner());
+        let due = fresh || prefs.radio_devices.is_empty() || asked.is_none_or(|t| t.elapsed() >= RADIO_FRESH);
+        if due {
+            *asked = Some(Instant::now());
+        }
+        due
+    };
+    let now = match core {
+        Some(c) if due => radio_devices(c).await,
+        _ => Vec::new(),
+    };
+    if now.is_empty() {
+        return prefs.radio_devices;
+    }
+    if prefs.radio_devices != now {
+        prefs.radio_devices = now.clone();
+        let _ = sounds::save(&root, &prefs);
+    }
+    now
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Speaker {
+    name: String,
+    /// One of the radio's devices: never offered for sounds.
+    radio: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Speakers {
+    speakers: Vec<Speaker>,
+    default: Option<String>,
+    /// Mercury's devices, now or as last seen; empty when never seen.
+    radio: Vec<String>,
+}
+
+/// The speakers to choose from, each marked when it is the radio's.
+#[tauri::command]
+async fn sound_speakers(app: tauri::AppHandle, shell: tauri::State<'_, Shell>) -> Result<Speakers, String> {
+    let core = shell.core().ok();
+    let radio = radio_now(&app, core.as_ref(), true).await;
+    let (names, default) = tauri::async_runtime::spawn_blocking(sounds::speakers).await.map_err(|e| e.to_string())?;
+    let speakers = names
+        .into_iter()
+        .map(|name| Speaker {
+            radio: radio.iter().any(|r| sounds::same_device(r, &name)) || sounds::generic(&name),
+            name,
+        })
+        .collect();
+    Ok(Speakers { speakers, default, radio })
+}
+
+/// Play a sound for `kind`, or say why not (sounds.rs): `played`, `busy`, or
+/// a reason. `transmitting`: what the window knows (a broadcast or key-up on
+/// air); the rig's PTT and the tuning carrier are checked here too.
+#[tauri::command]
+async fn play_sound(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Shell>,
+    kind: String,
+    transmitting: bool,
+    test: bool,
+) -> Result<String, String> {
+    let root = data_root(&app).map_err(|e| e.to_string())?;
+    let prefs = sounds::load(&root);
+    if !test && (!prefs.enabled || !sounds::KINDS.contains(&kind.as_str())) {
+        return Ok("off".into());
+    }
+    let core = shell.core().ok();
+    let keyed = match &core {
+        Some(c) => match c.call(AppCommand::Snapshot).await {
+            Ok(CommandOk::Snapshot(s)) => s.rig.ptt == mc_core::app::RigPttView::On || s.tune.active,
+            _ => false,
+        },
+        None => false,
+    };
+    let radio = radio_now(&app, core.as_ref(), test).await;
+    let (names, default) = tauri::async_runtime::spawn_blocking(sounds::speakers).await.map_err(|e| e.to_string())?;
+    let situation = sounds::Situation {
+        test,
+        transmitting: transmitting || keyed,
+        speakers: &names,
+        default: default.as_deref(),
+        radio: &radio,
+    };
+    Ok(match sounds::decide(&prefs, &kind, &situation) {
+        sounds::Verdict::Play(target) => {
+            if sounds::play(target, &kind, prefs.volume) { "played" } else { "busy" }.into()
+        }
+        sounds::Verdict::Skip(why) => why.into(),
+    })
+}
 
 /// The window shows (true) or hides (false) the spectrum and waterfall: only
 /// while shown does the shell forward spectra, at most 5 a second.
@@ -483,6 +618,10 @@ pub fn run() {
             modem_probe,
             appearance_load,
             appearance_save,
+            sound_prefs_load,
+            sound_prefs_save,
+            sound_speakers,
+            play_sound,
             windows::splash_status,
             windows::quit_app
         ])
