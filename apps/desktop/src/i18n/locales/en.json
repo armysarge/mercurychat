@@ -1397,7 +1397,18 @@
     "aria": "Station home",
     "cqTitle": "Call CQ",
     "cqBody": "Ask any station listening to answer. CQ goes out only while the modem is idle.",
-    "cqNow": "Call CQ now"
+    "actionsAria": "Send",
+    "cqSub": "Sends now",
+    "onAirNow": "On air now",
+    "broadcastSub": "Message to everyone",
+    "beaconsOn": "On",
+    "stateAria": "Station state",
+    "lastCq": "Last CQ",
+    "lastBroadcast": "Last broadcast",
+    "none": "—",
+    "beaconNow": "Send a beacon now",
+    "broadcast": "Broadcast",
+    "beaconsOff": "Off"
   },
   "licences": {
     "title": "Licences",
@@ -1520,5 +1531,8 @@
     "empty": "Nothing sent or heard yet this run.",
     "emptyFiltered": "Nothing here yet.",
     "foot": "Lists what the app sends to and hears from Mercury. Mercury's own ARQ frames and retries are not listed."
+  },
+  "modal": {
+    "close": "Close"
   }
 }

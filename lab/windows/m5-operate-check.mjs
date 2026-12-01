@@ -3,8 +3,9 @@
 // window on the simulator (a debug build: no Mercury, no audio, no rig, no
 // RF). Each view is measured at tablet portrait 768×1024, tablet landscape
 // 1024×768 and desktop 1366×768 (responsive.mjs) and screenshotted.
-//   O1 the idle station home: the spectrum, and the CQ, Broadcast and Beacon
-//      cards, with no conversation open; no dial and no bands (owner, 1 Dec)
+//   O1 the idle station home (owner, 1 Dec): Call CQ, Broadcast and Beacons
+//      buttons above the spectrum (the last two open a box), the station's
+//      state beside them; no cards for those, no latest broadcasts, no dial
 //   O2 the header: the station pill (callsign and frequency) and the modem's
 //      status pill naming where the modem is
 //   O3 a session with SIM1: messenger bubbles (ours on the right), the
@@ -88,17 +89,25 @@ try {
   await until(s, "!!document.querySelector('.station-home')", "the station home", 10000);
   const home = await s.eval(`({
     noDial: !document.querySelector('.station-home .dial, .station-home .bands'),
-    cq: !!document.querySelector('.station-home .cq-card button.send-cq'),
-    beacon: !!document.querySelector('.station-home .beacon-card'),
-    broadcast: !!document.querySelector('.station-home .broadcast-card input.broadcast-text') && !!document.querySelector('.station-home .broadcast-card button.broadcast-send'),
+    cq: !!document.querySelector('.station-home .actions button.send-cq'),
+    beacon: !!document.querySelector('.station-home .actions button.open-beacons'),
+    broadcast: !!document.querySelector('.station-home .actions button.open-broadcast'),
+    state: /Next beacon/.test(document.querySelector('.station-home .station-state')?.textContent ?? '') && /Channel/.test(document.querySelector('.station-home .station-state')?.textContent ?? ''),
     spectrum: !!document.querySelector('.station-home .spectrum'),
+    noOldCards: !document.querySelector('.station-home .cq-card, .station-home .broadcast-card, .station-home .beacon-card, .station-home .latest'),
+    actionsAbove: document.querySelector('.station-home .actions').getBoundingClientRect().bottom <= document.querySelector('.station-home .spectrum').getBoundingClientRect().top,
   })`);
-  for (const [k, v] of Object.entries(home)) if (!v) throw new Error(`O1: the station home has no ${k}`);
+  for (const [k, v] of Object.entries(home)) if (!v) throw new Error(`O1: the station home fails ${k}`);
+  // Broadcast opens its box with the message field; Escape closes it and focus comes back.
+  await s.eval("(b => { b.focus(); b.click(); })(document.querySelector('.station-home .open-broadcast'))");
+  await until(s, "!!document.querySelector('.modal input.broadcast-text') && !!document.querySelector('.modal button.broadcast-send') && document.activeElement === document.querySelector('.modal input.broadcast-text')", "the Broadcast box, its field focused");
+  await s.eval("document.querySelector('.modal-overlay').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await until(s, "!document.querySelector('.modal') && document.activeElement === document.querySelector('.station-home .open-broadcast')", "the Broadcast box closed, focus back");
   if (await s.eval("getComputedStyle(document.querySelector('section.strip')).display !== 'none'")) throw new Error("O6: the station panel is open at first");
   const idle = await s.eval(`({ header: !!document.querySelector('.peer-header'), composer: !!document.querySelector('textarea.composer'), typeCallsign: document.querySelector('main.view').innerText.includes('Type a callsign') })`);
   if (idle.header || idle.composer || idle.typeCallsign) throw new Error(`O7: with no conversation open the page shows ${JSON.stringify(idle)}`);
   results.push("PASS O7 no conversation open: no peer header, no composer, the station home alone");
-  results.push("PASS O1 station home: spectrum, CQ, Broadcast and Beacon cards, no dial or bands");
+  results.push("PASS O1 station home: Call CQ, Broadcast and Beacons buttons above the spectrum beside the station's state; no CQ, Broadcast, Beacon or latest-broadcasts cards; the Broadcast box opens focused and closes on Escape");
 
   // ---- O2: the header's station pill and status pill.
   const station = await s.eval(text("header .station-pill"));
@@ -113,11 +122,16 @@ try {
   // ---- O13: "Beacon in" in the header while beacons are on; the tinted capsule.
   if ((await s.eval("document.querySelector('header .state')?.dataset.tone")) !== "ok") throw new Error("O13: the status capsule is not tinted ok while ready");
   if (await s.eval("!!document.querySelector('header .beacon-in')")) throw new Error("O13: a beacon countdown while beacons are off");
-  await s.eval("document.querySelector('.station-home input.beacon-toggle').click()");
+  await s.eval("document.querySelector('.station-home .open-beacons').click()");
+  await until(s, "!!document.querySelector('.modal input.beacon-toggle')", "the Beacons box");
+  await s.eval("document.querySelector('.modal input.beacon-toggle').click()");
   await until(s, `/^Beacon in [0-9][0-9]:[0-9][0-9]$/.test(${text("header .beacon-in")})`, "the header's beacon countdown", 15000);
+  await until(s, `/[0-9][0-9]:[0-9][0-9]/.test(${text(".station-home .station-state .next-beacon dd")})`, "the next beacon in the station's state");
   const beaconIn = await s.eval(text("header .beacon-in"));
-  await s.eval("document.querySelector('.station-home input.beacon-toggle').click()");
+  await s.eval("document.querySelector('.modal input.beacon-toggle').click()");
   await until(s, "!document.querySelector('header .beacon-in')", "the countdown gone with beacons off", 15000);
+  await s.eval("document.querySelector('.modal-close').click()");
+  await until(s, "!document.querySelector('.modal')", "the Beacons box closed");
   results.push(`PASS O13 header: "${beaconIn}" while beacons are on, gone when off; status capsule tinted ok`);
 
   // ---- O12: the rail, with no Heard; the sidebar's heading follows Chats and Operate.
@@ -282,8 +296,8 @@ try {
   await s.eval("document.querySelector('.station-home .on-air .seg[data-filter=rx]').click()");
   await until(s, `${air("tr[data-dir=tx]")} === 0 && ${air("tr[data-dir=rx]")} > 0`, "only heard rows under Heard");
   await s.eval("document.querySelector('.station-home .on-air .seg[data-filter=all]').click()");
-  await until(s, "!document.querySelector('.station-home .cq-card button.send-cq').disabled", "Call CQ usable after hanging up", 20000);
-  await s.eval("document.querySelector('.station-home .cq-card button.send-cq').click()");
+  await until(s, "!document.querySelector('.station-home .actions button.send-cq').disabled", "Call CQ usable after hanging up", 20000);
+  await s.eval("document.querySelector('.station-home .actions button.send-cq').click()");
   await until(s, `/Sent|Not confirmed/.test(${text(".station-home .on-air tr[data-kind=cq][data-dir=tx] .result")})`, "the CQ and its outcome in On air", 30000);
   const cqRow = await s.eval(text(".station-home .on-air tr[data-kind=cq][data-dir=tx]"));
   results.push(`PASS O19 On air: chat sent and heard, CQ row "${cqRow}", Heard filter hides sent rows; live strip "${live.slice(0, 90)}"`);

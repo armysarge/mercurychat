@@ -89,7 +89,7 @@ try {
   await audit("operate-home");
   await zoom("operate-home");
 
-  await s.eval("[...document.querySelectorAll('aside.sidebar [role=tab]')].find(b => b.textContent.trim().startsWith('Heard')).click()");
+  await s.eval("document.querySelector('.sidebar')?.dataset.side === 'heard' || document.querySelector('.rail [data-rail=operate]').click()");
   const sim1 = "document.querySelector('.heard .row[data-callsign=\"SIM1\"] button.pick')";
   await until(s, sim1, "SIM1 heard", 20000);
   await s.eval(`${sim1}.click()`);

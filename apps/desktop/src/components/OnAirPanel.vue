@@ -158,8 +158,8 @@ function result(r: AirRow): string {
 .pause[aria-pressed="true"] { color: var(--accent); }
 
 /* What the modem reports now. */
-.live { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; margin: 0; background: var(--border); border-bottom: 1px solid var(--border); }
-.cell { padding: var(--space) calc(var(--space) * 2); background: var(--surface); min-width: 0; }
+.live { display: flex; flex-wrap: wrap; gap: 1px; margin: 0; background: var(--border); border-bottom: 1px solid var(--border); }
+.cell { flex: 1 1 140px; padding: var(--space) calc(var(--space) * 2); background: var(--surface); min-width: 0; }
 .cell dt { font-size: calc(11px * var(--font-scale)); font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-2); }
 .cell dd { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now dd { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--success); }
