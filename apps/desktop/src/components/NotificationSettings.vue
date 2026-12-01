@@ -95,12 +95,14 @@ const setTime = (k: "quietStart" | "quietEnd", e: Event) => {
 </template>
 
 <style scoped>
+/* One column of rows, every switch lined up on the right (owner, 1 Dec), at a
+   width that keeps each switch near its words. */
+.notifications { max-width: 720px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; transition: opacity 160ms ease; }
 fieldset:disabled { opacity: 0.55; }
 legend { padding: 0; margin-bottom: 4px; }
 .master { font-weight: 600; border-bottom: 1px solid var(--border); }
-/* Two columns of rows on a wide window, one on a narrow one; each row ends in its switch. */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: calc(var(--space) * 4); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); }
 .grid > .switch-row, .quiet-hours { border-bottom: 1px solid var(--border); }
 .grid .switch-row + .switch-row { border-top: 0; }
 .quiet-hours .switch-row { border: 0; }
