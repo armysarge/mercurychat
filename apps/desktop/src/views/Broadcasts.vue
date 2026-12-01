@@ -1,25 +1,30 @@
 <script setup lang="ts">
 // Broadcasts (owner, 24 Nov): what went out to everyone from this station
 // (CQs, beacons, messages), and the messages other stations broadcast that
-// were heard. A broadcast carries no delivery receipt (DSC-02).
-import { computed } from "vue";
+// were heard. A broadcast carries no delivery receipt (DSC-02). Any one sent
+// can be sent again (owner, 1 Dec): a message with its exact words, a CQ or a
+// beacon as a new one, through the same commands and rules as their buttons.
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import LatestBroadcasts from "../components/LatestBroadcasts.vue";
-import { discovery } from "../store";
+import { sentBroadcasts, type SentBroadcast } from "../broadcastList";
+import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendBroadcastMessage, sendCq } from "../store";
 
 const { t } = useI18n();
-type Sent = { utc: string; kind: "message" | "cq" | "beacon"; text: string };
 
 /** The activity log is newest first. */
-const sent = computed<Sent[]>(() =>
-  discovery.activity.flatMap((e): Sent[] => {
-    if (e.kind === "message") return [{ utc: e.atUtc, kind: "message", text: e.text.replace(/^Message sent:\s*/i, "") }];
-    if (e.kind === "broadcast" && /^(cq|beacon) transmitted/i.test(e.text)) {
-      return [{ utc: e.atUtc, kind: e.text.toLowerCase().startsWith("cq") ? "cq" : "beacon", text: "" }];
-    }
-    return [];
-  }),
-);
+const sent = computed(() => sentBroadcasts(discovery.activity));
+const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
+const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
+/** The kind sent again last: its refusal, if any, shows under the list. */
+const resent = ref<SentBroadcast["kind"] | null>(null);
+const resendError = computed(() => (resent.value ? discoveryError[resent.value] : ""));
+function resend(s: SentBroadcast) {
+  resent.value = s.kind;
+  if (s.kind === "message") void sendBroadcastMessage(s.text);
+  else if (s.kind === "cq") void sendCq();
+  else void sendBeaconNow();
+}
 const hm = (utc: string) => utc.slice(11, 16);
 </script>
 
@@ -36,8 +41,15 @@ const hm = (utc: string) => utc.slice(11, 16);
             <span class="mono small muted">{{ hm(s.utc) }} UTC</span>
             <b class="kind">{{ t(`broadcasts.kind.${s.kind}`) }}</b>
             <span v-if="s.text" class="text">{{ s.text }}</span>
+            <button
+              class="quiet small resend"
+              :disabled="!canSend"
+              :title="canSend ? t('broadcasts.resendTitle') : t('strip.idleOnly')"
+              @click="resend(s)"
+            >{{ t("broadcasts.resend") }}</button>
           </li>
         </ul>
+        <p v-if="resendError" class="warn small resend-error" role="alert">{{ resendError }}</p>
       </section>
       <LatestBroadcasts class="card heard-messages" :title="t('broadcasts.heard')" />
     </div>
@@ -53,5 +65,6 @@ p { margin: 0; }
 .label { margin: 0; font-size: calc(11px * var(--font-scale)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.text { overflow-wrap: anywhere; }
+.text { overflow-wrap: anywhere; flex: 1 1 12ch; }
+.resend { margin-left: auto; align-self: center; }
 </style>

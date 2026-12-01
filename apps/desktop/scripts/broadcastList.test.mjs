@@ -3,7 +3,7 @@
 // node --test apps/desktop/scripts/broadcastList.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropBefore, LATEST_MAX, longUtc, shortUtc, snrText, upsertLatest } from "../src/broadcastList.ts";
+import { dropBefore, LATEST_MAX, longUtc, sentBroadcasts, shortUtc, snrText, upsertLatest } from "../src/broadcastList.ts";
 
 const at = (minute, second = "00") => `2026-11-26T14:${String(minute).padStart(2, "0")}:${second}.000Z`;
 const b = (id, atUtc, snr = null) => ({ id, callsign: "ZS6ABC", message: `m${id}`, atUtc, snr, mode: snr ? "DATAC3" : null });
@@ -65,4 +65,27 @@ test("a_purge_drops_the_rows_from_before_it", () => {
   assert.deepEqual(ids(dropBefore(list, at(2))), [3, 2], "a row at the cut-off is kept, as the core keeps it");
   assert.deepEqual(ids(list), [3, 2, 1], "the list given is not changed");
   assert.deepEqual(ids(dropBefore(list, "not a time")), [3, 2, 1], "a time it cannot read drops nothing");
+});
+
+// The Broadcasts page's "sent" list, from the activity log, newest first
+// (owner, 1 Dec: each can be sent again, so a message keeps its exact words).
+test("sent broadcasts come from the activity log, messages word for word", () => {
+  const log = [
+    { atUtc: at(5), kind: "message", text: "Message sent: QRV on 7.074: anyone?  " },
+    { atUtc: at(4), kind: "broadcast", text: "CQ transmitted (no receipt: nobody acknowledges a broadcast)" },
+    { atUtc: at(3), kind: "broadcast", text: "Beacon transmitted (no receipt: nobody acknowledges a broadcast)" },
+    { atUtc: at(2), kind: "broadcast", text: "broadcast from ZS6ABC: hello" },
+    { atUtc: at(1), kind: "broadcast", text: "CQ not sent: the modem is busy" },
+    { atUtc: at(0), kind: "state", text: "Listening" },
+  ];
+  assert.deepEqual(sentBroadcasts(log), [
+    { utc: at(5), kind: "message", text: "QRV on 7.074: anyone?  " },
+    { utc: at(4), kind: "cq", text: "" },
+    { utc: at(3), kind: "beacon", text: "" },
+  ]);
+});
+
+test("a message logged without its prefix is not offered to send again", () => {
+  assert.deepEqual(sentBroadcasts([{ atUtc: at(1), kind: "message", text: "something else" }]), []);
+  assert.deepEqual(sentBroadcasts([{ atUtc: at(1), kind: "message", text: "Message sent: " }]), []);
 });

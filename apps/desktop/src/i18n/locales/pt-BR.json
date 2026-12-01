@@ -1440,6 +1440,8 @@
       "message": "Mensagem",
       "cq": "Chamada CQ",
       "beacon": "Farol"
-    }
+    },
+    "resend": "Enviar de novo",
+    "resendTitle": "Enviar isto de novo agora, para todos"
   }
 }

@@ -53,3 +53,21 @@ export function snrText(r: Reading<number> | null): string {
   if (!r) return UNKNOWN;
   return (r.value < 0 ? "−" : "+") + Math.abs(r.value).toFixed(1);
 }
+
+/** A broadcast this station sent, from the activity log: a message (its exact
+ *  words, so it can be sent again as it was), a CQ or a beacon. */
+export type SentBroadcast = { utc: string; kind: "message" | "cq" | "beacon"; text: string };
+
+const MESSAGE_SENT = "Message sent: ";
+
+/** The broadcasts sent, in the activity log's order (newest first). Only
+ *  those that went out: a refused or unconfirmed one is not listed. */
+export function sentBroadcasts(log: { atUtc: string; kind: string; text: string }[]): SentBroadcast[] {
+  return log.flatMap((e): SentBroadcast[] => {
+    if (e.kind === "message" && e.text.startsWith(MESSAGE_SENT) && e.text.length > MESSAGE_SENT.length) {
+      return [{ utc: e.atUtc, kind: "message", text: e.text.slice(MESSAGE_SENT.length) }];
+    }
+    const sent = e.kind === "broadcast" ? /^(cq|beacon) transmitted/i.exec(e.text) : null;
+    return sent ? [{ utc: e.atUtc, kind: sent[1].toLowerCase() as "cq" | "beacon", text: "" }] : [];
+  });
+}
