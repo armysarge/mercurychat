@@ -18,6 +18,24 @@ use std::time::Duration;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc;
 
+/// Seconds since the first test started (the log's clock too).
+fn since_start() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+}
+
+/// The app's log, timed from the test's start. Shown only for a test that
+/// fails, so a slow start says where its time went.
+fn trace() {
+    since_start();
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::new("debug"))
+        .with_timer(tracing_subscriber::fmt::time::uptime())
+        .with_test_writer()
+        .with_ansi(false)
+        .try_init();
+}
+
 fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
@@ -46,7 +64,11 @@ async fn snapshot(h: &AppHandle) -> AppSnapshot {
 }
 
 async fn next(rx: &mut Receiver<EventEnvelope>, secs: u64) -> AppEvent {
-    tokio::time::timeout(Duration::from_secs(secs), rx.recv()).await.expect("an event in time").unwrap().event
+    let ev = tokio::time::timeout(Duration::from_secs(secs), rx.recv()).await.expect("an event in time").unwrap().event;
+    if let AppEvent::ModemState { .. } | AppEvent::Session { .. } | AppEvent::CallFailed { .. } = &ev {
+        println!("{:>8.3}s event {ev:?}", since_start());
+    }
+    ev
 }
 
 /// Wait for a modem state, failing on Faulted.
@@ -85,6 +107,7 @@ async fn ready_with(
     profile: StationProfile,
     radio_hello_timeout: Option<Duration>,
 ) -> (AppHandle, Receiver<EventEnvelope>, String) {
+    trace();
     let h = spawn_app(Store::open_in_memory().unwrap(), AppOptions { radio_hello_timeout, ..opts(root) });
     let id = match h.call(AppCommand::SaveProfile { profile }).await.unwrap() {
         CommandOk::Profile(p) => p.id,

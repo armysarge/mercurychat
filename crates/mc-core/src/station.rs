@@ -352,6 +352,7 @@ impl Station {
     pub async fn attach(&mut self) -> Result<(), StationError> {
         self.att = None;
         let att = MercuryClient::attach(&self.cfg.endpoint, self.cfg.timeouts).await?;
+        tracing::debug!("attach: connected to both ports");
         self.att = Some(att);
         self.init_modem().await
     }
@@ -363,6 +364,7 @@ impl Station {
         let want = call.as_str().to_string();
         self.wait_for("REGISTERED", Duration::from_secs(5), |e| matches!(e, ControlEvent::Registered(c) if *c == want))
             .await?;
+        tracing::debug!("attach: registered");
         self.cmd(Command::Public(false)).await?;
         self.cmd(Command::Listen(false)).await?;
         self.cmd(Command::Bw(self.cfg.bandwidth)).await?;
@@ -383,7 +385,9 @@ impl Station {
             Ok(()) | Err(StationError::Wrong(_)) => {}
             Err(e) => return Err(e),
         }
+        tracing::debug!("attach: modem set up");
         self.purge_stale_tx().await?;
+        tracing::debug!("attach: buffer checked");
         self.store.log_event("modem", &format!("attached gen {}", self.generation()))?;
         Ok(())
     }
