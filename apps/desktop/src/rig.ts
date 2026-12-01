@@ -3,7 +3,7 @@
 // the window can see it (so a control is disabled with its reason before it
 // is pressed), and the commands. Every change still goes through the core,
 // which decides at the moment it forwards it; a refusal is shown inline.
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { call, describeError } from "./api";
 import type { BandLevels } from "./bindings/BandLevels";
 import type { FrequencyEntry } from "./bindings/FrequencyEntry";
@@ -14,6 +14,9 @@ import { t } from "./i18n";
 import { activeProfile, modemState, onAppEvent, session, snapshot } from "./store";
 
 export const rigView = computed(() => snapshot.value?.rig ?? null);
+/** "Add a frequency…" was picked in the strip's list (owner, 1 Dec): the
+ *  frequency list in Settings → Rig shows its form, the name field focused. */
+export const addFrequencyRequest = ref(false);
 export const tuneView = computed(() => snapshot.value?.tune ?? null);
 export const rigUp = computed(() => rigView.value?.link.type === "up");
 /** The rig's dial frequency in Hz, while the link is up. */

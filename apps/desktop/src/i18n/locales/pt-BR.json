@@ -8,6 +8,7 @@
     "closeToExit": "Feche esta janela para sair."
   },
   "nav": {
+    "broadcastsNew": "{n} transmissão nova desde a última vez | {n} transmissões novas desde a última vez",
     "label": "Seções",
     "operate": "Operar",
     "conversations": "Histórico",
@@ -499,7 +500,8 @@
     "heardEmpty": "Nenhuma estação ouvida ainda. As estações que você ouvir no ar aparecerão aqui.",
     "toggle": "Contatos",
     "close": "Fechar",
-    "heardNew": "{n} estação ouvida desde a última vez | {n} estações ouvidas desde a última vez"
+    "heardNew": "{n} estação ouvida desde a última vez | {n} estações ouvidas desde a última vez",
+    "chatsNew": "{n} mensagem nova desde a última vez | {n} mensagens novas desde a última vez"
   },
   "heard": {
     "searchAria": "Buscar estações ouvidas",
@@ -620,6 +622,7 @@
     "modeMenu": "Modo",
     "freqList": "Lista de frequências",
     "freqListPick": "Sintonizar…",
+    "freqListAdd": "+ Adicionar uma frequência…",
     "entry": "{name} · {mhz}",
     "tune": "Sintonia",
     "tuneTitle": "Transmitir a portadora de sintonia do Mercury para um acoplador de antena (para sozinha após 30 s)",
@@ -802,7 +805,8 @@
     },
     "brightness": "Brilho",
     "contrast": "Contraste",
-    "reset": "Redefinir"
+    "reset": "Redefinir",
+    "settings": "Ajustes do espectro"
   },
   "notifySettings": {
     "title": "Notificações",
@@ -1381,21 +1385,9 @@
   },
   "home": {
     "aria": "Início da estação",
-    "dial": "Dial",
-    "sourceRig": "Do rádio",
-    "sourceMercury": "Do Mercury",
-    "sourceNone": "Ainda sem frequência",
-    "bands": "Bandas",
-    "tuneBand": "Sintonizar a primeira frequência salva em {band}",
-    "noBands": "Nenhuma frequência salva ainda.",
-    "savedFrequencies": "Frequências salvas…",
     "cqTitle": "Chamar CQ",
     "cqBody": "Peça a qualquer estação na escuta que responda. O CQ só sai com o modem ocioso.",
-    "cqNow": "Chamar CQ agora",
-    "tuneHint": "Role um dígito, ou clique e digite, para sintonizar o rádio.",
-    "noRigHint": "Configure o controle do rádio em Configurações → Rádio para sintonizar daqui.",
-    "pickFreq": "Frequência salva",
-    "pickPlaceholder": "Escolha uma frequência salva…"
+    "cqNow": "Chamar CQ agora"
   },
   "licences": {
     "title": "Licenças",

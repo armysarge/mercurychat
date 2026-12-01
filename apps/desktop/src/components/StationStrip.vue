@@ -21,7 +21,7 @@ import {
 import type { FrequencyEntry } from "../bindings/FrequencyEntry";
 import { stripOpen } from "../stripState";
 import {
-  currentBand, refusalText, rigRefusal, rigSet, rigUi, rigUp, rigView, setTune, shownBandwidth, shownFreq, shownMode, tuneToEntry, tuneView,
+  addFrequencyRequest, currentBand, refusalText, rigRefusal, rigSet, rigUi, rigUp, rigView, setTune, shownBandwidth, shownFreq, shownMode, tuneToEntry, tuneView,
 } from "../rig";
 import { countdown } from "./countdown";
 import FreqDigits from "./FreqDigits.vue";
@@ -68,11 +68,21 @@ function pickMode(m: string) {
   modeOpen.value = false;
   void rigSet({ type: "mode", mode: m, passbandHz: 0 });
 }
+/** The list's last option: not a frequency, the way to add one. */
+const ADD_FREQ = "__add__";
 function onListPick(e: Event) {
   const el = e.target as HTMLSelectElement;
   const id = el.value;
   el.value = "";
+  if (id === ADD_FREQ) return addFrequency();
   if (id) void tuneToEntry(id);
+}
+/** Nothing is tuned: Settings → Rig opens at the frequency list's form. */
+function addFrequency() {
+  open.value = false;
+  addFrequencyRequest.value = true;
+  settingsTabRequest.value = "rig";
+  app.page = "settings";
 }
 const tuneFreq = (hz: number) => void rigSet({ type: "frequency", hz });
 
@@ -152,9 +162,11 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
           <button v-if="rigUp && rigView?.caps?.modes.length" ref="modeBtn" class="tag chip-btn mode-chip mono" :aria-expanded="modeOpen" :title="modeRefusal || t('strip.modeMenu')" :disabled="!!modeRefusal" @click="modeOpen = !modeOpen">{{ mode ?? t("strip.noMode") }}</button>
           <span v-else class="tag mono">{{ mode ?? t("strip.noMode") }}</span>
           <span class="tag mono">{{ bandwidth }}</span>
-          <select v-if="rigConfigured" class="freq-list small" value="" :aria-label="t('strip.freqList')" :title="freqRefusal || t('strip.freqList')" :disabled="!!freqRefusal" @change="onListPick">
+          <select v-if="rigConfigured" class="freq-list small" value="" :aria-label="t('strip.freqList')" :title="freqRefusal || t('strip.freqList')" @change="onListPick">
             <option value="">{{ t("strip.freqListPick") }}</option>
-            <option v-for="e in rigUi.entries" :key="e.id" :value="e.id">{{ entryLabel(e) }}</option>
+            <!-- While the rig cannot be tuned only the frequencies are off: adding one still works. -->
+            <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
+            <option :value="ADD_FREQ" class="add-freq">{{ t("strip.freqListAdd") }}</option>
           </select>
           <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="inSession" @change="selectProfile(($event.target as HTMLSelectElement).value)">
             <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }}</option>
@@ -248,7 +260,9 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 .status { display: flex; gap: 12px; min-width: 0; height: 1.3em; }
 .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .collapse { flex: none; border-color: transparent; padding: 0 8px; }
-button.tag { background: transparent; font: inherit; height: auto; cursor: pointer; }
+/* Band and Mode are buttons, sized and drawn as the BW tag beside them (owner, 1 Dec):
+   the general button's height, line and colour do not apply. */
+button.tag { background: transparent; font: inherit; height: auto; min-height: 0; line-height: 1.5; color: var(--text-2); cursor: pointer; }
 button.tag:disabled { cursor: not-allowed; }
 .freq-list { max-width: 170px; padding: 0 4px; height: 24px; }
 .chip { flex: none; padding: 0 6px; border-radius: 999px; border: 1px solid; white-space: nowrap; font-weight: 600; }

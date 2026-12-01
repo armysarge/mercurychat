@@ -7,6 +7,7 @@
     "closeToExit": "Close this window to exit."
   },
   "nav": {
+    "broadcastsNew": "{n} new broadcast since you last looked | {n} new broadcasts since you last looked",
     "label": "Sections",
     "operate": "Operate",
     "conversations": "History",
@@ -498,7 +499,8 @@
     "heardEmpty": "No stations heard yet. Stations you hear on the air will appear here.",
     "toggle": "Contacts",
     "close": "Close",
-    "heardNew": "{n} station heard since you last looked | {n} stations heard since you last looked"
+    "heardNew": "{n} station heard since you last looked | {n} stations heard since you last looked",
+    "chatsNew": "{n} new message since you last looked | {n} new messages since you last looked"
   },
   "heard": {
     "searchAria": "Search heard stations",
@@ -619,6 +621,7 @@
     "modeMenu": "Mode",
     "freqList": "Frequency list",
     "freqListPick": "Tune to…",
+    "freqListAdd": "+ Add a frequency…",
     "entry": "{name} · {mhz}",
     "tune": "Tune",
     "tuneTitle": "Transmit Mercury's tuning carrier for an antenna tuner (stops by itself after 30 s)",
@@ -801,7 +804,8 @@
     },
     "brightness": "Brightness",
     "contrast": "Contrast",
-    "reset": "Reset"
+    "reset": "Reset",
+    "settings": "Spectrum settings"
   },
   "notifySettings": {
     "title": "Notifications",
@@ -1380,21 +1384,9 @@
   },
   "home": {
     "aria": "Station home",
-    "dial": "Dial",
-    "sourceRig": "From the rig",
-    "sourceMercury": "From Mercury",
-    "sourceNone": "No frequency yet",
-    "bands": "Bands",
-    "tuneBand": "Tune to the first saved frequency on {band}",
-    "noBands": "No saved frequencies yet.",
-    "savedFrequencies": "Saved frequencies…",
     "cqTitle": "Call CQ",
     "cqBody": "Ask any station listening to answer. CQ goes out only while the modem is idle.",
-    "cqNow": "Call CQ now",
-    "tuneHint": "Scroll a digit, or click it and type, to tune the rig.",
-    "noRigHint": "Set up rig control in Settings → Rig to tune from here.",
-    "pickFreq": "Saved frequency",
-    "pickPlaceholder": "Choose a saved frequency…"
+    "cqNow": "Call CQ now"
   },
   "licences": {
     "title": "Licences",

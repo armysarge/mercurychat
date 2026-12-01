@@ -7,12 +7,13 @@
 import { useI18n } from "vue-i18n";
 import ConversationList from "./ConversationList.vue";
 import HeardList from "./HeardList.vue";
-import { app, discovery } from "../store";
+import { app, badges } from "../store";
+import { badgeText } from "../badges";
 
 const { t } = useI18n();
 const TABS = [
-  { id: "chats", label: "sidebar.chats" },
-  { id: "heard", label: "sidebar.heard" },
+  { id: "chats", label: "sidebar.chats", words: "sidebar.chatsNew" },
+  { id: "heard", label: "sidebar.heard", words: "sidebar.heardNew" },
 ] as const;
 
 /** A conversation was picked: show it (from a page that cannot) and close the drawer. */
@@ -32,16 +33,15 @@ function opened() {
         role="tab"
         :aria-selected="app.sideTab === tab.id"
         :aria-controls="`side-pane-${tab.id}`"
-        :aria-describedby="tab.id === 'heard' && discovery.unseen ? 'side-heard-new' : undefined"
         :class="{ on: app.sideTab === tab.id }"
         @click="app.sideTab = tab.id"
       >
         {{ t(tab.label) }}
+        <!-- What arrived while the tab was not on screen (owner, 1 Dec); the tab's own name stays unchanged. -->
+        <span v-if="badges.count(tab.id)" :id="`side-${tab.id}-new`" :class="['unseen', `unseen-${tab.id}`]" :title="t(tab.words, badges.count(tab.id))">
+          <span aria-hidden="true">{{ badgeText(badges.count(tab.id)) }}</span><span class="sr-only">{{ t(tab.words, badges.count(tab.id)) }}</span>
+        </span>
       </button>
-      <!-- Stations heard since the Heard tab was last open, beside that tab (its own name stays unchanged). -->
-      <span v-if="discovery.unseen" id="side-heard-new" class="unseen" :title="t('sidebar.heardNew', discovery.unseen)">
-        <span aria-hidden="true">{{ discovery.unseen }}</span><span class="sr-only">{{ t("sidebar.heardNew", discovery.unseen) }}</span>
-      </span>
       <span class="grow"></span>
       <button class="close quiet" :aria-label="t('sidebar.close')" @click="app.drawer = null">×</button>
     </div>

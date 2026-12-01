@@ -3,8 +3,8 @@
 // window on the simulator (a debug build: no Mercury, no audio, no rig, no
 // RF). Each view is measured at tablet portrait 768×1024, tablet landscape
 // 1024×768 and desktop 1366×768 (responsive.mjs) and screenshotted.
-//   O1 the idle station home: the dial, the bands, the spectrum, and the CQ
-//      and Beacon cards, with no conversation open
+//   O1 the idle station home: the spectrum, and the CQ, Broadcast and Beacon
+//      cards, with no conversation open; no dial and no bands (owner, 1 Dec)
 //   O2 the header: the station pill (callsign and frequency) and the modem's
 //      status pill naming where the modem is
 //   O3 a session with SIM1: messenger bubbles (ours on the right), the
@@ -84,7 +84,7 @@ try {
   // ---- O1: the idle station home.
   await until(s, "!!document.querySelector('.station-home')", "the station home", 10000);
   const home = await s.eval(`({
-    dial: !!document.querySelector('.station-home .dial'),
+    noDial: !document.querySelector('.station-home .dial, .station-home .bands'),
     cq: !!document.querySelector('.station-home .cq-card button.send-cq'),
     beacon: !!document.querySelector('.station-home .beacon-card'),
     broadcast: !!document.querySelector('.station-home .broadcast-card input.broadcast-text') && !!document.querySelector('.station-home .broadcast-card button.broadcast-send'),
@@ -95,7 +95,7 @@ try {
   const idle = await s.eval(`({ header: !!document.querySelector('.peer-header'), composer: !!document.querySelector('textarea.composer'), typeCallsign: document.querySelector('main.view').innerText.includes('Type a callsign') })`);
   if (idle.header || idle.composer || idle.typeCallsign) throw new Error(`O7: with no conversation open the page shows ${JSON.stringify(idle)}`);
   results.push("PASS O7 no conversation open: no peer header, no composer, the station home alone");
-  results.push(`PASS O1 station home: dial, bands "${await s.eval(text(".station-home .bands"))}", spectrum, CQ, Broadcast and Beacon cards`);
+  results.push("PASS O1 station home: spectrum, CQ, Broadcast and Beacon cards, no dial or bands");
 
   // ---- O2: the header's station pill and status pill.
   const station = await s.eval(text("header .station-pill"));
