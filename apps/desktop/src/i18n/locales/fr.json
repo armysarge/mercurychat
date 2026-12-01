@@ -93,7 +93,8 @@
       "beacon": "Envoi de votre balise… Les autres diffusions attendent qu'elle soit partie.",
       "message": "Envoi de votre message de diffusion… Les autres diffusions attendent qu'il soit parti.",
       "qsy": "Envoi du changement de fréquence… Les autres diffusions attendent qu'il soit parti."
-    }
+    },
+    "voiceMode": "La radio est en {mode}, un mode phonie : elle émettrait son micro, pas l'audio de Mercury. Passez-la en USB-D (données). MercuryChat le fait lui-même avant ses propres CQ, balises, diffusions, Accord et appels quand la radio est reliée par Hamlib, mais pas pour un appel auquel il répond."
   },
   "latest": {
     "title": "Dernières diffusions",

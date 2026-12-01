@@ -35,6 +35,7 @@ import StationStrip from "./components/StationStrip.vue";
 import WindowControls from "./components/WindowControls.vue";
 import type { RigBanner } from "./bindings/RigBanner";
 import { currentBand, dismissRigBanner, rigView, shownBandwidth, shownFreq, shownMode } from "./rig";
+import { isVoiceMode } from "./voiceMode";
 import { builtin, loadBuiltin } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
@@ -112,6 +113,13 @@ function goRail(r: RailItem) {
 }
 
 /** The rig's banners (M3b): each is dismissible only once it is safe to. */
+/** The radio reports a voice mode while the station is up (owner, 30 Nov):
+ *  a call Mercury answers would send the microphone, not Mercury's audio. */
+const voiceMode = computed(() => {
+  const r = rigView.value;
+  const up = modemState.value === "ready" || modemState.value === "listening";
+  return up && r?.link.type === "up" && isVoiceMode(r.mode) ? r.mode : null;
+});
 const rigBanners = computed(() => {
   const r = rigView.value;
   if (!r) return [];
@@ -346,6 +354,7 @@ onUnmounted(() => {
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />
     </div>
+    <p v-if="voiceMode && !setup" class="banner warn voice-mode" role="alert">{{ t("banner.voiceMode", { mode: voiceMode }) }}</p>
     <p v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">
       {{ b.text }}
       <button v-if="b.canDismiss" class="quiet" @click="dismissRigBanner(b.banner)">{{ t("banner.dismiss") }}</button>

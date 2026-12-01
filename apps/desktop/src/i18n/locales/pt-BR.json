@@ -93,7 +93,8 @@
       "beacon": "Enviando seu beacon… As outras transmissões aguardam até ele sair.",
       "message": "Enviando sua mensagem de transmissão… As outras transmissões aguardam até ela sair.",
       "qsy": "Enviando a mudança de frequência… As outras transmissões aguardam até ela sair."
-    }
+    },
+    "voiceMode": "O rádio está em {mode}, um modo de voz: assim ele transmitiria o microfone, não o áudio do Mercury. Coloque-o em USB-D (dados). O MercuryChat faz isso sozinho antes dos próprios CQs, beacons, transmissões, Sintonia e chamadas quando o rádio está ligado pelo Hamlib, mas não para uma chamada que ele atende."
   },
   "latest": {
     "title": "Últimas transmissões gerais",

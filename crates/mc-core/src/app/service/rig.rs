@@ -4,6 +4,7 @@
 //! policy what the client and Mercury report, and carries out its actions.
 
 use super::{conflict, storage, App};
+use crate::app::broadcast::BroadcastKind;
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::discovery::Reading;
 use crate::app::events::{AppEvent, ModemState};
@@ -40,6 +41,13 @@ use tokio::time::Instant;
 pub const RIG_FRESH: Duration = Duration::from_secs(2);
 /// The longest a call waits for a frequency change already sent to the rig.
 pub const CALL_HOLD: Duration = Duration::from_secs(1);
+/// How long a CQ, beacon, broadcast or Tune waits for the radio to take
+/// data mode before it is given up.
+pub const DATA_MODE_HOLD: Duration = Duration::from_secs(3);
+/// The data mode set before MercuryChat transmits: Mercury's audio goes out
+/// on upper sideband, and on a voice mode the radio sends its microphone
+/// (owner, 30 Nov).
+const DATA_MODE: &str = "PKTUSB";
 /// Rig events at most this often; the snapshot always has the latest.
 pub const RIG_EVENT_GAP: Duration = Duration::from_millis(500);
 /// The last frequency is stored at most this often.
@@ -122,6 +130,12 @@ impl Drop for AbortOnDrop {
 }
 
 /// A call held until the frequency change before it reaches the rig.
+/// A transmission waiting for the radio to take data mode.
+pub(super) enum HeldTx {
+    Broadcast { kind: BroadcastKind, payload: Vec<u8> },
+    Tune,
+}
+
 pub(super) struct HeldCall {
     peer: Callsign,
     before: ModemState,
@@ -179,6 +193,8 @@ pub(super) struct RigSide {
     /// Changes sent and not yet answered; a call waits for all of them.
     in_flight: Vec<(u64, RigChange)>,
     held_call: Option<HeldCall>,
+    /// A transmission waiting for data mode, and until when.
+    held_tx: Option<(HeldTx, Instant)>,
     dirty: bool,
     emitted_at: Option<Instant>,
     restore_pending: bool,
@@ -279,6 +295,7 @@ impl Default for RigSide {
             seq: 0,
             in_flight: Vec::new(),
             held_call: None,
+            held_tx: None,
             dirty: false,
             emitted_at: None,
             restore_pending: false,
@@ -387,6 +404,8 @@ impl App {
             ModemState::Connected => Activity::Connected,
             ModemState::Draining | ModemState::Recovering => Activity::Draining,
             _ if self.rig.held_call.is_some() => Activity::Calling,
+            _ if matches!(self.rig.held_tx, Some((HeldTx::Tune, _))) => Activity::Tuning,
+            _ if self.rig.held_tx.is_some() => Activity::Broadcasting,
             _ if self.rig.tune.active => Activity::Tuning,
             _ if self.broadcasts.deadline().is_some() => Activity::Broadcasting,
             _ => Activity::Idle,
@@ -912,7 +931,7 @@ impl App {
         }
         if let Some(why) = failed {
             self.set_modem(h.before, None);
-            let reason = format!("the rig did not confirm the frequency change ({why}); call again");
+            let reason = format!("the rig did not confirm the change ({why}); call again");
             let line = self.discovery.note("rig", format!("call to {} not made: {reason}", h.peer.as_str()));
             self.emit(line);
             self.emit(AppEvent::CallFailed { peer: h.peer.as_str().to_string(), reason });
@@ -924,6 +943,73 @@ impl App {
                 peer: h.peer.as_str().to_string(),
                 reason: "the modem is not accepting commands".into(),
             });
+        }
+    }
+
+    /// Before MercuryChat transmits: with a Hamlib rig link, a radio on any
+    /// mode but data is set to it. True when that change is on its way (the
+    /// transmission then waits for it); false when there is nothing to do or
+    /// no way to do it (no rig link, a mode the radio lacks, flrig, whose
+    /// mode names are the radio's own; the built-in CAT file sets it itself
+    /// at each key-up).
+    pub(super) fn ensure_data_mode(&mut self) -> bool {
+        if !matches!(self.rig.cfg.freq_control, FreqControl::ManagedRigctld | FreqControl::ExternalRigctld) {
+            return false;
+        }
+        if !self.rig.policy.link_up() {
+            return false;
+        }
+        let v = self.rig.policy.view(Instant::now());
+        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.iter().any(|m| m == DATA_MODE));
+        if !has_data || v.mode.as_deref() == Some(DATA_MODE) {
+            return false;
+        }
+        let Some(id) = self.rig_request(RigRequest::SetMode { mode: DATA_MODE.into(), passband_hz: 0 }) else {
+            return false;
+        };
+        self.rig.in_flight.push((id, RigChange::Mode { mode: DATA_MODE.into(), passband_hz: 0 }));
+        let was = v.mode.unwrap_or_else(|| "an unknown mode".into());
+        let text = format!("set the radio to {DATA_MODE} (data) to transmit; it was on {was}");
+        let line = self.discovery.note("rig", text);
+        self.emit(line);
+        true
+    }
+
+    /// A broadcast about to go out: held while the radio takes data mode
+    /// (`None`), or handed back to send now.
+    pub(super) fn hold_broadcast_for_data_mode(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Option<Vec<u8>> {
+        if !self.ensure_data_mode() {
+            return Some(payload);
+        }
+        self.rig.held_tx = Some((HeldTx::Broadcast { kind, payload }, Instant::now() + DATA_MODE_HOLD));
+        None
+    }
+
+    /// A transmission is waiting for data mode.
+    pub(super) fn tx_held(&self) -> bool {
+        self.rig.held_tx.is_some()
+    }
+
+    /// The radio has answered (or not): send what waited, or say why not.
+    fn release_held_tx(&mut self, failed: Option<&str>) {
+        let Some((held, _)) = self.rig.held_tx.take() else { return };
+        match (held, failed) {
+            (HeldTx::Broadcast { kind, .. }, Some(why)) => {
+                let _ = self.refuse_broadcast(kind, format!("not sent: the radio did not take data mode ({why})"));
+            }
+            (HeldTx::Broadcast { kind, payload }, None) => {
+                let _ = self.dispatch_broadcast(kind, payload);
+            }
+            (HeldTx::Tune, failed) => {
+                let result = match failed {
+                    Some(why) => Err(format!("the radio did not take data mode ({why})")),
+                    None => self.start_tune().map(|_| ()).map_err(|e| e.to_string()),
+                };
+                if let Err(why) = result {
+                    let line = self.discovery.note("rig", format!("Tune not started: {why}"));
+                    self.emit(line);
+                }
+            }
         }
     }
 
@@ -1000,11 +1086,13 @@ impl App {
                 // A timed-out change may still land: never call after it.
                 self.rig.in_flight.clear();
                 self.release_held_call(Some(&e));
+                self.release_held_tx(Some(&e));
                 return;
             }
         }
         if self.rig.in_flight.is_empty() {
             self.release_held_call(None);
+            self.release_held_tx(None);
         }
     }
 
@@ -1129,6 +1217,10 @@ impl App {
             self.rig.in_flight.clear();
             self.release_held_call(Some("no answer within 1 s"));
         }
+        if self.rig.held_tx.as_ref().is_some_and(|(_, until)| now >= *until) {
+            self.rig.in_flight.clear();
+            self.release_held_tx(Some("no answer within 3 s"));
+        }
         self.sync_tx_level(now);
         self.sync_tune(now);
         if self.rig.ptt_deferred && self.activity() == Activity::Idle && !self.rig.tune.active {
@@ -1159,9 +1251,10 @@ impl App {
     pub(super) fn rig_wake(&self) -> Option<Instant> {
         let event = self.rig.dirty.then(|| self.rig.emitted_at.map(|t| t + RIG_EVENT_GAP)).flatten();
         let held = self.rig.held_call.as_ref().map(|h| h.until);
+        let held_tx = self.rig.held_tx.as_ref().map(|(_, until)| *until);
         let tx = self.rig.tx_wait.as_ref().map(|w| w.2);
         let tune = self.rig.tune.until.as_ref().filter(|_| !self.rig.tune.off_sent).map(|u| u.0);
-        [event, held, tx, tune, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
+        [event, held, held_tx, tx, tune, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
     }
 
     /// The settings the rig link runs on, when they are not the stored ones
@@ -1261,6 +1354,18 @@ impl App {
             }
             None => return Err(conflict("not yet: the modem has not said whether it can tune".into())),
         }
+        if self.rig.held_tx.is_some() {
+            return Err(conflict("Tune is starting: the radio is being set to data mode".into()));
+        }
+        if self.ensure_data_mode() {
+            self.rig.held_tx = Some((HeldTx::Tune, Instant::now() + DATA_MODE_HOLD));
+            return Ok(CommandOk::Done);
+        }
+        self.start_tune()
+    }
+
+    /// Key Mercury's tuning carrier, its checks passed.
+    fn start_tune(&mut self) -> Result<CommandOk, AppError> {
         let (_, level) = self.band_tune_level();
         self.command_modem(ModemCmd::Tune(TuneArg::Level(level)))?;
         let limit = self.rig.tune_limit;
