@@ -1535,5 +1535,42 @@
   },
   "modal": {
     "close": "Fechar"
+  },
+  "sounds": {
+    "title": "Sons",
+    "intro": "Toques curtos para o que acontece enquanto você opera. Tocam só no alto-falante que você escolher, nunca na placa de som do rádio, e nunca durante a transmissão.",
+    "enabled": "Tocar sons",
+    "speaker": "Alto-falante",
+    "systemDefault": "Padrão do sistema ({name})",
+    "systemDefaultNone": "Padrão do sistema",
+    "unavailable": "{name} (não conectado)",
+    "radioOption": "{name} (o rádio: nunca usado)",
+    "radioKnown": "Nunca tocam nos dispositivos do rádio: {devices}.",
+    "radioUnknownNote": "O MercuryChat ainda não sabe qual placa de som o rádio usa, então o padrão do sistema fica em silêncio. Escolha um alto-falante que você sabe que não é o rádio, ou conecte-se antes ao Mercury.",
+    "volume": "Volume: {n} %",
+    "kindsLegend": "Tocar um som quando",
+    "kind": {
+      "message": "Chega uma mensagem",
+      "heard": "Uma estação é ouvida (CQ ou baliza)",
+      "broadcast": "Uma difusão é ouvida",
+      "file": "Um arquivo é recebido",
+      "connected": "Uma sessão conecta",
+      "failed": "Uma chamada falha"
+    },
+    "test": "Tocar um som de teste",
+    "refresh": "Atualizar alto-falantes",
+    "result": {
+      "played": "Tocado.",
+      "busy": "Outro som está tocando; tente de novo.",
+      "off": "Os sons estão desligados.",
+      "kindOff": "Este som está desligado.",
+      "transmitting": "Não tocou: a estação está transmitindo.",
+      "speakerMissing": "Não tocou: o alto-falante escolhido não está conectado.",
+      "noSpeaker": "Não tocou: este computador não tem alto-falante.",
+      "unverifiable": "Não tocou: este alto-falante é uma rota geral que pode ser o rádio. Escolha um alto-falante com nome.",
+      "radioUnknown": "Não tocou: a placa de som do rádio ainda não é conhecida, então o padrão não é usado. Escolha um alto-falante.",
+      "radioDevice": "Não tocou: é a placa de som do rádio.",
+      "unknownKind": "Não tocou."
+    }
   }
 }

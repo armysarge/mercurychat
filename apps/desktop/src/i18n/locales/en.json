@@ -1534,5 +1534,42 @@
   },
   "modal": {
     "close": "Close"
+  },
+  "sounds": {
+    "title": "Sounds",
+    "intro": "Short chimes for what happens while you operate. They play only on the speaker you pick, never on the radio's sound card, and never while transmitting.",
+    "enabled": "Play sounds",
+    "speaker": "Speaker",
+    "systemDefault": "System default ({name})",
+    "systemDefaultNone": "System default",
+    "unavailable": "{name} (not connected)",
+    "radioOption": "{name} (the radio: never used)",
+    "radioKnown": "Never played on the radio's devices: {devices}.",
+    "radioUnknownNote": "MercuryChat has not yet seen which sound card the radio uses, so the system default stays silent. Pick a speaker you know is not the radio, or connect to Mercury first.",
+    "volume": "Volume: {n} %",
+    "kindsLegend": "Play a sound when",
+    "kind": {
+      "message": "A message arrives",
+      "heard": "A station is heard (CQ or beacon)",
+      "broadcast": "A broadcast is heard",
+      "file": "A file is received",
+      "connected": "A session connects",
+      "failed": "A call fails"
+    },
+    "test": "Play a test sound",
+    "refresh": "Refresh speakers",
+    "result": {
+      "played": "Played.",
+      "busy": "Another sound is playing; try again.",
+      "off": "Sounds are off.",
+      "kindOff": "This sound is off.",
+      "transmitting": "Not played: the station is transmitting.",
+      "speakerMissing": "Not played: the chosen speaker is not connected.",
+      "noSpeaker": "Not played: this computer has no speaker.",
+      "unverifiable": "Not played: this speaker is a general route that could be the radio. Pick a named speaker.",
+      "radioUnknown": "Not played: the radio's sound card is not known yet, so the system default is not used. Pick a speaker.",
+      "radioDevice": "Not played: that is the radio's sound card.",
+      "unknownKind": "Not played."
+    }
   }
 }

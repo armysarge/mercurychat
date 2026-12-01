@@ -1535,5 +1535,42 @@
   },
   "modal": {
     "close": "Cerrar"
+  },
+  "sounds": {
+    "title": "Sonidos",
+    "intro": "Avisos sonoros breves de lo que ocurre mientras opera. Suenan solo en el altavoz que elija, nunca en la tarjeta de sonido de la radio y nunca mientras transmite.",
+    "enabled": "Reproducir sonidos",
+    "speaker": "Altavoz",
+    "systemDefault": "Predeterminado del sistema ({name})",
+    "systemDefaultNone": "Predeterminado del sistema",
+    "unavailable": "{name} (no conectado)",
+    "radioOption": "{name} (la radio: nunca se usa)",
+    "radioKnown": "Nunca suenan en los dispositivos de la radio: {devices}.",
+    "radioUnknownNote": "MercuryChat aún no sabe qué tarjeta de sonido usa la radio, así que el predeterminado del sistema queda en silencio. Elija un altavoz que sepa que no es la radio, o conecte antes con Mercury.",
+    "volume": "Volumen: {n} %",
+    "kindsLegend": "Sonar cuando",
+    "kind": {
+      "message": "Llega un mensaje",
+      "heard": "Se oye una estación (CQ o baliza)",
+      "broadcast": "Se oye una difusión",
+      "file": "Se recibe un archivo",
+      "connected": "Se conecta una sesión",
+      "failed": "Falla una llamada"
+    },
+    "test": "Probar sonido",
+    "refresh": "Actualizar altavoces",
+    "result": {
+      "played": "Reproducido.",
+      "busy": "Ya suena otro sonido; inténtelo de nuevo.",
+      "off": "Los sonidos están desactivados.",
+      "kindOff": "Este sonido está desactivado.",
+      "transmitting": "No sonó: la estación está transmitiendo.",
+      "speakerMissing": "No sonó: el altavoz elegido no está conectado.",
+      "noSpeaker": "No sonó: este equipo no tiene altavoz.",
+      "unverifiable": "No sonó: este altavoz es una ruta general que podría ser la radio. Elija un altavoz con nombre.",
+      "radioUnknown": "No sonó: aún no se conoce la tarjeta de sonido de la radio, así que no se usa el predeterminado. Elija un altavoz.",
+      "radioDevice": "No sonó: es la tarjeta de sonido de la radio.",
+      "unknownKind": "No sonó."
+    }
   }
 }

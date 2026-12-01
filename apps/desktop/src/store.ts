@@ -9,6 +9,8 @@ import { Badges } from "./badges";
 import { dropBefore, upsertLatest } from "./broadcastList";
 import { isBusyRefusal, nextOnAir } from "./onAir";
 import { OnAirLog } from "./onAirLog";
+import { Chimes } from "./chimes";
+import { playSound } from "./sounds";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -336,6 +338,18 @@ export const badges = reactive(new Badges());
 /** The On air log in Operate (onAirLog.ts): this run's sends and hearings,
  *  for the station selected; another station starts it afresh. */
 export const onAirLog = reactive(new OnAirLog());
+
+/** Something is on air that the window knows of: a key-up, a broadcast, the
+ *  tuning carrier. The shell checks the rig's PTT and the carrier too. */
+export const transmitting = computed(() => onAirLog.pttSince !== null || !!discovery.onAir || !!snapshot.value?.tune.active);
+
+// App sounds (owner, 1 Dec): chimes.ts picks the events; the shell plays them,
+// never on the radio's devices and never while transmitting (sounds.rs).
+const chimes = new Chimes();
+onAppEvent((e) => {
+  const kind = chimes.fromEvent(e);
+  if (kind) playSound(kind, transmitting.value).catch(() => {});
+});
 watch(
   () => activeProfile.value?.id,
   () => {

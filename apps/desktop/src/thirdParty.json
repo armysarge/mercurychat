@@ -56,6 +56,20 @@
   "url": "https://github.com/dropbox/rust-alloc-no-stdlib"
  },
  {
+  "name": "alsa",
+  "version": "0.11.0",
+  "licence": "Apache-2.0/MIT",
+  "kind": "rust",
+  "url": "https://github.com/diwic/alsa-rs"
+ },
+ {
+  "name": "alsa-sys",
+  "version": "0.4.0",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://github.com/diwic/alsa-sys"
+ },
+ {
   "name": "android_system_properties",
   "version": "0.1.6",
   "licence": "MIT OR Apache-2.0",
@@ -441,6 +455,20 @@
   "url": "https://github.com/servo/core-foundation-rs"
  },
  {
+  "name": "coreaudio-rs",
+  "version": "0.14.2",
+  "licence": "MIT/Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/RustAudio/coreaudio-rs.git"
+ },
+ {
+  "name": "cpal",
+  "version": "0.18.2",
+  "licence": "Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/RustAudio/cpal"
+ },
+ {
   "name": "cpufeatures",
   "version": "0.2.17",
   "licence": "MIT OR Apache-2.0",
@@ -537,6 +565,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/TedDriggs/darling"
+ },
+ {
+  "name": "dasp_sample",
+  "version": "0.11.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustaudio/sample.git"
  },
  {
   "name": "data-encoding",
@@ -1358,6 +1393,20 @@
   "url": "https://github.com/jni-rs/jni-rs"
  },
  {
+  "name": "jni",
+  "version": "0.22.4",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/jni-rs/jni-rs"
+ },
+ {
+  "name": "jni-macros",
+  "version": "0.22.4",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/jni-rs/jni-rs"
+ },
+ {
   "name": "jni-sys",
   "version": "0.3.1",
   "licence": "MIT OR Apache-2.0",
@@ -1507,6 +1556,13 @@
  {
   "name": "mach2",
   "version": "0.4.3",
+  "licence": "BSD-2-Clause OR MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/JohnTitor/mach2"
+ },
+ {
+  "name": "mach2",
+  "version": "0.6.0",
   "licence": "BSD-2-Clause OR MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/JohnTitor/mach2"
@@ -1666,6 +1722,13 @@
   "url": "https://github.com/jhpratt/num-conv"
  },
  {
+  "name": "num-derive",
+  "version": "0.4.2",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rust-num/num-derive"
+ },
+ {
   "name": "num-traits",
   "version": "0.2.19",
   "licence": "MIT OR Apache-2.0",
@@ -1687,7 +1750,35 @@
   "url": "https://github.com/madsmtm/objc2"
  },
  {
+  "name": "objc2-audio-toolbox",
+  "version": "0.3.2",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/madsmtm/objc2"
+ },
+ {
+  "name": "objc2-avf-audio",
+  "version": "0.3.2",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/madsmtm/objc2"
+ },
+ {
   "name": "objc2-cloud-kit",
+  "version": "0.3.2",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/madsmtm/objc2"
+ },
+ {
+  "name": "objc2-core-audio",
+  "version": "0.3.2",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/madsmtm/objc2"
+ },
+ {
+  "name": "objc2-core-audio-types",
   "version": "0.3.2",
   "licence": "Zlib OR Apache-2.0 OR MIT",
   "kind": "rust",
@@ -2415,11 +2506,25 @@
   "url": "https://github.com/vorner/signal-hook"
  },
  {
+  "name": "simd_cesu8",
+  "version": "1.2.0",
+  "licence": "Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/seancroach/simd_cesu8"
+ },
+ {
   "name": "simd-adler32",
   "version": "0.3.10",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/mcountryman/simd-adler32"
+ },
+ {
+  "name": "simdutf8",
+  "version": "0.1.5",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rusticstuff/simdutf8"
  },
  {
   "name": "siphasher",

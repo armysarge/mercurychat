@@ -301,6 +301,9 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "onAir.detail.heard.": () => constOf("onAirLog.ts", "HEARD_KINDS"),
     "onAir.status.": () => constOf("onAirLog.ts", "TX_STATUSES"),
     "onAir.channel.": () => taggedOf("ChannelState.ts"),
+    // App sounds (owner, 1 Dec).
+    "sounds.kind.": () => constOf("chimes.ts", "CHIME_KINDS"),
+    "sounds.result.": () => constOf("components/SoundSettings.vue", "RESULTS"),
     "transcript.status.": () => {
       const t = readFileSync(join(src, "components", "Transcript.vue"), "utf8");
       const block = /const STATUS[^=]*=\s*\{([\s\S]*?)\n\};/.exec(t)?.[1] ?? "";
