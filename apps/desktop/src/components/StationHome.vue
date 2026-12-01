@@ -1,15 +1,20 @@
 <script setup lang="ts">
 // The idle station home (the design canvas, M5 Task 11b), shown in Operate
-// while no conversation is open: the spectrum, the latest broadcasts, and the
-// CQ, Broadcast and Beacon cards, with the On air log under the spectrum. The dial and the bands are gone (owner,
-// 1 Dec): the station strip tunes the rig. Every control goes through the
-// same commands as the strip; nothing here transmits by itself.
+// while no conversation is open. Owner, 1 Dec: no cards for CQ, broadcasts,
+// beacons or the latest broadcasts. Above the spectrum, three buttons (Call CQ
+// sends at once; Broadcast and Beacons open a small box for their settings) and
+// beside them a card of the station's state (next beacon, channel, the last CQ
+// and broadcast), room for more later. Below: the spectrum and the On air log.
+// Every control goes through the same commands as the header; nothing here
+// transmits by itself.
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discovery, discoveryError, modemState, sendCq } from "../store";
+import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
+import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, snapshot } from "../store";
 import BeaconControl from "./BeaconControl.vue";
 import BroadcastMessage from "./BroadcastMessage.vue";
-import LatestBroadcasts from "./LatestBroadcasts.vue";
+import { countdown } from "./countdown";
+import Modal from "./Modal.vue";
 import OnAirPanel from "./OnAirPanel.vue";
 import Waterfall from "./Waterfall.vue";
 
@@ -20,34 +25,90 @@ onMounted(() => (clock = setInterval(() => (now.value = Date.now()), 1000)));
 onUnmounted(() => clearInterval(clock));
 
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
+const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
+
+/** Which settings box is open. */
+const box = ref<"broadcast" | "beacons" | null>(null);
+
+const beacon = computed(() => snapshot.value?.beacon ?? null);
+/** The countdown to the next beacon, or why there is none. */
+const nextBeacon = computed(() => {
+  const b = beacon.value;
+  if (b?.active && b.nextDueUtc) return { text: countdown(b.nextDueUtc, now.value), clock: true };
+  if (!b?.active) return { text: t("home.beaconsOff"), clock: false };
+  return { text: b.suppressed ? t("beacon.suppressed", { reason: b.suppressed }) : t("home.none"), clock: false };
+});
+const channel = computed(() => beacon.value?.channel.type ?? "unknown");
+
+/** A broadcast's last outcome in words, or a dash before the first. */
+function outcomeText(o: BroadcastOutcome | undefined): string {
+  if (!o) return t("home.none");
+  if (o.type === "refused") return t("strip.outcome.refused", { reason: o.reason.replace(/^not sent: /, "") });
+  return t(`onAir.status.${o.type === "submitted" ? "sending" : o.type === "transmitted" ? "sent" : "notConfirmed"}`);
+}
+const lastCq = computed(() => outcomeText(discovery.outcome.cq));
+const lastBroadcast = computed(() => outcomeText(discovery.outcome.message));
+const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t("home.beaconsOff")));
 </script>
 
 <template>
   <section class="station-home" :aria-label="t('home.aria')">
+    <div class="top">
+      <div class="actions" role="group" :aria-label="t('home.actionsAria')">
+        <button type="button" class="action send-cq" :disabled="!canSend" :title="t('home.cqBody')" @click="sendCq">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+          <span class="name">{{ t("home.cqTitle") }}</span>
+          <span class="sub">{{ discovery.onAir === "cq" ? t("home.onAirNow") : t("home.cqSub") }}</span>
+        </button>
+        <button type="button" class="action open-broadcast" aria-haspopup="dialog" @click="box = 'broadcast'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" /></svg>
+          <span class="name">{{ t("home.broadcast") }}</span>
+          <span class="sub">{{ t("home.broadcastSub") }}</span>
+        </button>
+        <button type="button" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" @click="box = 'beacons'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M9 21h6M10 21l1-9h2l1 9M8 12h8" /></svg>
+          <span class="name">{{ t("beacon.title") }}</span>
+          <span class="sub">{{ beaconSub }}</span>
+        </button>
+        <p v-if="discoveryError.cq" class="warn small cq-error" role="alert">{{ discoveryError.cq }}</p>
+      </div>
+
+      <section class="card station-state" :aria-label="t('home.stateAria')">
+        <dl>
+          <div class="fact next-beacon">
+            <dt>{{ t("beacon.next") }}</dt>
+            <dd :class="{ mono: nextBeacon.clock }">{{ nextBeacon.text }}</dd>
+          </div>
+          <div :class="['fact', 'channel', channel]">
+            <dt>{{ t("beacon.channelLabel") }}</dt>
+            <dd>{{ t(`onAir.channel.${channel}`) }}</dd>
+          </div>
+          <div class="fact last-cq">
+            <dt>{{ t("home.lastCq") }}</dt>
+            <dd>{{ lastCq }}</dd>
+          </div>
+          <div class="fact last-broadcast">
+            <dt>{{ t("home.lastBroadcast") }}</dt>
+            <dd>{{ lastBroadcast }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
     <div class="card spectrum">
       <Waterfall :shown="true" large />
     </div>
 
-    <OnAirPanel class="onair" />
+    <OnAirPanel />
 
-    <LatestBroadcasts class="card latest" :title="t('latest.title')" />
-
-    <div class="card cq-card">
-      <span class="label">{{ t("home.cqTitle") }}</span>
-      <p class="muted small">{{ t("home.cqBody") }}</p>
-      <button class="primary send-cq" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendCq">{{ t("home.cqNow") }}</button>
-      <p v-if="discoveryError.cq" class="warn small" role="alert">{{ discoveryError.cq }}</p>
-    </div>
-
-    <div class="card broadcast-card">
-      <span class="label">{{ t("broadcast.title") }}</span>
-      <BroadcastMessage />
+    <Modal :open="box === 'broadcast'" :title="t('broadcast.title')" @close="box = null">
+      <BroadcastMessage @sent="box = null" />
       <p class="muted small">{{ t("broadcast.hint") }}</p>
-    </div>
-
-    <div class="beacon-card">
-      <BeaconControl :now="now" />
-    </div>
+    </Modal>
+    <Modal :open="box === 'beacons'" :title="t('beacon.title')" @close="box = null">
+      <BeaconControl :now="now" bare />
+      <button type="button" class="beacon-now" :disabled="!canSend" @click="sendBeaconNow">{{ t("home.beaconNow") }}</button>
+    </Modal>
   </section>
 </template>
 
@@ -55,22 +116,48 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
 .station-home {
   flex: 1; min-height: 0; overflow-y: auto; padding: calc(var(--space) * 2);
   display: grid; gap: calc(var(--space) * 1.5); align-content: start;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   /* Each row as tall as its content: a scrolling card (On air) is not squeezed when the page scrolls. */
   grid-auto-rows: max-content;
-  grid-template-areas: "spectrum spectrum" "onair onair" "latest latest" "cq beacon" "broadcast beacon";
 }
 .card { border-radius: 12px; min-width: 0; }
-.spectrum { grid-area: spectrum; }
-.onair { grid-area: onair; }
-.latest { grid-area: latest; }
-.cq-card { grid-area: cq; display: grid; gap: var(--space); align-content: start; justify-items: start; }
-.cq-card p { margin: 0; }
-.broadcast-card { grid-area: broadcast; display: grid; gap: var(--space); align-content: start; }
-.broadcast-card p { margin: 0; }
-.beacon-card { grid-area: beacon; min-width: 0; }
-.beacon-card :deep(.card) { border-radius: 12px; height: 100%; }
-@media (max-width: 900px) {
-  .station-home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spectrum" "onair" "latest" "cq" "broadcast" "beacon"; padding: calc(var(--space) * 1.5); }
+
+/* The buttons and the station's state, side by side; stacked when narrow. */
+.top { display: grid; gap: calc(var(--space) * 1.5); grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
+.actions { display: grid; gap: var(--space); grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; }
+.action {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 84px; min-width: 0;
+  padding: calc(var(--space) * 1.5); border-radius: 12px; text-align: center;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.action:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow); }
+.action svg { width: 24px; height: 24px; margin-bottom: 4px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.action .name { font-weight: 700; }
+.action .sub { font-size: calc(12px * var(--font-scale)); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.action.send-cq { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.action.send-cq svg { stroke: currentColor; }
+.action.send-cq .sub { color: inherit; }
+.action.send-cq:disabled { background: var(--surface); border-color: var(--border); color: var(--text-2); }
+.action.on .sub { color: var(--success); }
+.cq-error { margin: 0; grid-column: 1 / -1; }
+
+.station-state { padding: var(--space) calc(var(--space) * 2); display: grid; align-content: center; }
+.station-state dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space) calc(var(--space) * 2); }
+.fact { min-width: 0; }
+.fact dt { font-size: calc(11px * var(--font-scale)); font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-2); }
+.fact dd { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel.clear dd { color: var(--success); }
+.channel.busy dd { color: var(--warning); }
+.channel.unknown dd { color: var(--text-2); }
+
+.beacon-now { justify-self: start; }
+@media (max-width: 1100px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .station-state dl { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+}
+@media (max-width: 560px) {
+  .actions { grid-template-columns: minmax(0, 1fr); }
+  .station-home { padding: calc(var(--space) * 1.5); }
 }
 </style>

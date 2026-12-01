@@ -40,7 +40,7 @@ const watchErrors = `(() => {
   addEventListener('error', (e) => keep(e.error ?? e.message));
   addEventListener('unhandledrejection', (e) => keep(e.reason));
 })()`;
-const heardTab = "[...document.querySelectorAll('aside.sidebar [role=tab]')].find(b => b.textContent.trim().startsWith('Heard')).click()";
+const heardTab = "document.querySelector('.sidebar')?.dataset.side === 'heard' || document.querySelector('.rail [data-rail=operate]').click()";
 const sim1 = "document.querySelector('.heard .row[data-callsign=\"SIM1\"] button.pick')";
 
 const results = [];

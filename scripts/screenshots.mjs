@@ -83,9 +83,13 @@ const STEPS = {
     await until(s, `!!document.querySelector('${sim1} .grid')`, "SIM1 heard with its locator", 75000);
   },
   async beacons(s) {
-    await until(s, "!!document.querySelector('.station-home input.beacon-toggle')", "the beacon card");
-    if (!(await s.eval("document.querySelector('.station-home input.beacon-toggle').checked"))) await s.eval("document.querySelector('.station-home input.beacon-toggle').click()");
+    await until(s, "!!document.querySelector('.station-home .open-beacons')", "the Beacons button");
+    await s.eval("document.querySelector('.station-home .open-beacons').click()");
+    await until(s, "!!document.querySelector('.modal input.beacon-toggle')", "the Beacons box");
+    if (!(await s.eval("document.querySelector('.modal input.beacon-toggle').checked"))) await s.eval("document.querySelector('.modal input.beacon-toggle').click()");
     await until(s, "!!document.querySelector('header .beacon-in')", "the beacon countdown", 15000);
+    await s.eval("document.querySelector('.modal-close').click()");
+    await until(s, "!document.querySelector('.modal')", "the Beacons box closed");
   },
   async session(s) {
     if ((await s.eval(pill)) === "connected") return;

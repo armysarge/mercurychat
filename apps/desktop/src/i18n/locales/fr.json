@@ -1398,7 +1398,18 @@
     "aria": "Accueil de la station",
     "cqTitle": "Appel CQ",
     "cqBody": "Demande à toute station à l’écoute de répondre. Le CQ ne part que lorsque le modem est au repos.",
-    "cqNow": "Lancer CQ"
+    "actionsAria": "Envoyer",
+    "cqSub": "Envoyé tout de suite",
+    "onAirNow": "À l'antenne",
+    "broadcastSub": "Message à tous",
+    "beaconsOn": "Activées",
+    "stateAria": "État de la station",
+    "lastCq": "Dernier CQ",
+    "lastBroadcast": "Dernière diffusion",
+    "none": "—",
+    "beaconNow": "Envoyer une balise maintenant",
+    "broadcast": "Diffusion",
+    "beaconsOff": "Désactivées"
   },
   "licences": {
     "title": "Licences",
@@ -1521,5 +1532,8 @@
     "empty": "Rien d'envoyé ni d'entendu pendant cette session.",
     "emptyFiltered": "Rien ici pour l'instant.",
     "foot": "Liste ce que l'application envoie à Mercury et en reçoit. Les trames ARQ et les répétitions propres à Mercury n'y figurent pas."
+  },
+  "modal": {
+    "close": "Fermer"
   }
 }

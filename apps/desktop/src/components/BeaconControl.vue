@@ -12,7 +12,8 @@ import { countdown } from "./countdown";
 import Switch from "./Switch.vue";
 
 const { t } = useI18n();
-const props = defineProps<{ now: number }>();
+/** `bare`: inside a modal, whose title already says Beacons. */
+const props = defineProps<{ now: number; bare?: boolean }>();
 /** Unique: the session panel and the station home can both show this. */
 const headId = useId();
 const beacon = computed(() => snapshot.value?.beacon ?? null);
@@ -32,7 +33,7 @@ function onToggle(e: Event) {
 
 <template>
   <section class="card stack beacon" :aria-labelledby="headId">
-    <span :id="headId" class="label">{{ t("beacon.title") }}</span>
+    <span :id="headId" :class="['label', { 'sr-only': bare }]">{{ t("beacon.title") }}</span>
     <template v-if="beacon">
       <label class="switch-row">
         <span>{{ t("beacon.periodic") }}</span>
