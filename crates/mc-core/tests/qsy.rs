@@ -2,6 +2,8 @@
 //! over the fake Mercury pair, each with its own fake rigctld.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::qsy::{QsyView, QsyWindows};
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
@@ -64,7 +66,7 @@ impl App {
     }
 
     async fn wait(&self, secs: u64, what: &str, pred: impl Fn(&AppSnapshot) -> bool) -> AppSnapshot {
-        let end = Instant::now() + Duration::from_secs(secs);
+        let end = Instant::now() + common::secs(secs);
         loop {
             let s = self.snap().await;
             if pred(&s) {
@@ -182,7 +184,7 @@ async fn two(root: &Path, offset_b: i32, b_rig: bool) -> Two {
 }
 
 async fn wait_freq(rig: &FakeRigctld, hz: u64, secs: u64, what: &str) {
-    let end = Instant::now() + Duration::from_secs(secs);
+    let end = Instant::now() + common::secs(secs);
     while rig.freq() != hz {
         assert!(Instant::now() < end, "{what}: the rig is on {} Hz, not {hz}", rig.freq());
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -191,7 +193,7 @@ async fn wait_freq(rig: &FakeRigctld, hz: u64, secs: u64, what: &str) {
 
 /// A retune sets the frequency first and the mode after it.
 async fn wait_mode(rig: &FakeRigctld, mode: &str, secs: u64, what: &str) {
-    let end = Instant::now() + Duration::from_secs(secs);
+    let end = Instant::now() + common::secs(secs);
     while rig.mode().0 != mode {
         assert!(Instant::now() < end, "{what}: the rig is in {}, not {mode}", rig.mode().0);
         tokio::time::sleep(Duration::from_millis(25)).await;
