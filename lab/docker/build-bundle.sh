@@ -24,6 +24,8 @@ targets=("$@"); [ ${#targets[@]} -eq 0 ] && targets=(linux-amd64 windows-x64)
 . /pins/hamlib-pin.env
 # shellcheck disable=SC1091
 . /pins/mercury-pin.env
+# shellcheck source=mercury-patches.sh
+. /scripts/mercury-patches.sh
 mercury_repo=/src; mercury_ref=$MERCURY_COMMIT
 if [ $latest = 1 ]; then
   resolved=${MC_RESOLVED:-/resolved}
@@ -50,13 +52,23 @@ commit=$(git -C /m rev-parse HEAD)
 [ $latest = 0 ] || [ "$commit" = "$mercury_ref" ] || { echo "FAIL checked out $commit, not $mercury_ref" >&2; exit 1; }
 mversion=$(git -C /m describe --tags --always 2>/dev/null || echo "$commit")
 applied=""
+kept=""
+skipped=""
 for p in $MERCURY_PATCHES; do
+  # Merged upstream and in this Mercury already: not applied, not shipped.
+  if patch_in_mercury /m "$p"; then
+    up=$(patch_upstream "$p")
+    echo "patch ${p%%-*} is in Mercury $mversion already (upstream ${up:0:7}): not applied"
+    skipped="$skipped $p@${up:0:12}"
+    continue
+  fi
   if ! git -C /m apply --check --whitespace=nowarn "/patches/$p" 2>/dev/null; then
     echo "FAIL patch ${p%%-*} does not apply to Mercury $mversion" >&2
     exit 3
   fi
   git -C /m apply --whitespace=nowarn "/patches/$p"
   applied="$applied $p@$(sha256sum "/patches/$p" | cut -c1-12)"
+  kept="$kept $p"
 done
 
 # Built-in radio control stops a transmission after 60 s: the Mercury about to
@@ -67,7 +79,7 @@ bash /scripts/check-mercury-limits.sh /m || exit 3
 # and the Hamlib tarball, beside the programs in /out/source.
 rm -rf /out/source && mkdir -p /out/source
 tar -C / --exclude=m/.git -czf "/out/source/mercury-$mversion-source.tar.gz" m
-for p in $MERCURY_PATCHES; do cp "/patches/$p" /out/source/; done
+for p in $kept; do cp "/patches/$p" /out/source/; done
 cp "$tarball" /out/source/
 ( cd /out/source && sha256sum ./* > SHA256SUMS )
 
@@ -121,6 +133,7 @@ for t in "${targets[@]}"; do
     echo "mercury_version=$mversion"
     echo "mercury_commit=$commit"
     echo "mercury_patches=${applied:- none}"
+    echo "mercury_patches_upstream=${skipped:- none}"
     echo "mode=$([ $latest = 1 ] && echo latest || echo pinned)"
     echo "image=$(. /etc/os-release && echo "$PRETTY_NAME")"
     echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"

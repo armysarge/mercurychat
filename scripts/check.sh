@@ -21,6 +21,8 @@ cargo check -p mercurychat --no-default-features
 cargo test -p mc-core --test profile
 # The bundle build's check that Mercury's transmissions stay under the limit.
 bash lab/docker/test-check-mercury-limits.sh
+# The bundle build skips a Mercury patch once Mercury has it upstream.
+bash lab/docker/test-mercury-patches.sh
 node apps/desktop/scripts/check-i18n.mjs
 # Themes: contrast (WCAG AA/AAA), no colour literals outside the theme files, apply.ts unit tests.
 node apps/desktop/scripts/check-contrast.mjs
