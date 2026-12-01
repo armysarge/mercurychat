@@ -1336,3 +1336,67 @@ mod m3b1 {
         assert!(answers, "MercuryChat's rigctld was stopped while the station was busy");
     }
 }
+
+// ---- Data mode before MercuryChat transmits (owner, 30 Nov: the radio was
+// on LSB and sent its microphone). With a Hamlib rig link, a CQ, a beacon, a
+// broadcast, Tune or a call waits until the radio has taken PKTUSB.
+
+fn mode_sets(rig: &FakeRigctld) -> Vec<String> {
+    rig.log().into_iter().filter(|l| l.trim_start_matches('+').starts_with("M ")).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cq_on_a_voice_mode_waits_for_data_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, mut rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    rig.set_mode("LSB", 2400);
+    wait_for(&h, 5, "the rig's LSB", |s| s.rig.mode.as_deref() == Some("LSB")).await;
+    rig.delay(Duration::from_millis(400)); // the radio is slow to answer
+    h.call(AppCommand::SendCq).await.unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        let ev = tokio::time::timeout_at(end.into(), rx.recv()).await.expect("the CQ went out").unwrap();
+        if let AppEvent::Broadcast { outcome: mc_core::app::BroadcastOutcome::Submitted, .. } = ev.event {
+            break;
+        }
+    }
+    assert_eq!(rig.mode().0, "PKTUSB", "data mode before the CQ: {:?}", mode_sets(&rig));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn already_on_data_mode_sends_no_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    wait_for(&h, 5, "the rig's mode", |s| s.rig.mode.as_deref() == Some("PKTUSB")).await;
+    h.call(AppCommand::SendCq).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(mode_sets(&rig).is_empty(), "{:?}", mode_sets(&rig));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn call_and_tune_wait_for_data_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = tune_ready(dir.path(), &net, &rig).await;
+    rig.set_mode("USB", 2400);
+    wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+    h.call(AppCommand::Tune { on: true }).await.unwrap();
+    wait_for(&h, 5, "Tune on", |s| s.tune.active).await;
+    assert_eq!(rig.mode().0, "PKTUSB", "data mode before Tune");
+    h.call(AppCommand::Tune { on: false }).await.unwrap();
+    wait_for(&h, 5, "Tune off", |s| !s.tune.active).await;
+
+    rig.set_mode("LSB", 2400);
+    wait_for(&h, 5, "the rig's LSB", |s| s.rig.mode.as_deref() == Some("LSB")).await;
+    net.set_unanswered_calls(true);
+    h.call(AppCommand::Call { peer: "ZS1XYZ".into() }).await.unwrap();
+    wait_for(&h, 5, "the call placed", |_| rig.mode().0 == "PKTUSB").await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(snapshot(&h).await.modem, ModemState::Calling, "the call went on after the mode");
+    h.call(AppCommand::CancelCall).await.unwrap();
+}

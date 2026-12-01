@@ -116,6 +116,28 @@ jobs:
           path: ${{ runner.temp }}/windows/
           retention-days: 1
 
+  # The installer on a fresh Windows machine, as a new user would get it
+  # (owner, 1 Dec): it installs silently, the modem's programs and the app
+  # run, the bundle verifies, an install over it keeps the data, and the
+  # app starts and stays up. A failure stops the release.
+  windows-install:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: ${{ runner.temp }}/install-in
+      - name: Install and check
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "install-out"
+          & lab/windows/sandbox-install.ps1 -In (Join-Path $env:RUNNER_TEMP "install-in") -Out $out -NoShutdown
+          $code = $LASTEXITCODE
+          Get-Content (Join-Path $out "result.txt")
+          exit $code
+
   linux:
     needs: modem
     runs-on: ubuntu-24.04
@@ -156,7 +178,7 @@ jobs:
           retention-days: 1
 
   package:
-    needs: [resolve, modem, windows, linux]
+    needs: [resolve, modem, windows, windows-install, linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

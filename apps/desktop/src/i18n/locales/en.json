@@ -92,7 +92,8 @@
       "beacon": "Sending your beacon… Other broadcasts wait until it has gone out.",
       "message": "Sending your broadcast message… Other broadcasts wait until it has gone out.",
       "qsy": "Sending the frequency change… Other broadcasts wait until it has gone out."
-    }
+    },
+    "voiceMode": "The radio is on {mode}, a voice mode: on it the radio would send its microphone, not Mercury's audio. Set it to USB-D (data). MercuryChat does this itself before its own CQs, beacons, broadcasts, Tune and calls when the radio is linked through Hamlib, but not for a call it answers."
   },
   "latest": {
     "title": "Latest broadcasts",

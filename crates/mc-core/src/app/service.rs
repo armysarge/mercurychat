@@ -581,6 +581,8 @@ impl App {
                     )));
                 }
                 self.refuse_if_tuning()?;
+                // Data mode first, if the radio is on another (owner, 30 Nov): the call waits for it.
+                self.ensure_data_mode();
                 if !self.hold_call(&peer) {
                     self.command_modem(ModemCmd::Call(peer.clone()))?;
                 }
@@ -1180,7 +1182,7 @@ impl App {
         if let Err(g) = broadcast_gate(self.modem, calling, len, self.listen_mode.current()) {
             return Err(self.refuse_broadcast(kind, g.message()));
         }
-        if self.broadcasts.busy() {
+        if self.broadcasts.busy() || self.tx_held() {
             return Err(self.refuse_broadcast(kind, "not sent: a broadcast is still being sent".into()));
         }
         if matches!(kind, BroadcastKind::Beacon | BroadcastKind::Message) && self.broadcast_silent {
@@ -1191,6 +1193,13 @@ impl App {
             }
             return Err(refusal);
         }
+        // Data mode first, if the radio is on another (owner, 30 Nov).
+        let Some(payload) = self.hold_broadcast_for_data_mode(kind, payload) else { return Ok(()) };
+        self.dispatch_broadcast(kind, payload)
+    }
+
+    /// Hand a broadcast that passed its checks to the modem.
+    fn dispatch_broadcast(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Result<(), AppError> {
         // A reopen that failed is asked for again, ahead of what is sent now.
         if kind != BroadcastKind::Cq {
             self.reopen_port_if_idle();

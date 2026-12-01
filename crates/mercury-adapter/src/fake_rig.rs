@@ -137,6 +137,12 @@ impl FakeRigctld {
         let s = self.state.lock().unwrap();
         (s.mode.clone(), s.passband)
     }
+    /// Put the radio on `mode`, as an operator turning its knob would.
+    pub fn set_mode(&self, mode: &str, passband: i32) {
+        let mut s = self.state.lock().unwrap();
+        s.mode = mode.to_string();
+        s.passband = passband;
+    }
     /// Every request line received, oldest first, without the newline.
     pub fn log(&self) -> Vec<String> {
         self.state.lock().unwrap().log.clone()

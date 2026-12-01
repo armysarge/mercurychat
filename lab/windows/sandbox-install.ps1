@@ -6,9 +6,20 @@
 #   I4 the app reports "bundle: verified"; MANIFEST.sha256 checks
 #   I5 upgrade_keeps_data: install N, a marker in the data folder, install
 #      N+1 over it, the marker is still there
-# Writes C:\mc\out\result.txt (RESULT PASS / RESULT FAIL) and shuts the sandbox down.
+#   I6 the app starts and is still running 15 s later (no missing DLL, no
+#      crash at start), then is closed
+# Writes <Out>\result.txt (RESULT PASS / RESULT FAIL). In the sandbox (the
+# defaults) it then shuts the sandbox down; on a release build's fresh
+# Windows machine (-NoShutdown, release.yml) it exits 1 on any failure.
+param(
+  [string]$In = "C:\mc\in",
+  [string]$Out = "C:\mc\out",
+  [switch]$NoShutdown
+)
 $ErrorActionPreference = "Continue"
-$out = "C:\mc\out\result.txt"
+New-Item -ItemType Directory -Force $Out | Out-Null
+$out = Join-Path $Out "result.txt"
+function Finish($code) { if (-not $NoShutdown) { Stop-Computer -Force }; exit $code }
 $lines = New-Object System.Collections.Generic.List[string]
 $fails = 0
 function Pass($m) { $lines.Add("PASS $m") }
@@ -19,9 +30,9 @@ function Run-Capture($exe, $argList) {
   [pscustomobject]@{ Code = $p.ExitCode; Text = ((Get-Content $o -Raw) + (Get-Content $e -Raw)) }
 }
 
-$setup = Get-ChildItem C:\mc\in -Filter "MercuryChat_*-setup.exe" | Select-Object -First 1
-if (-not $setup) { "FAIL no MercuryChat_*-setup.exe in the in folder`nRESULT FAIL" | Set-Content $out; Stop-Computer -Force; exit 1 }
-$older = Get-Item C:\mc\in\older-setup.exe -ErrorAction SilentlyContinue
+$setup = Get-ChildItem $In -Filter "MercuryChat_*-setup.exe" | Select-Object -First 1
+if (-not $setup) { "FAIL no MercuryChat_*-setup.exe in $In`nRESULT FAIL" | Set-Content $out; Finish 1 }
+$older = Get-Item (Join-Path $In "older-setup.exe") -ErrorAction SilentlyContinue
 if (-not $older) { $older = $setup; $lines.Add("note: no older-setup.exe; N is the same installer (reinstall over itself)") }
 $lines.Add("== $($setup.Name) on $((Get-CimInstance Win32_OperatingSystem).Caption)")
 
@@ -59,6 +70,14 @@ if ($bad -eq 0) { Pass "I4 MANIFEST.sha256 checks" } else { Fail "I4 $bad file(s
 # I5 part 2.
 if (Test-Path "$data\upgrade-marker.txt") { Pass "I5 upgrade_keeps_data: marker kept ($(Get-Content "$data\upgrade-marker.txt"))" } else { Fail "I5 upgrade_keeps_data: the marker is gone" }
 
+# I6: it starts (WebView2, its DLLs) and stays up.
+$gui = Start-Process "$app\mercurychat.exe" -PassThru
+Start-Sleep -Seconds 15
+if (-not $gui.HasExited) {
+  Pass "I6 the app started and was still running after 15 s"
+  Stop-Process -Id $gui.Id -Force
+} else { Fail "I6 the app exited within 15 s (exit $($gui.ExitCode))" }
+
 $lines.Add($(if ($fails -eq 0) { "RESULT PASS" } else { "RESULT FAIL ($fails)" }))
 $lines | Set-Content $out
-Stop-Computer -Force
+Finish $(if ($fails -eq 0) { 0 } else { 1 })

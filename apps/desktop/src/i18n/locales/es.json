@@ -93,7 +93,8 @@
       "beacon": "Enviando tu baliza… Las demás difusiones esperan a que termine.",
       "message": "Enviando tu mensaje de difusión… Las demás difusiones esperan a que termine.",
       "qsy": "Enviando el cambio de frecuencia… Las demás difusiones esperan a que termine."
-    }
+    },
+    "voiceMode": "La radio está en {mode}, un modo de voz: así transmitiría su micrófono, no el audio de Mercury. Ponla en USB-D (datos). MercuryChat lo hace solo antes de sus propios CQ, balizas, difusiones, Sintonía y llamadas cuando la radio está enlazada mediante Hamlib, pero no para una llamada que contesta."
   },
   "latest": {
     "title": "Últimas difusiones",
