@@ -17,7 +17,6 @@
     "logbook": "Logbook",
     "files": "Arquivos",
     "chats": "Conversas",
-    "heard": "Ouvidas",
     "broadcasts": "Transmissões"
   },
   "modem": {
@@ -496,7 +495,7 @@
   "sidebar": {
     "label": "Contatos e estações ouvidas",
     "chats": "Conversas",
-    "heard": "Ouvidas",
+    "heard": "Estações ouvidas",
     "heardEmpty": "Nenhuma estação ouvida ainda. As estações que você ouvir no ar aparecerão aqui.",
     "toggle": "Contatos",
     "close": "Fechar",

@@ -17,7 +17,6 @@
     "logbook": "Carnet de trafic",
     "files": "Fichiers",
     "chats": "Discussions",
-    "heard": "Entendues",
     "broadcasts": "Diffusions"
   },
   "modem": {
@@ -496,7 +495,7 @@
   "sidebar": {
     "label": "Contacts et stations entendues",
     "chats": "Discussions",
-    "heard": "Entendues",
+    "heard": "Stations entendues",
     "heardEmpty": "Aucune station entendue pour l'instant. Les stations entendues sur l'air apparaîtront ici.",
     "toggle": "Contacts",
     "close": "Fermer",

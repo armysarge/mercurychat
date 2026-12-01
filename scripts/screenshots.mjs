@@ -63,7 +63,12 @@ const shots = (listArg ? JSON.parse(readFileSync(listArg, "utf8")) : SHOTS).filt
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
 const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings" };
-const sideTab = (id) => `document.getElementById(${JSON.stringify(`side-tab-${id}`)})?.click()`;
+// The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
+// other item the heard stations; Operate is the one that stays on this view.
+const sideTab = (id) =>
+  id === "chats"
+    ? `${rail("chats")}.click()`
+    : `document.querySelector('.sidebar')?.dataset.side === 'heard' || ${rail("operate")}.click()`;
 const sim1 = `.heard .row[data-callsign="SIM1"]`;
 
 /** The named set-up steps. Each runs at most once per run. */

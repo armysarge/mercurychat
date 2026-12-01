@@ -51,11 +51,10 @@ let clock: ReturnType<typeof setInterval> | undefined;
 // that list beside it), Files, Logbook; Diagnostics and
 // Settings at the bottom. The Conversations page (a conversation's history
 // with its search) opens from the conversation's "…" and keeps Chats selected.
-type RailItem = { id: string; label: string; icon: string; page: ViewName; side?: "chats" | "heard" };
+type RailItem = { id: string; label: string; icon: string; page: ViewName; side?: "chats" };
 const RAIL: RailItem[] = [
   { id: "operate", page: "operate", label: "nav.operate", icon: "M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20h18" },
   { id: "chats", page: "operate", side: "chats", label: "nav.chats", icon: "M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-1-3V8a4 4 0 0 1 4-4Zm0 6h10M7 13h6" },
-  { id: "heard", page: "operate", side: "heard", label: "nav.heard", icon: "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" },
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
   { id: "broadcasts", page: "broadcasts", label: "nav.broadcasts", icon: "M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1Zm13-2a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" },
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
@@ -92,6 +91,8 @@ function railOn(r: RailItem): boolean {
   return app.page === r.page;
 }
 function goRail(r: RailItem) {
+  // The sidebar shows the heard stations unless Chats was chosen (owner, 1 Dec).
+  if (!r.side) app.sideTab = "heard";
   if (r.id === "operate") {
     viaOperate.value = true;
     // The station home needs no conversation open (the draft is kept). With a
@@ -162,7 +163,6 @@ watch(
 );
 /** The rail items that carry a counter, and the words read out for it. */
 const RAIL_BADGE: Partial<Record<string, { item: BadgeItem; words: string }>> = {
-  heard: { item: "heard", words: "sidebar.heardNew" },
   chats: { item: "chats", words: "sidebar.chatsNew" },
   broadcasts: { item: "broadcasts", words: "nav.broadcastsNew" },
 };
@@ -327,7 +327,13 @@ onUnmounted(() => {
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
         <b>MercuryChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
       </div>
-      <button v-if="!setup" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">{{ t("sidebar.toggle") }}</button>
+      <button v-if="!setup" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
+        {{ t("sidebar.toggle") }}
+        <!-- Below 960 px the heard list is in this drawer: its count is here (the rail has no Heard). -->
+        <span v-if="badges.count('heard')" class="rail-badge toggle-badge">
+          <span aria-hidden="true">{{ badgeText(badges.count("heard")) }}</span><span class="sr-only">{{ t("sidebar.heardNew", badges.count("heard")) }}</span>
+        </span>
+      </button>
       <!-- The station pill (design canvas): callsign, dial frequency and the strip's chips; it opens and closes the station strip. -->
       <button
         v-if="activeProfile"
@@ -476,7 +482,8 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 .station-mode { display: inline-flex; align-items: center; gap: var(--space); }
 .mode-word { font-weight: 600; color: var(--success); }
 .mode-word.rx { color: var(--warning); }
-.toggle-sidebar { display: none; }
+.toggle-sidebar { display: none; position: relative; }
+.toggle-badge { position: static; margin-left: 4px; }
 .scrim { display: none; }
 .state {
   display: flex; align-items: center; gap: var(--space); min-width: 0; cursor: default;

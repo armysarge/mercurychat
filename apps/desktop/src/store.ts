@@ -35,7 +35,8 @@ export const app = reactive({
   page: "operate" as ViewName,
   drawer: null as Drawer,
   /** The sidebar tab: the conversation list or the heard stations. */
-  sideTab: "chats" as "chats" | "heard",
+  /** What the sidebar shows: the heard stations, or the chats once the rail's Chats is chosen. */
+  sideTab: "heard" as "chats" | "heard",
 });
 
 export const chat = reactive({
