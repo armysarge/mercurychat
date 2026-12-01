@@ -1259,12 +1259,6 @@
       "restart": "l'application a redémarré",
       "unsupported": "non pris en charge par cette station"
     },
-    "view": {
-      "incoming": "Reçus",
-      "outgoing": "Envoyés",
-      "ended": "Interrompus ou en échec",
-      "empty": "Rien pour l'instant"
-    },
     "settings": {
       "title": "Fichiers",
       "maxIncoming": "Plus grand fichier reçu (Kio)",
@@ -1284,6 +1278,24 @@
       "overPeerLimit": "au-delà de la limite de l'autre station",
       "qsy": "pas pendant qu'un QSY se négocie",
       "tooLarge": "le fichier est trop volumineux"
+    },
+    "received": {
+      "count": "{n} fichier reçu | {n} fichiers reçus",
+      "search": "Rechercher par nom ou indicatif",
+      "searchAria": "Rechercher dans les fichiers reçus",
+      "viewAria": "Afficher en",
+      "viewTable": "Tableau",
+      "viewGrid": "Grille",
+      "empty": "Aucun fichier reçu pour l’instant",
+      "emptyHint": "Les fichiers que d’autres stations vous envoient en session apparaissent ici une fois arrivés et vérifiés.",
+      "noMatch": "Aucun fichier reçu ne correspond à « {query} ».",
+      "colName": "Nom",
+      "colFrom": "De",
+      "colSize": "Taille",
+      "colWhen": "Reçu (UTC)",
+      "colActions": "Actions",
+      "sentAs": "Envoyé sous le nom {name}",
+      "tileFrom": "De {peer}"
     }
   },
   "wizard": {

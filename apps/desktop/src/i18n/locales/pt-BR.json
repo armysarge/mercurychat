@@ -1259,12 +1259,6 @@
       "restart": "o aplicativo foi reiniciado",
       "unsupported": "esta estação não oferece suporte"
     },
-    "view": {
-      "incoming": "Recebidos",
-      "outgoing": "Enviados",
-      "ended": "Interrompidos ou com falha",
-      "empty": "Nada ainda"
-    },
     "settings": {
       "title": "Arquivos",
       "maxIncoming": "Maior arquivo recebido (KiB)",
@@ -1284,6 +1278,24 @@
       "overPeerLimit": "acima do limite da outra estação",
       "qsy": "não enquanto um QSY está sendo combinado",
       "tooLarge": "o arquivo é grande demais"
+    },
+    "received": {
+      "count": "{n} arquivo recebido | {n} arquivos recebidos",
+      "search": "Buscar por nome ou indicativo",
+      "searchAria": "Buscar nos arquivos recebidos",
+      "viewAria": "Mostrar como",
+      "viewTable": "Tabela",
+      "viewGrid": "Grade",
+      "empty": "Nenhum arquivo recebido ainda",
+      "emptyHint": "Os arquivos que outras estações enviam a você em uma sessão aparecem aqui quando chegam e são verificados.",
+      "noMatch": "Nenhum arquivo recebido corresponde a “{query}”.",
+      "colName": "Nome",
+      "colFrom": "De",
+      "colSize": "Tamanho",
+      "colWhen": "Recebido (UTC)",
+      "colActions": "Ações",
+      "sentAs": "Enviado como {name}",
+      "tileFrom": "De {peer}"
     }
   },
   "wizard": {

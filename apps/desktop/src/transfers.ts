@@ -48,16 +48,43 @@ export function applyTransfer(t: Transfers, v: TransferView): boolean {
   return true;
 }
 
-/** The Files view's three lists, newest first: incoming and outgoing (each
- *  active or done), then those that were interrupted or failed. */
-export function lists(t: Transfers): { incoming: TransferView[]; outgoing: TransferView[]; ended: TransferView[] } {
-  const all = [...t.order].reverse().map((id) => t.byId[id]);
-  const broke = (v: TransferView) => v.state === "interrupted" || v.state === "failed";
-  return {
-    incoming: all.filter((v) => !broke(v) && v.direction === "in"),
-    outgoing: all.filter((v) => !broke(v) && v.direction === "out"),
-    ended: all.filter(broke),
-  };
+/** The Files page (owner, 1 Dec): the files received from other stations,
+ *  completed and checked, newest first; `query` matches the file's name, the
+ *  name it was saved under or the sender's callsign, ignoring case. */
+export function receivedFiles(t: Transfers, query: string): TransferView[] {
+  const q = query.trim().toLowerCase();
+  return [...t.order]
+    .reverse()
+    .map((id) => t.byId[id])
+    .filter((v) => v.direction === "in" && v.state === "complete")
+    .filter((v) => !q || [v.originalName, v.savedName ?? "", v.peer].some((s) => s.toLowerCase().includes(q)));
+}
+
+/** A received file's name as it is on disk: the saved name when it differs. */
+export function shownName(v: TransferView): string {
+  return v.savedName || v.originalName;
+}
+
+export type FileKind = "image" | "pdf" | "document" | "sheet" | "text" | "archive" | "audio" | "video" | "other";
+
+const KINDS: Record<Exclude<FileKind, "other">, string[]> = {
+  image: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic"],
+  pdf: ["pdf"],
+  document: ["doc", "docx", "odt", "rtf", "pages"],
+  sheet: ["xls", "xlsx", "ods", "csv", "tsv"],
+  text: ["txt", "md", "log", "adi", "adif", "json", "xml", "ini", "cfg", "html", "htm"],
+  archive: ["zip", "7z", "rar", "gz", "tgz", "bz2", "xz", "tar"],
+  audio: ["wav", "mp3", "ogg", "oga", "flac", "m4a", "opus"],
+  video: ["mp4", "mkv", "mov", "avi", "webm"],
+};
+
+/** The kind of file a name says it is, by its extension, for its icon only. */
+export function fileKind(name: string): FileKind {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return "other";
+  const ext = name.slice(dot + 1).toLowerCase();
+  for (const [kind, exts] of Object.entries(KINDS)) if (exts.includes(ext)) return kind as FileKind;
+  return "other";
 }
 
 /** Airtime in words: seconds under a minute, minutes under two hours, then hours (rounded). */
