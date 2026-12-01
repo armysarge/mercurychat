@@ -60,6 +60,12 @@ pub const MAX_FREQ_HZ: u64 = 60_000_000;
 /// Mercury's PTT setting is not sent again sooner than this (its
 /// radio_list answers a successful change; a failed one is not answered).
 pub const PTT_RESEND_GAP: Duration = Duration::from_secs(10);
+/// Tries at one PTT setting Mercury has not taken before giving up on it
+/// (owner's log, 29 Nov: each try hung Mercury and dropped the UI link, and
+/// every reconnect sent it again).
+const PTT_TRIES: u8 = 2;
+const PTT_GAVE_UP: &str = "Mercury did not take the PTT setting after 2 tries: not sent again until the rig \
+                           settings are saved. Mercury's log (mercury.log) says why.";
 
 /// Where MercuryChat's own rigctld listens (M3b.1 §5.3).
 pub const MANAGED_LISTEN: &str = "127.0.0.1:4532";
@@ -209,6 +215,8 @@ pub(super) struct RigSide {
     /// Mercury's PTT setting, last sent (and when): not sent again until
     /// Mercury's radio_list has had time to answer it.
     ptt_sent: Option<(TelemetryCmd, Instant)>,
+    /// How often `ptt_sent` has been sent without Mercury taking it.
+    ptt_tries: u8,
     /// Mercury's PTT should change, but the station was busy.
     ptt_deferred: bool,
 }
@@ -293,6 +301,7 @@ impl Default for RigSide {
             builtin: None,
             cat_log: VecDeque::new(),
             ptt_sent: None,
+            ptt_tries: 0,
             ptt_deferred: false,
         }
     }
@@ -760,6 +769,7 @@ impl App {
         config.save(&mut self.store, &id).map_err(|message| AppError::Storage { message })?;
         self.start_rig(Some(&id));
         self.rig.ptt_sent = None;
+        self.rig.ptt_tries = 0;
         self.push_mercury_ptt();
         Ok(CommandOk::Done)
     }
@@ -1330,15 +1340,24 @@ impl App {
         let Some(rl) = &self.rig.radio_list else { return };
         if ptt_echo_matches(rl, &want) {
             self.rig.ptt_deferred = false;
+            self.rig.ptt_tries = 0;
             return;
         }
         let now = Instant::now();
-        if self
-            .rig
-            .ptt_sent
-            .as_ref()
-            .is_some_and(|(c, at)| *c == want && now.saturating_duration_since(*at) < PTT_RESEND_GAP)
-        {
+        let same = self.rig.ptt_sent.as_ref().filter(|(c, _)| *c == want).map(|(_, at)| *at);
+        if same.is_some_and(|at| now.saturating_duration_since(at) < PTT_RESEND_GAP) {
+            return;
+        }
+        if same.is_none() {
+            self.rig.ptt_tries = 0;
+        }
+        if self.rig.ptt_tries >= PTT_TRIES {
+            if self.rig.ptt_tries == PTT_TRIES {
+                self.rig.ptt_tries += 1;
+                self.rig.ptt_deferred = false;
+                let line = self.discovery.note("rig", PTT_GAVE_UP);
+                self.emit(line);
+            }
             return;
         }
         if self.activity() != Activity::Idle || self.rig.tune.active {
@@ -1349,6 +1368,7 @@ impl App {
         if tx.try_send(want.clone()).is_ok() {
             self.rig.ptt_deferred = false;
             self.rig.ptt_sent = Some((want, now));
+            self.rig.ptt_tries += 1;
             let line = self.discovery.note("rig", "set Mercury's PTT to match the rig settings");
             self.emit(line);
         }
