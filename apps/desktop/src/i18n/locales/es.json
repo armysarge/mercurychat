@@ -1440,6 +1440,8 @@
       "message": "Mensaje",
       "cq": "Llamada CQ",
       "beacon": "Baliza"
-    }
+    },
+    "resend": "Enviar de nuevo",
+    "resendTitle": "Enviar esto de nuevo ahora, a todos"
   }
 }

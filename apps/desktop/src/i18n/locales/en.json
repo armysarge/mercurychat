@@ -1439,6 +1439,8 @@
       "message": "Message",
       "cq": "Call CQ",
       "beacon": "Beacon"
-    }
+    },
+    "resend": "Send again",
+    "resendTitle": "Send this again now, to everyone"
   }
 }

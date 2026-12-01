@@ -1440,6 +1440,8 @@
       "message": "Message",
       "cq": "Appel CQ",
       "beacon": "Balise"
-    }
+    },
+    "resend": "Renvoyer",
+    "resendTitle": "Renvoyer ceci maintenant, à tous"
   }
 }
