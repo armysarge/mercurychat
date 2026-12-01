@@ -614,13 +614,16 @@ async fn attach(
         Ok(s) => s,
         Err(e) => return r.fault(format!("station data: {e}")).await,
     };
+    tracing::debug!(%host, control_port, "attach: station data open");
     forwarders.observe(&mut station, r);
     // Mercury may still see a predecessor's sockets for a moment after they
     // close: "occupied" is retried for `patience`.
     let attach = async {
         let deadline = tokio::time::Instant::now() + patience;
         loop {
-            match station.attach().await {
+            let res = station.attach().await;
+            tracing::debug!(ok = res.is_ok(), err = ?res.as_ref().err(), "attach: tried");
+            match res {
                 Err(StationError::Attach(mercury_adapter::AttachError::Occupied { .. }))
                     if tokio::time::Instant::now() < deadline =>
                 {
@@ -641,9 +644,11 @@ async fn attach(
         _ = broadcast.open(false) => {}
         _ = stopped(&mut cmds, r) => return,
     }
+    tracing::debug!("attach: broadcast port open");
     let _telemetry = telemetry_url.map(|url| Telemetry::start(url, &opts.spectrum, r));
     let mut station = station;
     probe_tune(&mut station, r).await;
+    tracing::debug!("attach: tune probed");
     r.send(ReportKind::ListenMode(station.listen_mode())).await;
     r.state(ModemState::Ready, None).await;
     serve(&mut station, cmds, r, receive_only, &mut broadcast).await;
@@ -839,6 +844,7 @@ async fn simulator(
         },
         _ = stopped(&mut cmds, &r) => return,
     };
+    tracing::debug!("attach: simulator started");
     // With SIM1 on the air, our side opens the fake's broadcast port before
     // Ready, as it would Mercury's, so beacons are heard and sent (ruling P4).
     let target = on_air.then(|| ("127.0.0.1".to_string(), sim.broadcast_port()));
