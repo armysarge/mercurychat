@@ -63,10 +63,6 @@ watch(look, (v) => {
  *  button beside Hide (owner, 1 Dec); closed at first, and on Escape. */
 const lookOpen = ref(false);
 const lookId = useId();
-const lookShown = computed(() => props.large && open.value && up.value);
-watch(lookShown, (v) => {
-  if (!v) lookOpen.value = false;
-});
 function onLookKey(e: KeyboardEvent) {
   if (e.key === "Escape" && lookOpen.value) {
     lookOpen.value = false;
@@ -78,6 +74,11 @@ let frames = 0;
 
 const link = computed(() => snapshot.value?.telemetry.link.type ?? "unconfigured");
 const up = computed(() => link.value === "up");
+// After `up`: the watch reads it at once (declared later, it threw on mount).
+const lookShown = computed(() => props.large && open.value && up.value);
+watch(lookShown, (v) => {
+  if (!v) lookOpen.value = false;
+});
 const pageVisible = ref(document.visibilityState === "visible");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 const reduceMotion = ref(reduced.matches);
