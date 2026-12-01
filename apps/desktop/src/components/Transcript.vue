@@ -169,7 +169,7 @@ watch(
           :data-id="it.m.id"
           :data-state="it.m.state"
           :data-direction="it.m.direction"
-          :class="['msg', it.m.direction]"
+          :class="['msg', it.m.direction, { arrived: chat.arrived[it.m.direction + it.m.id] }]"
         >
           <div v-if="it.day" class="day label">{{ it.day }}</div>
           <div class="who mono small">{{ it.m.direction === "out" ? t("transcript.you") : it.m.peer }}</div>
@@ -201,6 +201,8 @@ watch(
 /* A messenger column (design canvas): at most 760 px wide, centred. */
 .transcript { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--space) * 1.5); max-width: none; }
 .msg { max-width: 78%; }
+/* A message that arrives while the conversation is open rises into view (owner, 1 Dec). */
+.msg.arrived { animation: mc-rise 220ms ease-out; }
 .msg.out { margin-left: auto; text-align: right; }
 .day { text-align: center; margin: var(--space) 0; }
 .msg.out .day { margin-right: 0; }

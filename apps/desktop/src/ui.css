@@ -132,3 +132,13 @@ label:has(> .switch) { display: flex; flex-direction: row; align-items: center; 
 }
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--text-2) 60%, transparent); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+
+/* Motion (owner, 1 Dec: a modern, rounded feel). Short and quiet, never in the
+   way; all of it is off under reduced motion (tokens.css). */
+@keyframes mc-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mc-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes mc-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes mc-badge-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* A page fades in as it is chosen. */
+main.view > * { animation: mc-fade-in 160ms ease-out; }

@@ -48,6 +48,9 @@ export const chat = reactive({
   draft: "",
   unread: {} as Record<string, number>,
   error: "",
+  /** Messages that arrived (or were sent) while their conversation was open,
+   *  by direction and id: they rise into view, history does not (owner, 1 Dec). */
+  arrived: {} as Record<string, true>,
 });
 
 export const snapshot = computed(() => app.view?.snapshot ?? null);
@@ -361,6 +364,7 @@ function upsert(m: ChatMessage) {
   const i = chat.messages.findIndex((x) => x.id === m.id && x.direction === m.direction);
   if (i >= 0) chat.messages[i] = m;
   else {
+    chat.arrived[m.direction + m.id] = true;
     chat.messages.push(m);
     chat.messages.sort((a, b) => a.seq - b.seq);
   }
@@ -394,6 +398,7 @@ export async function openPeer(peer: string) {
   chat.draft = draftFor(p);
   chat.messages = [];
   chat.hasOlder = false;
+  chat.arrived = {};
   delete chat.unread[p];
   if (!p || !activeProfile.value) return;
   try {

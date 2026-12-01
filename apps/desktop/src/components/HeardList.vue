@@ -104,7 +104,8 @@ async function pick(h: HeardStation) {
       <QsyPropose :to="suggesting" @done="suggesting = ''" />
       <p v-if="extras.error" class="err" role="alert">{{ extras.error }}</p>
     </section>
-    <ul v-if="shown.length" class="list" :aria-label="t('heard.listAria')">
+    <!-- A station heard slides in at the top; one heard again glides there (owner, 1 Dec). -->
+    <TransitionGroup v-if="shown.length" tag="ul" name="heard-row" class="list" :aria-label="t('heard.listAria')">
       <li
         v-for="h in shown"
         :key="h.callsign"
@@ -150,7 +151,7 @@ async function pick(h: HeardStation) {
           @click="setFavourite(h.callsign, !h.favourite)"
         >{{ h.favourite ? "★" : "☆" }}</button>
       </li>
-    </ul>
+    </TransitionGroup>
     <p v-else-if="heardThisRun(discovery.heard, APP_START, 'all').length" class="muted small">{{ t("heard.noMatch") }}</p>
     <div v-else class="empty stack">
       <p class="muted small">{{ t("sidebar.heardEmpty") }}</p>
@@ -173,6 +174,10 @@ async function pick(h: HeardStation) {
 /* A station just heard: a clear highlight that fades over about 3 s. Under
    reduced motion there is no animation (tokens.css) and the highlight stays static. */
 .row.fresh { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); border-color: var(--accent); animation: heard-fade 3s ease-out forwards; }
+.heard-row-enter-active { animation: mc-rise 260ms ease-out; }
+.heard-row-move { transition: transform 300ms ease; }
+.heard-row-leave-active { transition: opacity 120ms ease; }
+.heard-row-leave-to { opacity: 0; }
 @keyframes heard-fade {
   from { background: color-mix(in srgb, var(--accent) 30%, var(--raised)); border-color: var(--accent); }
   to { background: transparent; border-color: transparent; }

@@ -26,7 +26,8 @@ const rowLabel = (b: HeardBroadcast) =>
         <span class="snr">{{ t("latest.snr") }}</span>
         <span>{{ t("latest.message") }}</span>
       </div>
-      <ul>
+      <!-- A broadcast heard slides in at the top (owner, 1 Dec). -->
+      <TransitionGroup tag="ul" name="bc-row">
         <li v-for="b in discovery.broadcasts" :key="b.id">
           <button type="button" class="row-button" aria-haspopup="dialog" :aria-label="rowLabel(b)" @click="discovery.opened = b">
             <b class="mono call">{{ b.callsign }}</b>
@@ -35,7 +36,7 @@ const rowLabel = (b: HeardBroadcast) =>
             <span class="message">{{ b.message }}</span>
           </button>
         </li>
-      </ul>
+      </TransitionGroup>
     </div>
   </section>
 </template>
@@ -44,6 +45,8 @@ const rowLabel = (b: HeardBroadcast) =>
 /* A container of its own: the layout follows the card's width, wherever it is. */
 .latest-broadcasts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); align-content: start; min-width: 0; container-type: inline-size; }
 h2, p { margin: 0; }
+.bc-row-enter-active { animation: mc-rise 260ms ease-out; }
+.bc-row-move { transition: transform 300ms ease; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .table { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 /* Widths in em, so a larger font widens the columns with it. */
