@@ -3,6 +3,8 @@
 //! station; side B is the peer.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     broadcast_gate, spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, BroadcastKind, BroadcastOutcome,
     CommandOk, EventEnvelope, GateRefusal, HeardSource, ModemState,
@@ -11,7 +13,6 @@ use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
 use mercury_adapter::fake::FakeNet;
 use std::path::Path;
-use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::broadcast::Receiver;
 use tokio::time::Instant;
@@ -128,7 +129,7 @@ fn existing(net: &FakeNet, call: &str, side: usize) -> StationProfile {
 
 /// The next event that `want` accepts, within `secs`.
 async fn wait_for<T>(rx: &mut Receiver<EventEnvelope>, secs: u64, mut want: impl FnMut(&AppEvent) -> Option<T>) -> T {
-    let deadline = Instant::now() + Duration::from_secs(secs);
+    let deadline = Instant::now() + common::secs(secs);
     loop {
         let ev = match tokio::time::timeout_at(deadline, rx.recv()).await {
             Err(_) => panic!("no matching event within {secs} s"),

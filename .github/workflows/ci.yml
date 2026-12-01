@@ -25,4 +25,7 @@ jobs:
         env:
           # A real Hamlib for the CAT server test (crates/mercury-adapter/tests/cat_hamlib.rs).
           MC_RIGCTLD: ${{ runner.os == 'Linux' && '/usr/bin/rigctld' || '' }}
+          # GitHub's Windows runners stall now and then: the tests' waits for
+          # something to happen are stretched 4x there (crates/mc-core/tests/common).
+          MC_TEST_TIME_SCALE: ${{ runner.os == 'Windows' && '4' || '1' }}
         run: bash scripts/check.sh

@@ -3,6 +3,8 @@
 //! drive a peer station of their own on side B.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
     ModemState, SessionDirection, SessionInfo,
@@ -64,7 +66,7 @@ async fn snapshot(h: &AppHandle) -> AppSnapshot {
 }
 
 async fn next(rx: &mut Receiver<EventEnvelope>, secs: u64) -> AppEvent {
-    let ev = tokio::time::timeout(Duration::from_secs(secs), rx.recv()).await.expect("an event in time").unwrap().event;
+    let ev = tokio::time::timeout(common::secs(secs), rx.recv()).await.expect("an event in time").unwrap().event;
     if let AppEvent::ModemState { .. } | AppEvent::Session { .. } | AppEvent::CallFailed { .. } = &ev {
         println!("{:>8.3}s event {ev:?}", since_start());
     }
@@ -411,4 +413,14 @@ async fn non_mercurychat_peer_is_explained() {
     assert!(Store::open(&station_db(dir.path(), &id)).unwrap().conversations().unwrap().is_empty());
     assert!(!net.session_up(), "the link was taken down");
     peer_task.abort();
+}
+
+#[test]
+fn wait_scale_takes_only_a_sane_whole_number() {
+    assert_eq!(common::scale(None), 1);
+    assert_eq!(common::scale(Some("4")), 4);
+    assert_eq!(common::scale(Some(" 2 ")), 2);
+    assert_eq!(common::scale(Some("0")), 1);
+    assert_eq!(common::scale(Some("99")), 1);
+    assert_eq!(common::scale(Some("fast")), 1);
 }

@@ -3,6 +3,8 @@
 //! side B so the link can be held, dropped and replayed.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, ChatMessage, CommandOk, EventEnvelope, ModemState,
 };
@@ -41,7 +43,7 @@ fn existing(base: u16) -> StationProfile {
 }
 
 async fn next(rx: &mut Receiver<EventEnvelope>, secs: u64) -> AppEvent {
-    tokio::time::timeout(Duration::from_secs(secs), rx.recv()).await.expect("an event in time").unwrap().event
+    tokio::time::timeout(common::secs(secs), rx.recv()).await.expect("an event in time").unwrap().event
 }
 
 async fn until(rx: &mut Receiver<EventEnvelope>, want: ModemState, secs: u64) {
@@ -190,7 +192,7 @@ fn spawn_peer(net: &FakeNet, dir: &Path, chats: Vec<(ObjectId, &'static str)>) -
 }
 
 async fn wait_for<F: Fn() -> bool>(what: &str, f: F) {
-    let end = tokio::time::Instant::now() + Duration::from_secs(10);
+    let end = tokio::time::Instant::now() + common::secs(10);
     while !f() {
         assert!(tokio::time::Instant::now() < end, "timed out waiting for {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;

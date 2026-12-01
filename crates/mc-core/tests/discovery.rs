@@ -3,6 +3,8 @@
 //! app's station; the tests play the air from side B or inject control lines.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     spawn_app, ActivityEntry, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk,
     EventEnvelope, HeardSource, HeardStation, ModemState,
@@ -46,7 +48,7 @@ fn existing(net: &FakeNet) -> StationProfile {
 /// The next event that `want` accepts, within `secs`. A lagging receiver
 /// skips what it missed; the caller waits for state, never for a sequence.
 async fn wait_for<T>(rx: &mut Receiver<EventEnvelope>, secs: u64, mut want: impl FnMut(&AppEvent) -> Option<T>) -> T {
-    let deadline = Instant::now() + Duration::from_secs(secs);
+    let deadline = Instant::now() + common::secs(secs);
     loop {
         let ev = match tokio::time::timeout_at(deadline, rx.recv()).await {
             Err(_) => panic!("no matching event within {secs} s"),

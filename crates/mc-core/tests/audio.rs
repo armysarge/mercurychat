@@ -3,6 +3,8 @@
 //! station is busy; the result is Mercury's own `audio_ok`.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     spawn_app, ActivityEntry, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AudioSettingsView, CommandOk,
     EventEnvelope, ModemState,
@@ -87,7 +89,7 @@ async fn audio_until(h: &AppHandle, what: &str, pred: impl Fn(&AudioSettingsView
 }
 
 async fn note(rx: &mut Receiver<EventEnvelope>, contains: &str) -> String {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + common::secs(10);
     loop {
         let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("the note in time").unwrap();
         if let AppEvent::Activity { entry: ActivityEntry { text, .. } } = ev.event {

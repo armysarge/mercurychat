@@ -1,5 +1,7 @@
 //! M5 Tasks 3–5: the built-in modem (ports, the supervisor, the service).
 
+mod common;
+
 use mc_core::app::builtin::ports::{check_free, PortTaken};
 use mc_core::profile::BuiltInPorts;
 use std::net::TcpListener;
@@ -401,7 +403,7 @@ async fn snap(h: &AppHandle) -> AppSnapshot {
 }
 
 async fn snap_until(h: &AppHandle, secs: u64, what: &str, pred: impl Fn(&AppSnapshot) -> bool) -> AppSnapshot {
-    let end = Instant::now() + Duration::from_secs(secs);
+    let end = Instant::now() + common::secs(secs);
     loop {
         let s = snap(h).await;
         if pred(&s) {

@@ -2,6 +2,8 @@
 //! the fake Mercury (or the simulator, where a session is needed).
 #![cfg(feature = "sim")]
 
+mod common;
+
 use chrono::NaiveTime;
 use mc_core::app::{
     spawn_app, ActivityEntry, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk,
@@ -51,7 +53,7 @@ async fn snapshot(h: &AppHandle) -> AppSnapshot {
 
 /// Poll the snapshot until `pred` holds, or panic after `secs`.
 async fn wait_for(h: &AppHandle, secs: u64, what: &str, pred: impl Fn(&AppSnapshot) -> bool) -> AppSnapshot {
-    let end = Instant::now() + Duration::from_secs(secs);
+    let end = Instant::now() + common::secs(secs);
     loop {
         let s = snapshot(h).await;
         if pred(&s) {
@@ -63,7 +65,7 @@ async fn wait_for(h: &AppHandle, secs: u64, what: &str, pred: impl Fn(&AppSnapsh
 }
 
 async fn until_state(rx: &mut Receiver<EventEnvelope>, want: ModemState, secs: u64) {
-    let end = Instant::now() + Duration::from_secs(secs);
+    let end = Instant::now() + common::secs(secs);
     loop {
         let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("modem state in time").unwrap();
         if let AppEvent::ModemState { state, detail } = ev.event {
@@ -1183,7 +1185,7 @@ mod m3b1 {
     }
 
     async fn ws_until(ws: &FakeWs, secs: u64, what: &str, pred: impl Fn(&FakeWs) -> bool) {
-        let end = Instant::now() + Duration::from_secs(secs);
+        let end = Instant::now() + common::secs(secs);
         while !pred(ws) {
             assert!(Instant::now() < end, "timed out waiting for {what}: {:?}", ws.received());
             tokio::time::sleep(Duration::from_millis(50)).await;

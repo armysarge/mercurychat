@@ -3,6 +3,8 @@
 //! a fake Mercury WebSocket. A frequency that is not known is `None`, never 0.
 #![cfg(feature = "sim")]
 
+mod common;
+
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
     ModemState, Qso, QsoEdit, TelemetryLinkView, TelemetryView,
@@ -51,7 +53,7 @@ fn existing(net: &FakeNet, telemetry_url: Option<String>) -> StationProfile {
 }
 
 async fn wait_for<T>(rx: &mut Receiver<EventEnvelope>, secs: u64, mut want: impl FnMut(&AppEvent) -> Option<T>) -> T {
-    let deadline = Instant::now() + Duration::from_secs(secs);
+    let deadline = Instant::now() + common::secs(secs);
     loop {
         let ev = match tokio::time::timeout_at(deadline, rx.recv()).await {
             Err(_) => panic!("no matching event within {secs} s"),
