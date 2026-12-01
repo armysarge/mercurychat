@@ -39,8 +39,17 @@ rm -f "$out/resolved.env"
 
 # The tag of a repository's latest release. Tag names come from outside and are
 # used in file names, URLs and a sourced file: only plain version names pass.
+# GitHub allows 60 anonymous API requests an hour per address, which a shared
+# build machine can use up (release run 46501538864): with GITHUB_TOKEN set
+# (the workflow's own, read-only) the request is made as the repository. The
+# token goes only to api.github.com, as a header read from stdin, never on the
+# command line.
 latest_tag() {
-  curl -fsSL "$api/repos/$1/releases/latest" 2>/dev/null \
+  local auth=""
+  if [ -n "${GITHUB_TOKEN:-}" ] && [ "$api" = "https://api.github.com" ]; then
+    auth="Authorization: Bearer $GITHUB_TOKEN"
+  fi
+  printf '%s\n' "$auth" | curl -fsSL --retry 3 --retry-delay 5 -H @- "$api/repos/$1/releases/latest" 2>/dev/null \
     | grep -o '"tag_name": *"[^"]*"' | head -n 1 | sed 's/^"tag_name": *"//; s/"$//'
 }
 

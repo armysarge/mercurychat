@@ -1219,6 +1219,36 @@ mod m3b1 {
         assert_eq!(ptt_sent(&ws).len(), 1, "{:?}", ptt_sent(&ws));
     }
 
+    // Owner's log, 29 Nov: Mercury hung on each set_ptt_config (its rig_open
+    // timed out), the UI link dropped, and every reconnect sent it again. A
+    // setting Mercury has not taken after two tries is not sent a third
+    // time, and the activity log says why.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ptt_push_gives_up_after_two_tries() {
+        use mc_core::app::PTT_RESEND_GAP;
+        let dir = tempfile::tempdir().unwrap();
+        let net = FakeNet::start().await;
+        let rig = FakeRigctld::start().await;
+        let ws = fake_mercury_ws().await;
+        ws.set_answer_commands(false); // Mercury never takes it
+        let (h, _rx) = attached(dir.path(), with_ws(&net, &ws), external_cat(&rig)).await;
+        ws_until(&ws, 10, "the first set_ptt_config", |ws| ptt_sent(ws).len() == 1).await;
+        for _ in 0..2 {
+            tokio::time::sleep(PTT_RESEND_GAP + Duration::from_millis(500)).await;
+            let seen = ws.accepted();
+            ws.kill();
+            ws_until(&ws, 30, "a reconnect", |ws| ws.accepted() > seen).await;
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        }
+        assert_eq!(ptt_sent(&ws).len(), 2, "a second try, then no more: {:?}", ptt_sent(&ws));
+        let CommandOk::Activity { entries } = h.call(AppCommand::Activity).await.unwrap() else { panic!() };
+        let gave_up: Vec<_> = entries.iter().filter(|e| e.text.contains("did not take the PTT setting")).collect();
+        assert_eq!(gave_up.len(), 1, "said once: {entries:?}");
+        // Saving the rig settings tries again.
+        h.call(AppCommand::SetRigConfig { config: external_cat(&rig) }).await.unwrap();
+        ws_until(&ws, 10, "a fresh try", |ws| ptt_sent(ws).len() == 3).await;
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn leave_mercury_sends_nothing() {
         let dir = tempfile::tempdir().unwrap();

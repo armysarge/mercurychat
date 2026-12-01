@@ -29,6 +29,8 @@ jobs:
       - name: Find the newest modem sources and check the approval
         env:
           APPROVE: ${{ inputs.approve }}
+          # Read-only; lifts the API's limit of 60 anonymous requests an hour.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           out="$RUNNER_TEMP/resolved"
           if [ -n "$APPROVE" ]; then
