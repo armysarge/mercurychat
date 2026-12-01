@@ -8,6 +8,7 @@ import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
 import { dropBefore, upsertLatest } from "./broadcastList";
 import { isBusyRefusal, nextOnAir } from "./onAir";
+import { OnAirLog } from "./onAirLog";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -132,6 +133,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   heard: onHeard,
   broadcastHeard: (b) => {
     badges.broadcastHeard(String(b.id));
+    onAirLog.broadcastHeard(b);
     discovery.broadcasts = upsertLatest(discovery.broadcasts, b);
     // The open details gain the S/N too, even if the row has left the list.
     if (discovery.opened?.id === b.id) discovery.opened = b;
@@ -141,17 +143,22 @@ export const mirror = new Mirror((v) => (app.view = v), {
     void reloadHeard();
   },
   activity: (e) => {
+    onAirLog.activity(e.kind, e.text, Date.now());
     discovery.activity.unshift(e);
     if (discovery.activity.length > ACTIVITY_MAX) discovery.activity.length = ACTIVITY_MAX;
   },
   broadcast: (kind, outcome) => {
+    onAirLog.broadcast(kind, outcome, new Date().toISOString());
     discovery.onAir = nextOnAir(discovery.onAir, kind, outcome);
     // "Still being sent" is said once, by the on-air notice, not under each button.
     if (outcome.type === "refused" && isBusyRefusal(outcome.reason)) return;
     discovery.outcome[kind] = outcome;
   },
   qso: upsertQso,
-  transfer: (v: TransferView) => applyTransfer(files.t, v),
+  transfer: (v: TransferView) => {
+    onAirLog.transfer(v, session.value?.bandwidth ?? null);
+    applyTransfer(files.t, v);
+  },
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     discovery.onAir = null;
@@ -270,6 +277,7 @@ function heardOrder(a: HeardStation, b: HeardStation): number {
 
 /** A heard-list row from the core: new, heard again, or changed (SNR, star). */
 function onHeard(st: HeardStation) {
+  onAirLog.heard(st);
   const i = discovery.heard.findIndex((h) => h.callsign === st.callsign);
   const before = i >= 0 ? discovery.heard[i] : null;
   // A new observation is a newer last-heard time; a star or a completed SNR is not.
@@ -325,9 +333,15 @@ export async function reloadDiscovery() {
 /** The counters beside Heard, Broadcasts and Chats (badges.ts). App.vue says
  *  which of the three is on screen; another station starts them afresh. */
 export const badges = reactive(new Badges());
+/** The On air log in Operate (onAirLog.ts): this run's sends and hearings,
+ *  for the station selected; another station starts it afresh. */
+export const onAirLog = reactive(new OnAirLog());
 watch(
   () => activeProfile.value?.id,
-  () => badges.clearAll(),
+  () => {
+    badges.clearAll();
+    onAirLog.clear();
+  },
 );
 
 /** A discovery command's refusal, shown inline beside the control that sent it. */
@@ -372,6 +386,7 @@ function upsert(m: ChatMessage) {
 
 /** A message changed or arrived. Never moves focus or switches conversations. */
 function onMessage(m: ChatMessage) {
+  onAirLog.message(m, session.value?.bandwidth ?? null);
   if (m.direction === "in" && m.state === "received") {
     const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");
     badges.messageReceived(`${m.peer}/${m.id}`, onScreen);

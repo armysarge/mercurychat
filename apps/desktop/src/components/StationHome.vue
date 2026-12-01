@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The idle station home (the design canvas, M5 Task 11b), shown in Operate
 // while no conversation is open: the spectrum, the latest broadcasts, and the
-// CQ, Broadcast and Beacon cards. The dial and the bands are gone (owner,
+// CQ, Broadcast and Beacon cards, with the On air log under the spectrum. The dial and the bands are gone (owner,
 // 1 Dec): the station strip tunes the rig. Every control goes through the
 // same commands as the strip; nothing here transmits by itself.
 import { computed, onMounted, onUnmounted, ref } from "vue";
@@ -10,6 +10,7 @@ import { activeProfile, discovery, discoveryError, modemState, sendCq } from "..
 import BeaconControl from "./BeaconControl.vue";
 import BroadcastMessage from "./BroadcastMessage.vue";
 import LatestBroadcasts from "./LatestBroadcasts.vue";
+import OnAirPanel from "./OnAirPanel.vue";
 import Waterfall from "./Waterfall.vue";
 
 const { t } = useI18n();
@@ -26,6 +27,8 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
     <div class="card spectrum">
       <Waterfall :shown="true" large />
     </div>
+
+    <OnAirPanel class="onair" />
 
     <LatestBroadcasts class="card latest" :title="t('latest.title')" />
 
@@ -53,10 +56,13 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
   flex: 1; min-height: 0; overflow-y: auto; padding: calc(var(--space) * 2);
   display: grid; gap: calc(var(--space) * 1.5); align-content: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "spectrum spectrum" "latest latest" "cq beacon" "broadcast beacon";
+  /* Each row as tall as its content: a scrolling card (On air) is not squeezed when the page scrolls. */
+  grid-auto-rows: max-content;
+  grid-template-areas: "spectrum spectrum" "onair onair" "latest latest" "cq beacon" "broadcast beacon";
 }
 .card { border-radius: 12px; min-width: 0; }
 .spectrum { grid-area: spectrum; }
+.onair { grid-area: onair; }
 .latest { grid-area: latest; }
 .cq-card { grid-area: cq; display: grid; gap: var(--space); align-content: start; justify-items: start; }
 .cq-card p { margin: 0; }
@@ -65,6 +71,6 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
 .beacon-card { grid-area: beacon; min-width: 0; }
 .beacon-card :deep(.card) { border-radius: 12px; height: 100%; }
 @media (max-width: 900px) {
-  .station-home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spectrum" "latest" "cq" "broadcast" "beacon"; padding: calc(var(--space) * 1.5); }
+  .station-home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spectrum" "onair" "latest" "cq" "broadcast" "beacon"; padding: calc(var(--space) * 1.5); }
 }
 </style>

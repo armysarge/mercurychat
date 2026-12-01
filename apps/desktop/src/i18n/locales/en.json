@@ -1442,5 +1442,83 @@
     },
     "resend": "Send again",
     "resendTitle": "Send this again now, to everyone"
+  },
+  "onAir": {
+    "title": "On air",
+    "hint": "What this station sent and heard this run",
+    "filterAria": "Show",
+    "filter": {
+      "all": "All",
+      "tx": "Sent",
+      "rx": "Heard"
+    },
+    "pause": "Pause",
+    "resume": "Resume ({n} new) | Resume ({n} new)",
+    "live": {
+      "now": "Now",
+      "modes": "TX / RX mode",
+      "snr": "S/N",
+      "channel": "Channel",
+      "queue": "Modem queue"
+    },
+    "now": {
+      "tx": "Transmitting · {time}",
+      "busy": "Channel busy",
+      "connected": "Connected to {peer}",
+      "listening": "Listening"
+    },
+    "channel": {
+      "clear": "Clear",
+      "busy": "Busy",
+      "unknown": "Unknown"
+    },
+    "queueEmpty": "Empty",
+    "none": "—",
+    "col": {
+      "time": "UTC",
+      "dir": "Dir",
+      "what": "What",
+      "detail": "Detail",
+      "mode": "Mode",
+      "result": "Result"
+    },
+    "dir": {
+      "tx": "TX",
+      "rx": "RX"
+    },
+    "kind": {
+      "cq": "CQ",
+      "beacon": "Beacon",
+      "broadcast": "Broadcast",
+      "qsy": "QSY",
+      "chat": "Chat",
+      "file": "File"
+    },
+    "detail": {
+      "chatTo": "To {peer}: {text}",
+      "chatFrom": "From {peer}: {text}",
+      "fileTo": "{name} to {peer}",
+      "fileFrom": "{name} from {peer}",
+      "heardBroadcast": "{callsign}: {text}",
+      "sent": {
+        "cq": "CQ call",
+        "beacon": "Beacon",
+        "broadcast": "Broadcast message",
+        "qsy": "QSY suggestion"
+      },
+      "heard": {
+        "cq": "{callsign} calling CQ",
+        "beacon": "{callsign} beacon"
+      }
+    },
+    "status": {
+      "sending": "Sending",
+      "sent": "Sent",
+      "notConfirmed": "Not confirmed"
+    },
+    "withPtt": "{status} · PTT {time}",
+    "empty": "Nothing sent or heard yet this run.",
+    "emptyFiltered": "Nothing here yet.",
+    "foot": "Lists what the app sends to and hears from Mercury. Mercury's own ARQ frames and retries are not listed."
   }
 }

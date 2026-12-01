@@ -1443,5 +1443,83 @@
     },
     "resend": "Renvoyer",
     "resendTitle": "Renvoyer ceci maintenant, à tous"
+  },
+  "onAir": {
+    "title": "À l'antenne",
+    "hint": "Ce que cette station a envoyé et entendu pendant cette session",
+    "filterAria": "Afficher",
+    "filter": {
+      "all": "Tout",
+      "tx": "Envoyé",
+      "rx": "Entendu"
+    },
+    "pause": "Pause",
+    "resume": "Reprendre ({n} nouveau) | Reprendre ({n} nouveaux)",
+    "live": {
+      "now": "Maintenant",
+      "modes": "Mode TX / RX",
+      "snr": "S/B",
+      "channel": "Canal",
+      "queue": "File du modem"
+    },
+    "now": {
+      "tx": "Émission · {time}",
+      "busy": "Canal occupé",
+      "connected": "Connecté à {peer}",
+      "listening": "À l'écoute"
+    },
+    "channel": {
+      "clear": "Libre",
+      "busy": "Occupé",
+      "unknown": "Inconnu"
+    },
+    "queueEmpty": "Vide",
+    "none": "—",
+    "col": {
+      "time": "UTC",
+      "dir": "Sens",
+      "what": "Quoi",
+      "detail": "Détail",
+      "mode": "Mode",
+      "result": "Résultat"
+    },
+    "dir": {
+      "tx": "TX",
+      "rx": "RX"
+    },
+    "kind": {
+      "cq": "CQ",
+      "beacon": "Balise",
+      "broadcast": "Diffusion",
+      "qsy": "QSY",
+      "chat": "Chat",
+      "file": "Fichier"
+    },
+    "detail": {
+      "chatTo": "À {peer} : {text}",
+      "chatFrom": "De {peer} : {text}",
+      "fileTo": "{name} à {peer}",
+      "fileFrom": "{name} de {peer}",
+      "heardBroadcast": "{callsign} : {text}",
+      "sent": {
+        "cq": "Appel CQ",
+        "beacon": "Balise",
+        "broadcast": "Message diffusé",
+        "qsy": "Suggestion de QSY"
+      },
+      "heard": {
+        "cq": "{callsign} lance appel CQ",
+        "beacon": "Balise de {callsign}"
+      }
+    },
+    "status": {
+      "sending": "Envoi",
+      "sent": "Envoyé",
+      "notConfirmed": "Non confirmé"
+    },
+    "withPtt": "{status} · PTT {time}",
+    "empty": "Rien d'envoyé ni d'entendu pendant cette session.",
+    "emptyFiltered": "Rien ici pour l'instant.",
+    "foot": "Liste ce que l'application envoie à Mercury et en reçoit. Les trames ARQ et les répétitions propres à Mercury n'y figurent pas."
   }
 }
