@@ -389,6 +389,9 @@ impl Engine {
                 }
                 s
             }
+            // Under its header when extended, as rigctld does: the app's rig
+            // poller drops a reply without one and the link never comes up.
+            "\\dump_caps" if ext => format!("dump_caps:\n{}", self.dump_caps()),
             "\\dump_caps" => self.dump_caps(),
             other => err(other.trim_start_matches('\\'), -4),
         })
@@ -820,6 +823,42 @@ mod tests {
         let n =
             tokio::time::timeout(std::time::Duration::from_secs(2), d.read(&mut buf)).await.expect("answered").unwrap();
         assert_eq!(&buf[..n], b"RPRT 0\n");
+    }
+
+    /// The app's own rig poller reads the radio through this server (owner,
+    /// 1 Dec: "the rig link is down" on the IC-7300 while CAT worked). It
+    /// takes the link as up once `+\dump_caps` answers under its header.
+    #[tokio::test]
+    async fn the_apps_rig_poller_brings_the_link_up() {
+        use crate::rigctl::{RigClient, RigLink, RigMsg};
+        let (e, _log) = icom();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let (_cmd_tx, cmd_rx) = tokio::sync::mpsc::channel(8);
+        let (out_tx, mut out_rx) = tokio::sync::mpsc::channel(64);
+        let task = RigClient::spawn(server.addr.to_string(), cmd_rx, out_tx);
+        let up = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            let mut caps = false;
+            while let Some(m) = out_rx.recv().await {
+                match m {
+                    RigMsg::Caps(c) => caps = c.model.contains("IC-7300"),
+                    RigMsg::Link(RigLink::Up) => return Ok(caps),
+                    RigMsg::Link(RigLink::Lost { reason }) => return Err(reason),
+                    _ => {}
+                }
+            }
+            Err("the poller stopped".to_string())
+        })
+        .await;
+        task.abort();
+        server.shutdown().await;
+        assert_eq!(up, Ok(Ok(true)), "link up, with the radio's caps");
+    }
+
+    #[test]
+    fn dump_caps_answers_under_its_header_when_extended() {
+        let (mut e, _log) = icom();
+        assert!(e.answer("+\\dump_caps").unwrap().starts_with("dump_caps:\nCaps dump for model: 1\n"));
+        assert!(e.answer("\\dump_caps").unwrap().starts_with("Caps dump for model: 1\n"));
     }
 
     /// Stopping the server is awaited: when it returns, the radio is unkeyed and
