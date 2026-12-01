@@ -1357,7 +1357,7 @@ async fn cq_on_a_voice_mode_waits_for_data_mode() {
     h.call(AppCommand::SendCq).await.unwrap();
     let end = Instant::now() + Duration::from_secs(5);
     loop {
-        let ev = tokio::time::timeout_at(end.into(), rx.recv()).await.expect("the CQ went out").unwrap();
+        let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("the CQ went out").unwrap();
         if let AppEvent::Broadcast { outcome: mc_core::app::BroadcastOutcome::Submitted, .. } = ev.event {
             break;
         }
