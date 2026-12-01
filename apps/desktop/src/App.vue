@@ -476,7 +476,13 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 }
 .station-pill:disabled { opacity: 1; cursor: default; }
 .station-pill .divider { width: 1px; align-self: stretch; margin: 8px 0; background: var(--border-strong); }
-.pill-freq { font-size: calc(16px * var(--font-scale)); }
+/* The dial frequency at the top, in the theme's own accent (owner, 1 Dec): the
+   colour each theme is built around, checked readable on the pill in every
+   theme (themes/contrast.ts), larger, with a soft glow of the same colour. */
+.pill-freq {
+  font-size: calc(19px * var(--font-scale)); color: var(--accent); letter-spacing: 1.5px;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
 .station-pill .chips { display: inline-flex; gap: 4px; }
 .station-pill .chip { padding: 0 7px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); line-height: 1.5; white-space: nowrap; }
 .chevron { color: var(--text-2); }
