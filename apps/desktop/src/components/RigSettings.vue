@@ -581,7 +581,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
   <BandLevelsEditor v-if="activeProfile && !basic" />
   <FrequencyListEditor v-if="activeProfile && !basic" class="span-all" />
   <p v-if="basic" class="muted small later-in-settings span-all">{{ t("rigSettings.laterInSettings") }}</p>
-  <ScheduleEditor v-if="activeProfile" :initial="schedule" />
+  <ScheduleEditor v-if="activeProfile && !basic" :initial="schedule" />
 </template>
 
 <style scoped>

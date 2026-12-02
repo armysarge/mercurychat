@@ -97,7 +97,8 @@ const setTime = (k: "quietStart" | "quietEnd", e: Event) => {
 <style scoped>
 /* One column of rows, every switch lined up on the right (owner, 1 Dec), at a
    width that keeps each switch near its words. */
-.notifications { max-width: 720px; }
+.notifications { min-width: 0; }
+.switch-row > :last-child { justify-self: end; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; transition: opacity 160ms ease; }
 fieldset:disabled { opacity: 0.55; }
 legend { padding: 0; margin-bottom: 4px; }

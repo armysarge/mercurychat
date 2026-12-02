@@ -10,6 +10,15 @@ export type AudioSettingsView = {
  */
 available: boolean, 
 /**
+ * Cards can be chosen now although Mercury is not connected: the choice is
+ * kept and sent when Mercury connects (a built-in Mercury).
+ */
+canChoose: boolean, 
+/**
+ * A choice is kept, waiting for Mercury to connect.
+ */
+pending: boolean, 
+/**
  * The sound systems this Mercury build has (one: no choice to offer).
  */
 systems: Array<string>, system: string, inputs: Array<AudioDeviceView>, outputs: Array<AudioDeviceView>, 

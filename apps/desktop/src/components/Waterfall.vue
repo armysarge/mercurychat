@@ -330,11 +330,11 @@ const AXIS_DB = [-20, -70, -120];
       </div>
     </Transition>
     <div v-if="open" :id="bodyId" class="body">
-      <p v-if="!up" class="muted small wf-status" role="status">{{ t("waterfall.unavailable", { link: t(`telemetry.link.${link}`) }) }}</p>
-      <p v-if="!up" class="muted small wf-how">{{ t(link === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost") }}</p>
-      <div v-else class="panels" :data-drawing="String(drawing)">
+      <!-- Not connected: the same panels, empty, with the reason over them (nothing is drawn that was not heard). -->
+      <div :class="['panels', { idle: !up }]" :data-drawing="String(drawing)">
         <figure class="panel" :title="t('waterfall.spectrumAxis')">
           <canvas ref="spectrumCanvas" class="spectrum-canvas" role="img" :aria-label="t('waterfall.spectrumAria')"></canvas>
+          <span v-if="!up" class="idle-note muted small wf-status" role="status">{{ t("waterfall.unavailable", { link: t(`telemetry.link.${link}`) }) }}</span>
           <span class="y mono" aria-hidden="true"><span v-for="d in AXIS_DB" :key="d">{{ d }}</span></span>
           <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
         </figure>
@@ -343,6 +343,7 @@ const AXIS_DB = [-20, -70, -120];
           <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
         </figure>
       </div>
+      <p v-if="!up" class="muted small wf-how">{{ t(link === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost") }}</p>
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </div>
     <p v-else class="muted small closed-note" :title="up ? undefined : t(link === 'unconfigured' ? 'waterfall.howUnconfigured' : 'waterfall.howLost')">{{ up ? t("waterfall.closed") : t("strip.telemetryUnavailable") }}</p>
@@ -357,6 +358,8 @@ const AXIS_DB = [-20, -70, -120];
 .waterfall:not(.open) { flex-direction: row; }
 .closed-note, .wf-status { margin: 0; white-space: nowrap; }
 .panels { display: flex; gap: 6px; }
+.panels.idle canvas { opacity: 0.55; }
+.idle-note { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; padding: 0 8px; }
 .panel { position: relative; margin: 0; width: 200px; height: 44px; }
 canvas { width: 100%; height: 100%; display: block; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; box-sizing: border-box; }
 /* The station home's form: the panels stacked, the full width of the card. */

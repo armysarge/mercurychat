@@ -77,8 +77,10 @@ async function apply() {
   <section class="card stack audio-settings span-all" aria-labelledby="h-audio">
     <h2 id="h-audio">{{ t("audioSettings.title") }}</h2>
     <p v-if="!activeProfile" class="muted">{{ t("audioSettings.noStation") }}</p>
-    <p v-else-if="!view?.available" class="muted audio-unavailable">{{ t("waterfall.howLost") }}</p>
+    <p v-else-if="!view?.available && !view?.canChoose" class="muted audio-unavailable">{{ t("waterfall.howLost") }}</p>
     <template v-else>
+      <p v-if="!view.available" class="muted small audio-kept">{{ t("audioSettings.notConnected") }}</p>
+      <p v-if="view.pending" class="ok small audio-pending" role="status">{{ t("audioSettings.pending") }}</p>
       <div class="grid">
         <label>
           {{ t("audioSettings.input") }}
@@ -115,7 +117,7 @@ async function apply() {
         <p class="muted small">{{ t("audioSettings.advancedHint") }}</p>
       </details>
       <div class="buttons">
-        <button class="audio-apply" @click="apply">{{ t("audioSettings.apply") }}</button>
+        <button class="audio-apply" @click="apply">{{ view.available ? t("audioSettings.apply") : t("audioSettings.keep") }}</button>
         <span v-if="sent" class="small muted" role="status">{{ t("audioSettings.sent") }}</span>
       </div>
       <p v-if="view.audioOk === true" class="ok small">{{ t("audioSettings.ok") }}</p>

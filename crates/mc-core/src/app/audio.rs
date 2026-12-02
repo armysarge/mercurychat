@@ -29,6 +29,11 @@ pub struct AudioDeviceView {
 pub struct AudioSettingsView {
     /// Mercury's UI link is up (it needs Mercury's `-G`).
     pub available: bool,
+    /// Cards can be chosen now although Mercury is not connected: the choice is
+    /// kept and sent when Mercury connects (a built-in Mercury).
+    pub can_choose: bool,
+    /// A choice is kept, waiting for Mercury to connect.
+    pub pending: bool,
     /// The sound systems this Mercury build has (one: no choice to offer).
     pub systems: Vec<String>,
     pub system: String,
@@ -51,6 +56,16 @@ pub(crate) enum AudioWait {
     Lists(Instant),
     /// The lists came back; the next status says whether its audio is healthy.
     Status(Instant),
+}
+
+/// A sound-card choice made while Mercury was not connected: kept per station
+/// profile in the settings, and sent when Mercury connects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct PendingAudio {
+    pub(crate) system: String,
+    pub(crate) input: String,
+    pub(crate) output: String,
+    pub(crate) channel: String,
 }
 
 /// This computer's usual sound system: chosen for the operator (owner, 24 Nov).
@@ -135,11 +150,11 @@ fn devices(list: &[AudioDevice]) -> Vec<AudioDeviceView> {
 }
 
 impl AudioSide {
-    pub(crate) fn view(&self) -> AudioSettingsView {
+    pub(crate) fn view(&self, pending: Option<&PendingAudio>) -> AudioSettingsView {
         let mut v = AudioSettingsView { available: self.link_up, ..self.view.clone() };
         // On null audio Mercury lists nothing: offer the probed cards, on this
         // computer's usual system, the system defaults preselected.
-        if v.system == "null" {
+        if v.system == "null" || !self.link_up {
             if let Some(p) = &self.probe {
                 v.system = p.system.clone();
                 if !v.systems.contains(&p.system) {
@@ -151,14 +166,25 @@ impl AudioSide {
                     p.default_input.clone().or_else(|| p.inputs.first().map(|d| d.id.clone())).unwrap_or_default();
                 v.output =
                     p.default_output.clone().or_else(|| p.outputs.first().map(|d| d.id.clone())).unwrap_or_default();
+                if !self.link_up {
+                    v.channel = "left".into();
+                    v.can_choose = true;
+                }
             }
+        }
+        if let (Some(p), true) = (pending, v.can_choose) {
+            v.system = p.system.clone();
+            v.input = p.input.clone();
+            v.output = p.output.clone();
+            v.channel = p.channel.clone();
+            v.pending = true;
         }
         v
     }
 
     /// Mercury is on null audio and no cards have been listed for it yet.
     pub(crate) fn wants_probe(&self) -> bool {
-        self.link_up && self.view.system == "null" && self.probe.is_none()
+        (!self.link_up || self.view.system == "null") && self.probe.is_none()
     }
 
     /// Take a finished probe's result, if one has arrived.
@@ -170,7 +196,9 @@ impl AudioSide {
 
     /// The link went down (or the modem changed): nothing Mercury said holds.
     pub(crate) fn reset(&mut self) {
-        *self = AudioSide::default();
+        // The cards the probe listed stay: they do not come from Mercury.
+        let (probe, incoming, probing) = (self.probe.take(), self.incoming.clone(), self.probing.clone());
+        *self = AudioSide { probe, incoming, probing, ..AudioSide::default() };
     }
 
     pub(crate) fn on_event(&mut self, ev: &AudioEvent, now: Instant) {
@@ -241,7 +269,7 @@ device: name: 'USB Audio CODEC'  id: '{0.0.1.00000000}.{ddd}'\n";
         side.view.system = "null".into();
         side.view.systems = vec!["null".into(), PREFERRED_SYSTEM.into()];
         side.probe = Some(AudioProbe::from_listing(PREFERRED_SYSTEM, LISTING));
-        let v = side.view();
+        let v = side.view(None);
         assert_eq!(v.system, PREFERRED_SYSTEM);
         assert_eq!(v.inputs.len(), 2);
         assert_eq!(v.outputs.len(), 2);
@@ -249,6 +277,32 @@ device: name: 'USB Audio CODEC'  id: '{0.0.1.00000000}.{ddd}'\n";
         // Once Mercury runs on a real system, its own report wins.
         side.view.system = PREFERRED_SYSTEM.into();
         side.view.inputs = vec![AudioDeviceView { id: "x".into(), name: "X".into() }];
-        assert_eq!(side.view().inputs.len(), 1);
+        assert_eq!(side.view(None).inputs.len(), 1);
+    }
+
+    /// With Mercury not connected (the radio off) the probed cards can still be
+    /// chosen, and a choice kept for later shows as waiting.
+    #[test]
+    fn cards_can_be_chosen_while_mercury_is_not_connected() {
+        let mut side = AudioSide::default();
+        let v = side.view(None);
+        assert!(!v.available && !v.can_choose, "no probe yet: nothing to offer");
+        side.probe = Some(AudioProbe::from_listing(PREFERRED_SYSTEM, LISTING));
+        let v = side.view(None);
+        assert!(!v.available && v.can_choose && !v.pending);
+        assert_eq!((v.inputs.len(), v.outputs.len()), (2, 2));
+        let kept = PendingAudio {
+            system: PREFERRED_SYSTEM.into(),
+            input: "in2".into(),
+            output: "out2".into(),
+            channel: "right".into(),
+        };
+        let v = side.view(Some(&kept));
+        assert!(v.pending);
+        assert_eq!((v.input.as_str(), v.output.as_str(), v.channel.as_str()), ("in2", "out2", "right"));
+        // A link going down keeps the probe's cards.
+        side.link_up = true;
+        side.reset();
+        assert!(side.probe.is_some());
     }
 }

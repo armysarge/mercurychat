@@ -113,12 +113,12 @@ async function test() {
 </template>
 
 <style scoped>
-.sounds { max-width: 720px; }
+.sounds { min-width: 0; }
 .sounds p { margin: 0; }
 .field { display: grid; gap: 4px; }
 .field select, .field input[type="range"] { width: 100%; }
 .kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
 .kinds legend { padding: 0; margin-bottom: 4px; }
-.switch-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space); }
+.switch-row > :last-child { justify-self: end; }
 .test-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 </style>

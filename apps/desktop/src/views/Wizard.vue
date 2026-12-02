@@ -29,7 +29,10 @@ const draft = computed(() => snapshot.value?.profiles.find((p) => p.id === state
 const pathOf = (p: StationProfile | null): WizardPath => (p?.modem.kind === "builtIn" ? "builtIn" : p?.modem.kind === "existing" ? "existing" : null);
 const path = computed(() => pathOf(draft.value));
 const steps = computed(() => stepsFor(path.value));
-const step = computed(() => state.value.step);
+// A state saved by an older version may sit on the removed tour step: that is now part of Done.
+const step = computed<WizardStep>(() => (state.value.step === "tour" ? "done" : state.value.step));
+/** Done's offer of a look around the app. */
+const touring = ref(false);
 const position = computed(() => Math.max(0, steps.value.indexOf(step.value)) + 1);
 
 const error = ref("");
@@ -270,22 +273,21 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <p class="muted small">{{ t("wizard.operate.beacons") }}</p>
       </template>
 
-      <!-- 7. First contact: the tour -->
-      <template v-else-if="step === 'tour'">
-        <h1>{{ t("wizard.tour.title") }}</h1>
-        <ol class="tour">
-          <li><b>{{ t("wizard.tour.sidebarTitle") }}</b> <span class="muted">{{ t("wizard.tour.sidebar") }}</span></li>
-          <li><b>{{ t("wizard.tour.callTitle") }}</b> <span class="muted">{{ t("wizard.tour.call") }}</span></li>
-          <li><b>{{ t("wizard.tour.cqTitle") }}</b> <span class="muted">{{ t("wizard.tour.cq") }}</span></li>
-          <li><b>{{ t("wizard.tour.chatTitle") }}</b> <span class="muted">{{ t("wizard.tour.chat") }}</span></li>
-        </ol>
-      </template>
-
-      <!-- 8. Done -->
+      <!-- 7. Done, with the offer of a look around the app -->
       <template v-else>
         <h1>{{ t("wizard.done.title") }}</h1>
         <p class="muted">{{ t("wizard.done.body") }}</p>
-        <p v-if="state.skipped.length" class="small">{{ t("wizard.done.skipped", { steps: state.skipped.map(titleOf).join(", ") }) }}</p>
+        <p v-if="state.skipped.some((s) => s !== 'tour')" class="small">{{ t("wizard.done.skipped", { steps: state.skipped.filter((s) => s !== "tour").map(titleOf).join(", ") }) }}</p>
+        <section class="card stack tour-offer" aria-labelledby="h-tour">
+          <h2 id="h-tour">{{ t("wizard.done.tourAsk") }}</h2>
+          <div><button class="quiet tour-toggle" :aria-expanded="touring" @click="touring = !touring">{{ touring ? t("wizard.done.tourHide") : t("wizard.done.tourShow") }}</button></div>
+          <ol v-if="touring" class="tour">
+            <li><b>{{ t("wizard.tour.sidebarTitle") }}</b> <span class="muted">{{ t("wizard.tour.sidebar") }}</span></li>
+            <li><b>{{ t("wizard.tour.callTitle") }}</b> <span class="muted">{{ t("wizard.tour.call") }}</span></li>
+            <li><b>{{ t("wizard.tour.cqTitle") }}</b> <span class="muted">{{ t("wizard.tour.cq") }}</span></li>
+            <li><b>{{ t("wizard.tour.chatTitle") }}</b> <span class="muted">{{ t("wizard.tour.chat") }}</span></li>
+          </ol>
+        </section>
         <ul class="links">
           <li><button class="quiet open-project" @click="openLink('project')">{{ t("wizard.done.manual") }}</button></li>
           <li><button class="quiet open-releases" @click="openLink('releases')">{{ t("wizard.done.updates") }}</button></li>

@@ -296,6 +296,9 @@ async function chooseFinalise(on: boolean) {
    only card, take the whole width. */
 .panel { columns: min(100%, 440px) auto; column-gap: calc(var(--space) * 1.5); min-width: 0; }
 .panel > :deep(*) { break-inside: avoid; margin: 0 0 calc(var(--space) * 1.5); box-sizing: border-box; max-width: 100%; }
+/* Notifications and Sound sit side by side, and wrap under each other on a narrow window. */
+#panel-notifications { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: calc(var(--space) * 1.5); align-items: start; }
+#panel-notifications > :deep(*) { margin: 0; }
 .panel > :deep(.span-all), .panel > :deep(:only-child) { column-span: all; }
 h1 { font-size: calc(20px * var(--font-scale)); }
 .profiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

@@ -3,7 +3,7 @@
 //! is idle, with Mercury's own verdict written to the activity log.
 
 use super::{conflict, App};
-use crate::app::audio::{AudioProbe, AudioWait, AUDIO_CONFIRM, CHANNELS, PREFERRED_SYSTEM};
+use crate::app::audio::{AudioProbe, AudioWait, PendingAudio, AUDIO_CONFIRM, CHANNELS, PREFERRED_SYSTEM};
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::rig::{Activity, RigRefusal};
 use crate::profile::ModemTarget;
@@ -24,7 +24,40 @@ impl App {
     pub(super) fn audio_settings(&mut self) -> Result<CommandOk, AppError> {
         self.audio.collect_probe();
         self.start_audio_probe();
-        Ok(CommandOk::Audio(self.audio.view()))
+        let pending = self.pending_audio();
+        Ok(CommandOk::Audio(self.audio.view(pending.as_ref())))
+    }
+
+    fn pending_audio_key(&self) -> Option<String> {
+        let id = self.store.setting(super::ACTIVE_PROFILE).ok().flatten()?;
+        Some(format!("audio.pending:{id}"))
+    }
+
+    /// The choice made while Mercury was not connected, if one is waiting.
+    pub(super) fn pending_audio(&self) -> Option<PendingAudio> {
+        let key = self.pending_audio_key()?;
+        serde_json::from_str(&self.store.setting(&key).ok().flatten()?).ok()
+    }
+
+    fn clear_pending_audio(&mut self) {
+        if let Some(key) = self.pending_audio_key() {
+            let _ = self.store.delete_setting(&key);
+        }
+    }
+
+    /// Mercury has just connected: send the choice made while it was away.
+    fn send_pending_audio(&mut self) {
+        let Some(p) = self.pending_audio() else { return };
+        if self.activity() != Activity::Idle {
+            return;
+        }
+        let Some(tx) = self.rig.tele_tx.clone() else { return };
+        let cmd =
+            TelemetryCmd::SetAudioConfig { capture: p.input, playback: p.output, channel: p.channel, system: p.system };
+        if tx.try_send(cmd).is_ok() {
+            self.clear_pending_audio();
+            self.audio.wait = Some(AudioWait::Lists(Instant::now() + AUDIO_CONFIRM));
+        }
     }
 
     /// Owner, 24 Nov: list the sound cards before one is chosen. A built-in
@@ -87,6 +120,18 @@ impl App {
         }
         let tx = match (&self.rig.tele_tx, self.audio.link_up) {
             (Some(tx), true) => tx.clone(),
+            _ if matches!(self.active_profile().map(|p| p.modem), Some(ModemTarget::BuiltIn { .. })) => {
+                // Mercury is not connected (the radio may be off): keep the choice
+                // and send it when Mercury connects.
+                let (Some(key), Ok(json)) =
+                    (self.pending_audio_key(), serde_json::to_string(&PendingAudio { system, input, output, channel }))
+                else {
+                    return Err(conflict("Choose a station first".into()));
+                };
+                self.store.set_setting(&key, &json).map_err(|e| conflict(format!("could not keep the choice: {e}")))?;
+                self.audio_note("Audio devices kept: they are applied when Mercury connects".into());
+                return Ok(CommandOk::Done);
+            }
             _ => {
                 return Err(conflict(
                     "Mercury's UI link is off: start Mercury with -G (or ui_enabled = true in mercury.ini)".into(),
@@ -103,7 +148,10 @@ impl App {
     pub(super) fn audio_telemetry_msg(&mut self, msg: &TelemetryMsg) {
         let now = Instant::now();
         match msg {
-            TelemetryMsg::Link(TelemetryLink::Up) => self.audio.link_up = true,
+            TelemetryMsg::Link(TelemetryLink::Up) => {
+                self.audio.link_up = true;
+                self.send_pending_audio();
+            }
             TelemetryMsg::Link(_) => {
                 if self.audio.wait.take().is_some() {
                     self.audio_note("Audio not applied: Mercury's UI link was lost".into());

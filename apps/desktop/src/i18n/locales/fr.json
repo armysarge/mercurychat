@@ -67,7 +67,7 @@
   },
   "banner": {
     "recovering": "Reconnexion au modem après une perte de connexion. Rien n'est renvoyé automatiquement.",
-    "fault": "Panne du modem : {detail}. Utilisez de nouveau la station dans Réglages pour réessayer.",
+    "fault": "Impossible d'utiliser cette station : {detail}.",
     "faultUnknown": "inconnue",
     "details": "Détails",
     "hideDetails": "Masquer les détails",
@@ -94,7 +94,8 @@
       "message": "Envoi de votre message de diffusion… Les autres diffusions attendent qu'il soit parti.",
       "qsy": "Envoi du changement de fréquence… Les autres diffusions attendent qu'il soit parti."
     },
-    "voiceMode": "La radio est en {mode}, un mode phonie : elle émettrait son micro, pas l'audio de Mercury. Passez-la en USB-D (données). MercuryChat le fait lui-même avant ses propres CQ, balises, diffusions, Accord et appels quand la radio est reliée par Hamlib, mais pas pour un appel auquel il répond."
+    "voiceMode": "La radio est en {mode}, un mode phonie : elle émettrait son micro, pas l'audio de Mercury. Passez-la en USB-D (données). MercuryChat le fait lui-même avant ses propres CQ, balises, diffusions, Accord et appels quand la radio est reliée par Hamlib, mais pas pour un appel auquel il répond.",
+    "retry": "Réessayer"
   },
   "latest": {
     "title": "Dernières diffusions",
@@ -748,15 +749,16 @@
     "emailNote": "Votre e-mail n'entre dans un brouillon que si vous choisissez Insérer l'e-mail dans le menu Macros.",
     "save": "Enregistrer les informations de la station",
     "saved": "Enregistré",
-    "limit": "{n} octets au plus",
-    "overLimit": "Plus de {n} octets : absent des réponses aux autres stations",
+    "limit": "{used} sur {n} caractères",
+    "overLimit": "{used} sur {n} caractères : trop long, absent des réponses aux autres stations",
     "share": {
       "title": "Partager avec les autres stations",
       "intro": "Envoyé automatiquement quand une station en session demande vos infos. Seuls les champs cochés partent.",
       "emailNever": "Votre e-mail n’est jamais dans une réponse : envoyez-le avec Envoyer mon e-mail en session.",
       "save": "Enregistrer le partage",
       "saved": "Partage enregistré."
-    }
+    },
+    "wide": "Les lettres accentuées et spéciales prennent plus de place."
   },
   "about": {
     "title": "À propos",
@@ -1089,7 +1091,10 @@
     "bad": "Échec de l'audio de Mercury : {error}",
     "hint": "Mercury redémarre son audio avec ces périphériques et ne les garde que s'ils fonctionnent.",
     "advanced": "Avancé",
-    "advancedHint": "Le système audio est celui de cet ordinateur. Ne changez le canal d'entrée que si votre poste envoie son audio sur le canal droit."
+    "advancedHint": "Le système audio est celui de cet ordinateur. Ne changez le canal d'entrée que si votre poste envoie son audio sur le canal droit.",
+    "notConnected": "Mercury n'est pas connecté. Votre choix est conservé et appliqué à sa connexion.",
+    "pending": "Un choix attend la connexion de Mercury.",
+    "keep": "Enregistrer pour la connexion de Mercury"
   },
   "info": {
     "refused": {
@@ -1307,7 +1312,6 @@
       "audio": "Carte son",
       "rig": "Radio et PTT",
       "operate": "Façon d'opérer",
-      "tour": "Premier contact",
       "done": "Terminé"
     },
     "progressAria": "Étapes de la configuration",
@@ -1369,7 +1373,7 @@
       "callTitle": "Appeler",
       "call": "ouvre une session avec une station : tapez son indicatif dans Conversations, puis Appeler.",
       "cqTitle": "Appel CQ",
-      "cq": "dans le bandeau : annonce que vous êtes sur l'air et à l'écoute.",
+      "cq": "le bouton CQ au-dessus du spectre sur la page Opérer : annonce que vous êtes à l'écoute et en l'air. Diffusion et Balises sont à côté.",
       "chatTitle": "Le chat",
       "chat": "tapez en bas et appuyez sur Ctrl+Entrée. Les messages partent une fois la session établie, et chacun indique quand il a été remis."
     },
@@ -1379,7 +1383,10 @@
       "skipped": "Étapes passées : {steps}. Elles sont dans Réglages quand vous le souhaitez.",
       "manual": "Lire le manuel et les notes du projet",
       "updates": "Rechercher des mises à jour",
-      "about": "À propos de MercuryChat"
+      "about": "À propos de MercuryChat",
+      "tourAsk": "Voulez-vous un rapide tour de l'application ?",
+      "tourShow": "Faites-moi visiter",
+      "tourHide": "Masquer la visite"
     }
   },
   "diagnostics": {
@@ -1410,7 +1417,8 @@
     "none": "—",
     "beaconNow": "Envoyer une balise maintenant",
     "broadcast": "Diffusion",
-    "beaconsOff": "Désactivées"
+    "beaconsOff": "Désactivées",
+    "modemDown": "Mercury n'est pas connecté."
   },
   "licences": {
     "title": "Licences",
