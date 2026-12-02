@@ -21,8 +21,12 @@ MercuryChat is an early alpha. Nothing is released yet and it has not been teste
 
 ## Before the public beta
 
-- A security and optimization audit.
-- A clean install test of the Windows installer.
+- **Done:** the security audit. Web pages can no longer drive the radio or the modem, the data folder is private on Linux, and the dependencies are clean. See the changelog.
+- A clean install test of the Windows installer on a fresh machine.
+- Start time and memory over a long run, measured on that install.
+- A check in Firefox that a web page cannot reach the radio or modem ports (Chrome and Edge are done).
+- Release notes that say an existing Mercury or `rigctld` is not protected by our patches. Added to the changelog; repeat it in the release text.
+- A release build with the latest Mercury and Hamlib, approved by hand.
 
 ## Before 1.0
 

@@ -22,3 +22,6 @@ node_modules/
 CLAUDE.md
 CLAUDE.local.md
 .superpowers/
+
+# Windows crash dumps
+/dumps/
