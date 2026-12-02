@@ -12,6 +12,7 @@ pub mod logs;
 pub mod macros;
 pub mod presets;
 pub mod profile;
+pub mod psk;
 pub mod session;
 #[cfg(feature = "sim")]
 pub mod sim;

@@ -21,6 +21,7 @@ pub mod info;
 mod logbook;
 mod modem;
 mod notify;
+pub mod psk_reporter;
 pub mod qsy;
 mod rig;
 mod rigconfig;
@@ -51,6 +52,7 @@ pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEE
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
 pub use notify::{NotifyPrefs, NOTIFY_SETTING};
+pub use psk_reporter::PskView;
 pub use rig::{
     rig_gate, Activity, OwnerCheck, RigAction, RigBanner, RigCapsView, RigChange, RigLinkView, RigMeters, RigPolicy,
     RigPttView, RigRefusal, RigTestStep, RigView, TuneView, TxLevelResult, AGREE_TO_CLEAR, PTT_CHECK_OFF_AFTER,

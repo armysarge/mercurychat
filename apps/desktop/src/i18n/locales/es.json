@@ -770,7 +770,7 @@
       "issues": "Informar de un problema",
       "releases": "Buscar actualizaciones"
     },
-    "updatesNote": "Buscar actualizaciones abre la página de versiones en su navegador. MercuryChat nunca consulta internet por sí solo.",
+    "updatesNote": "Buscar actualizaciones abre la página de versiones en tu navegador. MercuryChat no busca actualizaciones por sí mismo. Lo único que envía por sí mismo es el informe a PSK Reporter de las estaciones que oye, que puedes desactivar en Ajustes → Estación.",
     "credits": "Construido sobre",
     "credit": {
       "mercury": "Mercury, el módem de HF, de Rhizomatica (GPL-3.0-or-later)",
@@ -1613,5 +1613,18 @@
     "save": "Definir la clave",
     "saving": "Definiendo la clave…",
     "remove": "Quitar la clave"
+  },
+  "psk": {
+    "title": "PSK Reporter",
+    "what": "PSK Reporter es un mapa público de quién escucha a quién. Con esto activado, MercuryChat envía por internet a pskreporter.info los indicativos que oye (con su locator, frecuencia, intensidad de señal y hora) y tu propio indicativo y locator, como máximo una vez cada 5 minutos. No se envía nada más: nunca tus mensajes, archivos o correo.",
+    "switch": "Informar a PSK Reporter de las estaciones que oigo",
+    "reporting": "Los informes están activados para esta estación.",
+    "sent": "{n} informadas hasta ahora, la última a las {when} UTC.",
+    "error": "No se pudo enviar el último informe: {reason}",
+    "whyNot": {
+      "noStation": "Elige una estación para informar por ella.",
+      "noLocator": "Añade tu locator (por ejemplo KG33) en la información de la estación para empezar a informar.",
+      "simulator": "El simulador nunca se informa."
+    }
   }
 }

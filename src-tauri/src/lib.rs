@@ -31,6 +31,16 @@ pub const BUNDLE_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/bundle-bu
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
 
+/// Where PSK Reporter reports go. The lab can point it at the service's test
+/// listener (`MC_PSK_ENDPOINT=pskreporter.info:14739`) or turn it off (`off`).
+fn psk_endpoint() -> Option<String> {
+    match std::env::var("MC_PSK_ENDPOINT") {
+        Ok(v) if v.eq_ignore_ascii_case("off") => None,
+        Ok(v) if !v.trim().is_empty() => Some(v),
+        _ => Some(format!("{}:{}", mc_core::psk::HOST, mc_core::psk::PORT)),
+    }
+}
+
 fn since_start_ms() -> u128 {
     STARTED.get().map(|t| t.elapsed().as_millis()).unwrap_or(0)
 }
@@ -456,6 +466,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         // The simulator's SIM1 calls CQ and beacons, so Heard has stations without RF.
         sim_peer_broadcasts: true,
         sim_rig: true,
+        psk_endpoint: psk_endpoint(),
         ..AppOptions::default()
     };
     // spawn_app needs a runtime context; Tauri's runtime keeps the actor alive.

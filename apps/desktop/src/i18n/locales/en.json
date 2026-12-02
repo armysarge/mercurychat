@@ -769,7 +769,7 @@
       "issues": "Report an issue",
       "releases": "Check for updates"
     },
-    "updatesNote": "Check for updates opens the releases page in your browser. MercuryChat never looks online by itself.",
+    "updatesNote": "Check for updates opens the releases page in your browser. MercuryChat does not look online for updates by itself. The one thing it sends by itself is the PSK Reporter report of the stations it hears, which you can turn off under Settings → Station.",
     "credits": "Built on",
     "credit": {
       "mercury": "Mercury, the HF modem, by Rhizomatica (GPL-3.0-or-later)",
@@ -1612,5 +1612,18 @@
     "save": "Set the key",
     "saving": "Setting the key…",
     "remove": "Remove the key"
+  },
+  "psk": {
+    "title": "PSK Reporter",
+    "what": "PSK Reporter is a public map of who hears whom. When this is on, MercuryChat sends the callsigns it hears (with their locator, frequency, signal strength and time) and your own callsign and locator to pskreporter.info over the internet, at most once every 5 minutes. Nothing else is sent: never your messages, files or email.",
+    "switch": "Report the stations I hear to PSK Reporter",
+    "reporting": "Reporting is on for this station.",
+    "sent": "{n} reported so far, the last at {when} UTC.",
+    "error": "The last report could not be sent: {reason}",
+    "whyNot": {
+      "noStation": "Choose a station to report for it.",
+      "noLocator": "Add your grid locator under Station information (for example KG33) to start reporting.",
+      "simulator": "The simulator is never reported."
+    }
   }
 }

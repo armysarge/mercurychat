@@ -770,7 +770,7 @@
       "issues": "Signaler un problème",
       "releases": "Rechercher des mises à jour"
     },
-    "updatesNote": "Rechercher des mises à jour ouvre la page des versions dans votre navigateur. MercuryChat ne consulte jamais internet de lui-même.",
+    "updatesNote": "Rechercher des mises à jour ouvre la page des versions dans votre navigateur. MercuryChat ne cherche pas de mises à jour de lui-même. La seule chose qu'il envoie de lui-même est le signalement à PSK Reporter des stations entendues, que vous pouvez désactiver dans Réglages → Station.",
     "credits": "Construit avec",
     "credit": {
       "mercury": "Mercury, le modem HF, par Rhizomatica (GPL-3.0-or-later)",
@@ -1613,5 +1613,18 @@
     "save": "Définir la clé",
     "saving": "Définition de la clé…",
     "remove": "Supprimer la clé"
+  },
+  "psk": {
+    "title": "PSK Reporter",
+    "what": "PSK Reporter est une carte publique de qui entend qui. Lorsque c'est activé, MercuryChat envoie par internet à pskreporter.info les indicatifs entendus (avec leur locator, fréquence, niveau du signal et heure) ainsi que votre indicatif et votre locator, au plus une fois toutes les 5 minutes. Rien d'autre n'est envoyé : jamais vos messages, fichiers ou courriel.",
+    "switch": "Signaler à PSK Reporter les stations que j'entends",
+    "reporting": "Les signalements sont activés pour cette station.",
+    "sent": "{n} signalées jusqu'ici, la dernière à {when} UTC.",
+    "error": "Le dernier signalement n'a pas pu être envoyé : {reason}",
+    "whyNot": {
+      "noStation": "Choisissez une station pour signaler pour elle.",
+      "noLocator": "Ajoutez votre locator (par exemple KG33) dans les informations de la station pour commencer.",
+      "simulator": "Le simulateur n'est jamais signalé."
+    }
   }
 }

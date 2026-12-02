@@ -5,6 +5,7 @@ import type { EncryptionState } from "./EncryptionState";
 import type { ModemDetail } from "./ModemDetail";
 import type { ModemState } from "./ModemState";
 import type { NotifyPrefs } from "./NotifyPrefs";
+import type { PskView } from "./PskView";
 import type { Qso } from "./Qso";
 import type { QsyView } from "./QsyView";
 import type { RigView } from "./RigView";
@@ -89,6 +90,10 @@ notifyPrefs: NotifyPrefs,
  * The encryption key's presence, check and notice (never the key).
  */
 encryption: EncryptionState, 
+/**
+ * Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
+ */
+psk: PskView, 
 /**
  * The rig as MercuryChat reads it through rigctld (M3b).
  */

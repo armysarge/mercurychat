@@ -660,6 +660,13 @@ export async function encryptionHint(passphrase: string): Promise<EncryptionHint
   return r.type === "encryptionHint" ? r : null;
 }
 
+/** Report the stations heard to PSK Reporter (app-wide; on by default). */
+export async function setPskReporter(on: boolean) {
+  await call({ type: "setPskReporter", on });
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ psk: r.psk });
+}
+
 /** Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by default). */
 export async function setBusyDetect(on: boolean) {
   await call({ type: "setBusyDetect", on });
