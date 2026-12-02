@@ -345,7 +345,8 @@
       "about": "About",
       "beacon": "Beacon",
       "files": "Files",
-      "modem": "Modem"
+      "modem": "Modem",
+      "encryption": "Encryption"
     },
     "setup": {
       "title": "Setup",
@@ -1571,5 +1572,37 @@
       "radioDevice": "Not played: that is the radio's sound card.",
       "unknownKind": "Not played."
     }
+  },
+  "encryption": {
+    "title": "Encryption",
+    "modalTitle": "Encryption key",
+    "intro": "Optional. Set a key, then turn encryption on in a conversation: what you send is scrambled with that key, and only a station with the same key can read it. With no key, nothing is encrypted or decrypted.",
+    "notYet": "This version only stores the key. Nothing is encrypted yet.",
+    "noticeTitle": "Read this first",
+    "notice": "In most countries, amateur radio rules forbid encrypting what you transmit. Turn encryption on only where your licence allows it. You alone are responsible for using it lawfully.",
+    "noticeShort": "Encrypting amateur radio signals is illegal in most countries. You are responsible for using it lawfully.",
+    "acknowledge": "I understand the legal risk",
+    "acknowledged": "You have acknowledged this notice.",
+    "keySet": "A key is set.",
+    "keyCheck": "Key check: {check}",
+    "keyCheckHelp": "Read this to the other station. If your checks match, you have the same key.",
+    "noKey": "No key is set: nothing is encrypted or decrypted.",
+    "keyLabel": "Key (a passphrase)",
+    "newKeyLabel": "New key (a passphrase)",
+    "show": "Show",
+    "hide": "Hide",
+    "tooShort": "Use at least {min} characters.",
+    "advice": "Use at least {min} characters. A phrase of several words is best.",
+    "strengthNote": "A long phrase of several words protects the key; a short one can be guessed by anyone who records your signal.",
+    "strength": {
+      "weak": "Weak",
+      "fair": "Fair",
+      "good": "Good"
+    },
+    "sameKey": "Both stations must use the same key. With different keys, nothing can be read.",
+    "storage": "The key is kept in this station's settings file, without extra protection. Anyone who can read your files can read it.",
+    "save": "Set the key",
+    "saving": "Setting the key…",
+    "remove": "Remove the key"
   }
 }

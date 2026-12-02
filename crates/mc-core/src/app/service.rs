@@ -20,6 +20,7 @@ use super::logbook::{self, Qso, Start, FINALISE_SETTING};
 
 /// "Listen before transmit": Mercury's busy detector (owner, 24 Nov), on unless set to "false".
 pub const BUSY_DETECT_SETTING: &str = "channel.busy_detect";
+use super::encryption::{self, EncryptionHint, EncryptionState};
 use super::modem::{self, ModemCmd, ModemHandle, ModemOptions, ModemReport, ReportKind};
 use super::notify::{NotifyPrefs, NOTIFY_SETTING};
 use super::telemetry::{Telemetry, Tuning};
@@ -140,6 +141,13 @@ type Reply<T> = oneshot::Sender<Result<T, AppError>>;
 
 enum Request {
     Command(Box<AppCommand>, Reply<CommandOk>),
+    /// A key hashed off the actor, ready to store. Not an `AppCommand`: the UI
+    /// cannot send it, so it cannot hand the core a key it did not derive.
+    KeyDerived {
+        profile: String,
+        key_hex: String,
+        reply: Reply<CommandOk>,
+    },
     Since(u64, Reply<Since>),
     #[cfg(any(test, feature = "test-hooks"))]
     Beacon(Vec<u8>, Reply<CommandOk>),
@@ -204,6 +212,9 @@ impl AppHandle {
 /// Start the actor on the current tokio runtime.
 pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
     let (tx, mut rx) = mpsc::channel(opts.command_queue.max(1));
+    // The key-hashing task answers through the actor's own queue; a weak sender
+    // keeps it from holding the actor open once every handle is dropped.
+    let key_tx = tx.downgrade();
     let (events, _) = broadcast::channel(opts.event_ring.max(1));
     let (reports, mut report_rx) = mpsc::channel(256);
     let stations_root = opts.stations_root.clone().or_else(|| opts.sim_root.as_ref().map(|r| r.join("stations")));
@@ -296,6 +307,10 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
                                     app.builtin_info(reply);
                                     continue;
                                 }
+                                AppCommand::SetEncryptionKey { passphrase } => {
+                                    app.begin_set_key(passphrase, key_tx.clone(), reply);
+                                    continue;
+                                }
                                 AppCommand::DiagnosticsPreview => {
                                     app.diagnostics(None, reply);
                                     continue;
@@ -346,6 +361,9 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
                             if let Some(target) = app.pending.take() {
                                 app.switch_modem(target);
                             }
+                        }
+                        Request::KeyDerived { profile, key_hex, reply } => {
+                            let _ = reply.send(app.store_derived_key(&profile, &key_hex));
                         }
                         Request::Since(seq, reply) => {
                             let _ = reply.send(Ok(app.log.since(seq)));
@@ -535,6 +553,11 @@ impl App {
                 }
                 self.emit(AppEvent::ProfilesChanged);
                 BeaconPrefs::forget(&mut self.store, &id);
+                for name in [encryption::key_setting(&id), encryption::ack_setting(&id)] {
+                    if let Err(e) = self.store.delete_setting(&name) {
+                        tracing::warn!("could not remove an encryption setting: {e}");
+                    }
+                }
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
                     tracing::warn!("could not remove a macro marker: {e}");
                 }
@@ -820,6 +843,22 @@ impl App {
                 self.store.set_setting(UI_LANGUAGE_SETTING, &language).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
+            AppCommand::SetEncryptionKey { .. } => Err(AppError::Internal { message: "hashed off the actor".into() }),
+            AppCommand::RemoveEncryptionKey => {
+                let id = self.encryption_profile()?;
+                self.store.delete_setting(&encryption::key_setting(&id)).map_err(storage)?;
+                Ok(CommandOk::Done)
+            }
+            AppCommand::AcknowledgeEncryptionNotice => {
+                let id = self.encryption_profile()?;
+                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                self.store.set_setting(&encryption::ack_setting(&id), &now).map_err(storage)?;
+                Ok(CommandOk::Done)
+            }
+            AppCommand::EncryptionPassphraseHint { passphrase } => Ok(CommandOk::EncryptionHint(EncryptionHint {
+                strength: crate::crypto::strength(passphrase.expose()),
+                min: crate::crypto::MIN_PASSPHRASE_CHARS as u32,
+            })),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;
                 let json = serde_json::to_string(&*prefs).map_err(|e| AppError::Internal { message: e.to_string() })?;
@@ -1926,6 +1965,85 @@ impl App {
         matches!(self.store.setting(FINALISE_SETTING), Ok(Some(v)) if v == "true")
     }
 
+    /// The selected profile, which owns the encryption key and its notice.
+    fn encryption_profile(&self) -> Result<String, AppError> {
+        self.store
+            .setting(ACTIVE_PROFILE)
+            .map_err(storage)?
+            .ok_or_else(|| AppError::Validation { errors: chat::field("profile", "select a station first") })
+    }
+
+    /// First half of setting a key: the checks that are quick, then the slow
+    /// hashing on its own task so the actor is never held for seconds (a few on
+    /// a Raspberry Pi) while a radio is being keyed. The second half is
+    /// `store_derived_key`, back on the actor.
+    fn begin_set_key(
+        &mut self,
+        passphrase: crate::crypto::Secret,
+        tx: mpsc::WeakSender<Request>,
+        reply: Reply<CommandOk>,
+    ) {
+        let checked = self.encryption_profile().and_then(|id| {
+            if self.store.setting(&encryption::ack_setting(&id)).map_err(storage)?.is_none() {
+                return Err(AppError::Validation {
+                    errors: chat::field("ack", "read the notice about encryption and acknowledge it first"),
+                });
+            }
+            let min = crate::crypto::MIN_PASSPHRASE_CHARS;
+            if crate::crypto::normalise(passphrase.expose()).chars().count() < min {
+                return Err(AppError::Validation {
+                    errors: chat::field("passphrase", format!("use at least {min} characters")),
+                });
+            }
+            Ok(id)
+        });
+        let profile = match checked {
+            Ok(id) => id,
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                return;
+            }
+        };
+        tokio::spawn(async move {
+            let derived = tokio::task::spawn_blocking(move || crate::crypto::derive(passphrase.expose())).await;
+            let key_hex = match derived {
+                Ok(Ok(key)) => key.to_hex(),
+                Ok(Err(e)) => return drop(reply.send(Err(AppError::Internal { message: format!("{e:?}") }))),
+                Err(e) => return drop(reply.send(Err(AppError::Internal { message: e.to_string() }))),
+            };
+            let Some(tx) = tx.upgrade() else { return drop(reply.send(Err(stopped()))) };
+            if let Err(mpsc::error::SendError(Request::KeyDerived { reply, .. })) =
+                tx.send(Request::KeyDerived { profile, key_hex, reply }).await
+            {
+                let _ = reply.send(Err(stopped()));
+            }
+        });
+    }
+
+    fn store_derived_key(&mut self, profile: &str, key_hex: &str) -> Result<CommandOk, AppError> {
+        // The profile may have been deleted while the key was being hashed.
+        if !self.store.profiles().map_err(storage)?.iter().any(|p| p.id == profile) {
+            return Err(AppError::Validation { errors: chat::field("profile", "that station no longer exists") });
+        }
+        self.store.set_setting(&encryption::key_setting(profile), key_hex).map_err(storage)?;
+        Ok(CommandOk::Done)
+    }
+
+    fn encryption_state(&self) -> EncryptionState {
+        let Ok(Some(id)) = self.store.setting(ACTIVE_PROFILE) else { return EncryptionState::default() };
+        let key = self
+            .store
+            .setting(&encryption::key_setting(&id))
+            .ok()
+            .flatten()
+            .and_then(|hex| crate::crypto::Key::from_hex(&hex));
+        EncryptionState {
+            has_key: key.is_some(),
+            key_check: key.as_ref().map(|k| k.check()),
+            acknowledged: matches!(self.store.setting(&encryption::ack_setting(&id)), Ok(Some(_))),
+        }
+    }
+
     fn ui_language(&self) -> String {
         // A stored value outside the list (an older or edited database) reads as the default.
         match self.store.setting(UI_LANGUAGE_SETTING) {
@@ -1968,6 +2086,7 @@ impl App {
             busy_detect: self.busy_detect(),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
+            encryption: self.encryption_state(),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),
             schedule_next: self.schedule_next(),

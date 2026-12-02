@@ -92,6 +92,8 @@ pub struct AppSnapshot {
     pub ui_language: String,
     /// Desktop notification preferences (app settings, not per profile).
     pub notify_prefs: NotifyPrefs,
+    /// The encryption key's presence, check and notice (never the key).
+    pub encryption: super::encryption::EncryptionState,
     /// The rig as MercuryChat reads it through rigctld (M3b).
     pub rig: Box<RigView>,
     /// Mercury's tuning carrier (M3b).
@@ -245,6 +247,20 @@ pub enum AppCommand {
     /// `fr`. Anything else is refused. Kept in the setting `ui.language`.
     SetUiLanguage {
         language: String,
+    },
+    /// Set the active profile's encryption key from a passphrase (at least 8
+    /// characters). Refused until the legal notice is acknowledged. Replaces any
+    /// key. Nothing is sent over the air by this.
+    SetEncryptionKey {
+        passphrase: crate::crypto::Secret,
+    },
+    /// Forget the active profile's encryption key. The acknowledgement stays.
+    RemoveEncryptionKey,
+    /// Record that the legal notice about encryption was read, for the active profile.
+    AcknowledgeEncryptionNotice,
+    /// How strong a passphrase is, as the operator types. Stores nothing.
+    EncryptionPassphraseHint {
+        passphrase: crate::crypto::Secret,
     },
     /// Keep the desktop notification preferences (quiet hours `HH:MM`, both or neither).
     SetNotifyPrefs {
@@ -497,6 +513,7 @@ impl Eq for AppCommand {}
 #[ts(export)]
 pub enum CommandOk {
     Snapshot(AppSnapshot),
+    EncryptionHint(super::encryption::EncryptionHint),
     Profile(StationProfile),
     Message(ChatMessage),
     Conversations {

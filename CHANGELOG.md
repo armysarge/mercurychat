@@ -1,5 +1,11 @@
 # Planning changes
 
+## Unreleased: encryption key (first step)
+
+- **Settings → Encryption:** you can set an encryption key (a passphrase of at least 8 characters, with a strength hint) for a station, after reading and acknowledging a notice that encrypting amateur radio signals is illegal in most countries. The key check (three groups of four characters) is for reading to the other station. The key can be removed at any time.
+- **Nothing is encrypted yet.** This version only stores the key, and says so on screen. Sending encrypted chat and broadcasts comes next. Without a key, nothing is ever encrypted or decrypted, and a key is never turned on for you.
+- **Where the key is kept:** in the station's settings file, without extra protection, and the screen says so. It is not in the diagnostics file, the logs or any error text (a test checks this).
+
 ## Unreleased: pre-beta audit fixes
 
 - **Web pages can no longer drive the radio or the modem.** A page open in your browser could send a request to port 4532 (the radio), 8100 or 8300 (Mercury) on your PC, and the lines inside it were run as commands: it could retune or key the radio. The built-in CAT control, the bundled `rigctld` and the bundled Mercury now close such a connection before anything runs. **This protection is in the programs MercuryChat ships. If you use your own Mercury or `rigctld` ("existing modem"), it does not apply until those programs fix the same fault, so keep them off the network and close web pages you do not trust while you transmit.** Tested with Chrome and Edge on Windows; Firefox was not tested.

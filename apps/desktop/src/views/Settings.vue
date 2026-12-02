@@ -13,6 +13,7 @@ import About from "../components/About.vue";
 import DiagnosticsFile from "../components/DiagnosticsFile.vue";
 import Licences from "../components/Licences.vue";
 import MacroEditor from "../components/MacroEditor.vue";
+import EncryptionSettings from "../components/EncryptionSettings.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
 import SoundSettings from "../components/SoundSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
@@ -31,7 +32,7 @@ import { restartWizard, wizard } from "../wizardState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "encryption", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
 const tab = ref<Tab>(
@@ -271,6 +272,9 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'notifications'" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />
       <SoundSettings v-if="tab === 'notifications'" />
+    </div>
+    <div v-show="tab === 'encryption'" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
+      <EncryptionSettings />
     </div>
     <div v-show="tab === 'about'" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />

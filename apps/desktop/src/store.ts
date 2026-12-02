@@ -2,6 +2,7 @@
 // and the layout. Views read it; every change to the core goes through a
 // typed command (api.ts) and comes back as an event.
 import { computed, reactive, watch } from "vue";
+import type { EncryptionHint } from "./bindings/EncryptionHint";
 import { call, describeError, Mirror, type View } from "./api";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
@@ -628,6 +629,35 @@ export async function setFinaliseOnDisconnect(on: boolean) {
 export async function setAdifMode(mode: string) {
   await call({ type: "setAdifMode", mode });
   mirror.patch({ adifMode: mode.trim().toUpperCase() });
+}
+
+/** Re-read the encryption state (key present, its check, the notice) after a change: no event carries it. */
+async function refreshEncryption() {
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ encryption: r.encryption });
+}
+
+/** The operator read the legal notice about encryption (kept per station). */
+export async function acknowledgeEncryptionNotice() {
+  await call({ type: "acknowledgeEncryptionNotice" });
+  await refreshEncryption();
+}
+
+/** Set this station's encryption key from a passphrase. Hashing takes about a second. */
+export async function setEncryptionKey(passphrase: string) {
+  await call({ type: "setEncryptionKey", passphrase });
+  await refreshEncryption();
+}
+
+export async function removeEncryptionKey() {
+  await call({ type: "removeEncryptionKey" });
+  await refreshEncryption();
+}
+
+/** How strong a passphrase is (`null`: too short to rate). Stores nothing. */
+export async function encryptionHint(passphrase: string): Promise<EncryptionHint | null> {
+  const r = await call({ type: "encryptionPassphraseHint", passphrase });
+  return r.type === "encryptionHint" ? r : null;
 }
 
 /** Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by default). */

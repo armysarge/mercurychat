@@ -84,6 +84,13 @@
   "url": "https://github.com/dtolnay/anyhow"
  },
  {
+  "name": "argon2",
+  "version": "0.5.3",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/RustCrypto/password-hashes/tree/master/argon2"
+ },
+ {
   "name": "async-broadcast",
   "version": "0.7.2",
   "licence": "MIT OR Apache-2.0",
@@ -189,6 +196,13 @@
   "url": "https://github.com/marshallpierce/rust-base64"
  },
  {
+  "name": "base64ct",
+  "version": "1.8.3",
+  "licence": "Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/RustCrypto/formats"
+ },
+ {
   "name": "bit-set",
   "version": "0.11.1",
   "licence": "Apache-2.0 OR MIT",
@@ -229,6 +243,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/bitflags/bitflags"
+ },
+ {
+  "name": "blake2",
+  "version": "0.10.6",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/RustCrypto/hashes"
  },
  {
   "name": "block-buffer",
@@ -1939,6 +1960,13 @@
   "url": "https://github.com/Amanieu/parking_lot"
  },
  {
+  "name": "password-hash",
+  "version": "0.5.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/RustCrypto/traits/tree/master/password-hash"
+ },
+ {
   "name": "percent-encoding",
   "version": "2.3.2",
   "licence": "MIT OR Apache-2.0",
@@ -2189,6 +2217,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/rust-random/rand_core"
+ },
+ {
+  "name": "rand_core",
+  "version": "0.6.4",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rust-random/rand"
  },
  {
   "name": "rand_core",
@@ -2609,6 +2644,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/rapidfuzz/strsim-rs"
+ },
+ {
+  "name": "subtle",
+  "version": "2.6.1",
+  "licence": "BSD-3-Clause",
+  "kind": "rust",
+  "url": "https://github.com/dalek-cryptography/subtle"
  },
  {
   "name": "swift-rs",
@@ -3064,6 +3106,13 @@
   "licence": "(MIT OR Apache-2.0) AND Unicode-3.0",
   "kind": "rust",
   "url": "https://github.com/dtolnay/unicode-ident"
+ },
+ {
+  "name": "unicode-normalization",
+  "version": "0.1.26",
+  "licence": "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "kind": "rust",
+  "url": "https://github.com/unicode-rs/unicode-normalization"
  },
  {
   "name": "unicode-segmentation",

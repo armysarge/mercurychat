@@ -5,6 +5,7 @@
 pub mod app;
 pub mod band;
 pub mod bundle;
+pub mod crypto;
 pub mod files;
 pub mod lock;
 pub mod logs;
