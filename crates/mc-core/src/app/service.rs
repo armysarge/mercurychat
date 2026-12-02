@@ -831,6 +831,12 @@ impl App {
                 self.store.set_setting(FINALISE_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
+            AppCommand::MapStations { from_utc, to_utc } => {
+                let store = self.chat_store()?;
+                let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
+                let qsos = store.qsos_between(&from_utc, &to_utc).map_err(storage)?;
+                Ok(CommandOk::MapStations { stations: super::map::merge(&heard, &qsos) })
+            }
             AppCommand::SetPskReporter { on } => {
                 self.store.set_setting(super::psk_reporter::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
                 self.sync_psk();

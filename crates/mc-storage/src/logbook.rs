@@ -193,6 +193,15 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The QSO records that began from `from_utc` up to (not including) `to_utc`, oldest first.
+    pub fn qsos_between(&self, from_utc: &str, to_utc: &str) -> Result<Vec<QsoRow>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT {QSO_COLUMNS} FROM qso_records WHERE start_utc >= ?1 AND start_utc < ?2 ORDER BY start_utc, rowid"
+        ))?;
+        let rows = st.query_map(params![from_utc, to_utc], qso_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Literal substring search over message bodies and peer callsigns
     /// (ASCII case-insensitive), newest first.
     pub fn search_messages(&self, query: &str, limit: u32) -> Result<Vec<MessageRow>> {

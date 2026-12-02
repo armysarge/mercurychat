@@ -16,7 +16,8 @@
     "logbook": "Logbook",
     "files": "Files",
     "chats": "Chats",
-    "broadcasts": "Broadcasts"
+    "broadcasts": "Broadcasts",
+    "map": "Map"
   },
   "modem": {
     "unavailable": "unavailable",
@@ -1625,5 +1626,35 @@
       "noLocator": "Add your grid locator under Station information (for example KG33) to start reporting.",
       "simulator": "The simulator is never reported."
     }
+  },
+  "map": {
+    "title": "Map",
+    "day": "Day (UTC)",
+    "range": "Show",
+    "rangeOpt": {
+      "1": "that day",
+      "7": "7 days up to it",
+      "30": "30 days up to it"
+    },
+    "today": "Today",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit stations",
+    "world": "Whole world",
+    "aria": "World map with {n} stations",
+    "source": {
+      "heard": "heard",
+      "qso": "contacted"
+    },
+    "last": "Last {when} UTC · {n} time(s) in this range",
+    "open": "Open chat",
+    "close": "Close",
+    "count": "{placed} of {total} stations placed on the map",
+    "noOwnGrid": "Add your grid locator under Station information to see your own pin.",
+    "unplaced": "No locator yet: {calls}",
+    "empty": "No stations in this range yet.",
+    "credit": "Outline: Natural Earth (public domain)",
+    "pinAria": "{call}, locator {grid}",
+    "me": "this station"
   }
 }

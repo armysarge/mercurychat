@@ -255,3 +255,24 @@ fn one_callsign_summary_is_the_lists_own_row() {
     assert_eq!(s.heard_summary_for("ZS6NEVER").unwrap(), None, "a favourite never heard has no observation");
     assert_eq!(s.heard_summary_for("ZS6NOBODY").unwrap(), None);
 }
+
+/// The Map asks for a window: from its start up to (not including) its end.
+#[test]
+fn heard_and_qsos_between_take_a_half_open_window() {
+    let mut s = Store::open_in_memory().unwrap();
+    for (call, at) in [
+        ("ZS6AAA", "2026-12-01T23:59:59.999Z"),
+        ("ZS6BBB", "2026-12-02T00:00:00.000Z"),
+        ("ZS6CCC", "2026-12-02T23:59:59.999Z"),
+        ("ZS6DDD", "2026-12-03T00:00:00.000Z"),
+    ] {
+        s.record_heard(&heard(call, at, "beacon")).unwrap();
+    }
+    let got = s.heard_between("2026-12-02T00:00:00.000Z", "2026-12-03T00:00:00.000Z").unwrap();
+    assert_eq!(got.iter().map(|r| r.callsign.as_str()).collect::<Vec<_>>(), ["ZS6BBB", "ZS6CCC"]);
+    let mut q = qso("q1", None);
+    q.start_utc = "2026-12-02T10:00:00.000Z".into();
+    s.create_qso(&q).unwrap();
+    assert_eq!(s.qsos_between("2026-12-02T00:00:00.000Z", "2026-12-03T00:00:00.000Z").unwrap().len(), 1);
+    assert!(s.qsos_between("2026-12-03T00:00:00.000Z", "2026-12-04T00:00:00.000Z").unwrap().is_empty());
+}

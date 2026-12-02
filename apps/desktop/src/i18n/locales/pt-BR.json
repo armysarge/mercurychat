@@ -17,7 +17,8 @@
     "logbook": "Logbook",
     "files": "Arquivos",
     "chats": "Conversas",
-    "broadcasts": "Transmissões"
+    "broadcasts": "Transmissões",
+    "map": "Mapa"
   },
   "modem": {
     "unavailable": "indisponível",
@@ -1626,5 +1627,35 @@
       "noLocator": "Adicione seu locator (por exemplo KG33) nas informações da estação para começar.",
       "simulator": "O simulador nunca é informado."
     }
+  },
+  "map": {
+    "title": "Mapa",
+    "day": "Dia (UTC)",
+    "range": "Mostrar",
+    "rangeOpt": {
+      "1": "esse dia",
+      "7": "7 dias até ele",
+      "30": "30 dias até ele"
+    },
+    "today": "Hoje",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "fit": "Enquadrar estações",
+    "world": "Mundo todo",
+    "aria": "Mapa-múndi com {n} estações",
+    "source": {
+      "heard": "ouvida",
+      "qso": "contatada"
+    },
+    "last": "Última {when} UTC · {n} vez(es) neste intervalo",
+    "open": "Abrir conversa",
+    "close": "Fechar",
+    "count": "{placed} de {total} estações colocadas no mapa",
+    "noOwnGrid": "Adicione seu locator nas informações da estação para ver seu próprio ponto.",
+    "unplaced": "Ainda sem locator: {calls}",
+    "empty": "Ainda não há estações neste intervalo.",
+    "credit": "Contorno: Natural Earth (domínio público)",
+    "pinAria": "{call}, locator {grid}",
+    "me": "esta estação"
   }
 }

@@ -241,6 +241,12 @@ pub enum AppCommand {
     SetAdifMode {
         mode: String,
     },
+    /// The stations heard and contacted from `from_utc` up to `to_utc` (ISO 8601 UTC),
+    /// with the locator each gave, for the Map page.
+    MapStations {
+        from_utc: String,
+        to_utc: String,
+    },
     /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
     SetPskReporter {
         on: bool,
@@ -520,6 +526,9 @@ impl Eq for AppCommand {}
 pub enum CommandOk {
     Snapshot(AppSnapshot),
     EncryptionHint(super::encryption::EncryptionHint),
+    MapStations {
+        stations: Vec<super::map::MapStation>,
+    },
     Profile(StationProfile),
     Message(ChatMessage),
     Conversations {

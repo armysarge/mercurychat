@@ -17,7 +17,8 @@
     "logbook": "Carnet de trafic",
     "files": "Fichiers",
     "chats": "Discussions",
-    "broadcasts": "Diffusions"
+    "broadcasts": "Diffusions",
+    "map": "Carte"
   },
   "modem": {
     "unavailable": "indisponible",
@@ -1626,5 +1627,35 @@
       "noLocator": "Ajoutez votre locator (par exemple KG33) dans les informations de la station pour commencer.",
       "simulator": "Le simulateur n'est jamais signalé."
     }
+  },
+  "map": {
+    "title": "Carte",
+    "day": "Jour (UTC)",
+    "range": "Afficher",
+    "rangeOpt": {
+      "1": "ce jour",
+      "7": "7 jours jusqu'à ce jour",
+      "30": "30 jours jusqu'à ce jour"
+    },
+    "today": "Aujourd'hui",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "fit": "Cadrer les stations",
+    "world": "Monde entier",
+    "aria": "Carte du monde avec {n} stations",
+    "source": {
+      "heard": "entendue",
+      "qso": "contactée"
+    },
+    "last": "Dernière {when} UTC · {n} fois dans cette plage",
+    "open": "Ouvrir la discussion",
+    "close": "Fermer",
+    "count": "{placed} stations sur {total} placées sur la carte",
+    "noOwnGrid": "Ajoutez votre locator dans les informations de la station pour voir votre repère.",
+    "unplaced": "Pas encore de locator : {calls}",
+    "empty": "Aucune station dans cette plage pour l'instant.",
+    "credit": "Contours : Natural Earth (domaine public)",
+    "pinAria": "{call}, locator {grid}",
+    "me": "cette station"
   }
 }
