@@ -16,22 +16,83 @@ fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
-/// One request through Hamlib's rigctld, its reply up to `RPRT`.
-async fn ask(addr: SocketAddr, line: &str) -> String {
-    let s = tokio::net::TcpStream::connect(addr).await.unwrap();
-    let (r, mut w) = s.into_split();
-    w.write_all(format!("{line}\n").as_bytes()).await.unwrap();
-    let mut r = BufReader::new(r);
-    let mut out = String::new();
-    let read = async {
-        while !out.contains("RPRT") {
-            if r.read_line(&mut out).await.unwrap() == 0 {
-                break;
+/// A connection to Hamlib's rigctld, kept for the requests, as Mercury and other
+/// programs keep theirs. Hamlib 4.6's rigctld now and then drops a connection
+/// it has just accepted (its log says `handle_socket: fdopen: Bad file
+/// descriptor`), which a client meets as a reset or a broken pipe before any
+/// reply. A client then connects again, and so does this one; a drop after a
+/// reply has started is a failure. The cause is a race in rigctld: a handler
+/// thread that is finishing closes a descriptor number that the next
+/// connection has already been given, so a client connects only after
+/// `SETTLE` has passed since the previous one left.
+const SETTLE: Duration = Duration::from_millis(600);
+
+struct Rigctld {
+    addr: SocketAddr,
+    reader: BufReader<tokio::net::tcp::OwnedReadHalf>,
+    writer: tokio::net::tcp::OwnedWriteHalf,
+}
+
+impl Rigctld {
+    async fn open(
+        addr: SocketAddr,
+    ) -> std::io::Result<(BufReader<tokio::net::tcp::OwnedReadHalf>, tokio::net::tcp::OwnedWriteHalf)> {
+        let (r, w) = tokio::net::TcpStream::connect(addr).await?.into_split();
+        Ok((BufReader::new(r), w))
+    }
+
+    async fn connect(addr: SocketAddr) -> Self {
+        let (reader, writer) = Self::open(addr).await.unwrap();
+        Rigctld { addr, reader, writer }
+    }
+
+    /// One request, and the reply up to `RPRT`. A request is resent on a new
+    /// connection (up to 5 times) when the connection fails before any reply.
+    async fn ask(&mut self, line: &str) -> String {
+        let mut last = String::new();
+        for attempt in 1..=5 {
+            match self.try_ask(line).await {
+                Ok(out) => return out,
+                Err(e) => {
+                    last = e.to_string();
+                    eprintln!("rigctld dropped the connection (attempt {attempt}): {last}");
+                    tokio::time::sleep(SETTLE).await;
+                    match Self::open(self.addr).await {
+                        Ok((r, w)) => (self.reader, self.writer) = (r, w),
+                        Err(e) => last = format!("{last}; reconnecting: {e}"),
+                    }
+                }
             }
         }
-    };
-    tokio::time::timeout(Duration::from_secs(10), read).await.expect("rigctld answers");
-    out
+        panic!("rigctld kept dropping the connection for {line:?}: {last}");
+    }
+
+    async fn try_ask(&mut self, line: &str) -> std::io::Result<String> {
+        self.writer
+            .write_all(
+                format!(
+                    "{line}
+"
+                )
+                .as_bytes(),
+            )
+            .await?;
+        let mut out = String::new();
+        let reader = &mut self.reader;
+        let read = async {
+            while !out.contains("RPRT") {
+                if reader.read_line(&mut out).await? == 0 {
+                    break;
+                }
+            }
+            Ok::<(), std::io::Error>(())
+        };
+        tokio::time::timeout(Duration::from_secs(10), read).await.expect("rigctld answers")?;
+        if out.is_empty() {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        Ok(out)
+    }
 }
 
 #[tokio::test]
@@ -62,11 +123,22 @@ async fn hamlib_opens_the_cat_server_and_keys_through_it() {
         assert!(child.try_wait().unwrap().is_none(), "rigctld exited: Hamlib could not open the CAT server");
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
-    assert!(ask(addr, "+f").await.contains("Frequency: 7105000"));
+    // rigctld answers a frequency request from its own cache while its poll
+    // thread is still filling it, so the value arrives a moment after the open.
+    tokio::time::sleep(SETTLE).await; // the probes above were connections that have just left
+    let mut rigctld = Rigctld::connect(addr).await;
+    let mut freq = rigctld.ask("+f").await;
+    while !freq.contains("Frequency: 7105000") {
+        assert!(start.elapsed() < Duration::from_secs(8), "rigctld never reported the frequency, last answer {freq:?}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        freq = rigctld.ask("+f").await;
+    }
 
-    assert!(ask(addr, "+T 1").await.contains("RPRT 0"));
+    let on = rigctld.ask("+T 1").await;
+    assert!(on.contains("RPRT 0"), "keying through Hamlib answered {on:?}");
     assert!(log.lock().unwrap().keyed, "keyed through Hamlib");
-    assert!(ask(addr, "+T 0").await.contains("RPRT 0"));
+    let off = rigctld.ask("+T 0").await;
+    assert!(off.contains("RPRT 0"), "unkeying through Hamlib answered {off:?}");
     assert!(!log.lock().unwrap().keyed, "unkeyed through Hamlib");
     let _ = child.kill().await;
 }
