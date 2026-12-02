@@ -99,3 +99,22 @@ fn station_open_takes_the_data_root_lock() {
         Ok(_) => panic!("second Station::open on the same data root succeeded"),
     }
 }
+
+/// On a shared Linux PC the station's chats, log and email address must not be
+/// readable by other users: the data root is the owner's alone, also when it
+/// already existed with the default permissions.
+#[cfg(unix)]
+#[test]
+fn data_root_is_private_to_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let parent = tempfile::tempdir().unwrap();
+    let fresh = parent.path().join("new");
+    let _l = lock_data_root(&fresh).unwrap();
+    assert_eq!(std::fs::metadata(&fresh).unwrap().permissions().mode() & 0o777, 0o700);
+
+    let old = parent.path().join("old");
+    std::fs::create_dir(&old).unwrap();
+    std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let _l2 = lock_data_root(&old).unwrap();
+    assert_eq!(std::fs::metadata(&old).unwrap().permissions().mode() & 0o777, 0o700);
+}

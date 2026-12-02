@@ -64,8 +64,24 @@ fn pid_path(lock_path: &Path) -> PathBuf {
     lock_path.with_file_name(name)
 }
 
+/// Create the data root if needed and, on Unix, make it the owner's alone
+/// (0700), also when it already exists with the default permissions: it holds
+/// the chats, the log and the station's email address, and on a shared PC other
+/// users must not read them. Windows folders under the user's profile are
+/// already private to the user.
+fn make_private(root: &Path) -> Result<(), std::io::Error> {
+    std::fs::create_dir_all(root)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
 /// Lock `root/station.lock` for this process.
 pub fn lock_data_root(root: &Path) -> Result<LockFile, LockError> {
+    make_private(root)?;
     match take(&root.join("station.lock"))? {
         Taken::Held(l) => Ok(l),
         Taken::Busy(holder) => Err(LockError::DataRootBusy { path: root.to_path_buf(), holder }),
