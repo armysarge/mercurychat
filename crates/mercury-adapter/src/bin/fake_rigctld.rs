@@ -1,7 +1,7 @@
 //! A stand-in for Hamlib's rigctld in the supervisor's tests: takes rigctld's
 //! flags, serves a `FakeRigctld` on `-T`/`-t` and says so on stderr.
 //!
-//! - `FAKE_RIGCTLD_FAIL=<text>`: print `<text>` to stderr and exit 1 at once,
+//! - `FAKE_RIGCTLD_FAIL=<text>` (or the text in a `fake-rigctld.fail` file beside it): print `<text>` to stderr and exit 1 at once,
 //!   as rigctld does when it cannot open the rig.
 //! - `FAKE_RIGCTLD_SPAM=<n>`: after the ready line, print `line 1` .. `line n`.
 //! - `-l`: print a short model table in Hamlib's columns and exit.
@@ -18,7 +18,10 @@ const MODELS: &str = " Rig #  Mfg                    Model                   Ver
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    if let Ok(text) = std::env::var("FAKE_RIGCTLD_FAIL") {
+    // The same, from a `fake-rigctld.fail` file beside the program (a test that cannot set the daemon's environment).
+    let beside =
+        std::env::current_exe().ok().and_then(|e| std::fs::read_to_string(e.with_file_name("fake-rigctld.fail")).ok());
+    if let Some(text) = std::env::var("FAKE_RIGCTLD_FAIL").ok().or(beside) {
         eprintln!("{text}");
         std::process::exit(1);
     }

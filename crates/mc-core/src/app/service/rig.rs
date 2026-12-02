@@ -717,6 +717,15 @@ impl App {
             }
             _ => {}
         }
+        if let Some(why) = &self.rigctld_why {
+            if let Ok(mut w) = why.lock() {
+                match &state {
+                    DaemonState::Failed { reason } => *w = Some(reason.clone()),
+                    DaemonState::Running | DaemonState::Reused | DaemonState::Starting => *w = None,
+                    DaemonState::Restarting => {}
+                }
+            }
+        }
         self.rig.policy.set_daemon(Some(shown));
         self.rig.dirty = true;
     }

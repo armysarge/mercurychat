@@ -48,6 +48,9 @@ pub struct BuiltInRun {
     pub audio_chosen: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The profile's managed rigctld, which must answer before Mercury starts.
     pub rigctld: Option<std::net::SocketAddr>,
+    /// Why MercuryChat's rigctld failed (its last stderr line or exit code),
+    /// set by the actor so "did not answer" can say what rigctld said (owner, 2 Dec).
+    pub rigctld_why: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
 
 #[derive(Debug, Clone)]

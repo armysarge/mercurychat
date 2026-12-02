@@ -215,6 +215,7 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
         modem_detail: None,
         builtin_detail: None,
         builtin_audio: None,
+        rigctld_why: None,
         bundle: opts.bundle,
         session: None,
         chat: None,
@@ -406,6 +407,8 @@ struct App {
     builtin_detail: Option<ModemDetail>,
     /// The running built-in Mercury's "sound card chosen" flag, shared with its task.
     builtin_audio: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// Shared with the built-in run: why MercuryChat's rigctld failed, if it did.
+    rigctld_why: Option<Arc<std::sync::Mutex<Option<String>>>>,
     bundle: Option<crate::bundle::Bundle>,
     logs_dir: Option<PathBuf>,
     /// When old heard records are next removed, and how often.
@@ -1619,6 +1622,7 @@ impl App {
             _ => None,
         };
         self.builtin_audio = None;
+        self.rigctld_why = None;
         self.set_builtin(None);
         self.start_rig(target.as_ref().map(|p| p.id.as_str()));
         self.freq_profile_changed(target.as_ref().map(|p| p.id.as_str()));
@@ -1644,6 +1648,7 @@ impl App {
             };
             let chosen = self.store.setting(&audio_chosen_key(&p.id)).ok().flatten().is_some();
             let chosen = Arc::new(std::sync::atomic::AtomicBool::new(chosen));
+            let why = Arc::new(std::sync::Mutex::new(None));
             let rig = crate::app::RigConfig::load(&self.store, &p.id);
             let rigctld =
                 matches!(rig.freq_control, crate::app::FreqControl::ManagedRigctld | crate::app::FreqControl::CatFile)
@@ -1654,7 +1659,9 @@ impl App {
                 ptt: crate::app::builtin_mercury_ptt(&rig, ports.rigctld),
                 audio_chosen: chosen.clone(),
                 rigctld,
+                rigctld_why: why.clone(),
             });
+            self.rigctld_why = Some(why);
             self.builtin_audio = Some(chosen);
         }
         let generation = self.log.generation();
