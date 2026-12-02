@@ -650,6 +650,19 @@ mod tests {
         (Engine::new(radio("Yaesu FT-991A"), Box::new(fake)), log)
     }
 
+    /// A client may send any number: one the radio cannot hold is refused, and
+    /// nothing reaches the radio.
+    #[test]
+    fn a_frequency_no_radio_can_hold_is_refused_and_sends_nothing() {
+        let (mut e, log) = icom();
+        let sent = log.lock().unwrap().sent.len();
+        for f in ["inf", "-inf", "nan", "1e30", "99999999999999999999", "-5", "1e9999"] {
+            assert_eq!(e.answer(&format!("F {f}")).unwrap(), "RPRT -1
+", "F {f}");
+        }
+        assert_eq!(log.lock().unwrap().sent.len(), sent, "nothing was sent to the radio");
+    }
+
     #[test]
     fn the_frequency_is_set_and_read_through_the_radios_own_commands() {
         let (mut e, log) = icom();
