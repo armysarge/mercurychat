@@ -27,7 +27,7 @@ cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml" | head -1)
 # What a release needs to contain.
 exe="MercuryChat_${version}_x64-setup.exe"
 [ -f "$dir/$exe" ] || fail "the Windows installer $exe is not in $dir"
-for f in THIRD-PARTY.md LICENSE approved-modem.txt BUILD-windows-x64.txt BUILD-linux-amd64.txt; do
+for f in THIRD-PARTY.md LICENSE BUILD-windows-x64.txt BUILD-linux-amd64.txt; do
   [ -f "$dir/$f" ] || fail "$f is not in $dir"
 done
 ls "$dir"/linux-amd64/*.deb >/dev/null 2>&1 || fail "no .deb in $dir/linux-amd64"
@@ -43,8 +43,16 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp "$dir/$exe" "$dir"/linux-amd64/*.deb "$dir"/arch/*.pkg.tar.zst "$dir"/source/* \
-   "$dir/THIRD-PARTY.md" "$dir/LICENSE" "$dir/approved-modem.txt" \
+   "$dir/THIRD-PARTY.md" "$dir/LICENSE" \
    "$dir/BUILD-windows-x64.txt" "$dir/BUILD-linux-amd64.txt" "$stage/"
+# GitHub rewrites any character outside letters, digits, dot, dash and underscore in an
+# asset's name (the "~" of a Debian beta version becomes "."), so the files get those names
+# here, before the checksums are made: SHA256SUMS must name what can be downloaded.
+for f in "$stage"/*; do
+  name=$(basename "$f"); safe=$(printf '%s' "$name" | tr -c 'A-Za-z0-9._
+-' '.')
+  [ "$name" = "$safe" ] || mv -- "$f" "$stage/$safe"
+done
 ( cd "$stage" && sha256sum -- * > "$stage.sums" && mv "$stage.sums" SHA256SUMS )
 
 notes="$stage.notes.md"
