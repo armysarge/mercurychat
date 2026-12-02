@@ -1,0 +1,23 @@
+name: Idea or feature
+description: Suggest something new or a change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation first. A good idea starts from a real problem on the air or at the desk.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+  - type: textarea
+    id: air
+    attributes:
+      label: Does it need anything over the air?
+      description: Anything sent by radio costs air time and must work with other stations. Say if you think it would.
+  - type: markdown
+    attributes:
+      value: Check the ROADMAP first; your idea may already have a place in it.

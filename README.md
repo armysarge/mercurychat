@@ -14,7 +14,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 [![TypeScript](https://img.shields.io/badge/TypeScript-frontend-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-storage-285771?logo=sqlite)](https://sqlite.org/)
 
-[Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Report an issue](https://github.com/armysarge/mercurychat/issues)
+[Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/mercurychat/issues)
 
 > **Early alpha: under active development.** MercuryChat is not ready for on-air use. Nothing is released, interfaces and stored data may change without notice, and it has not been tested on air.
 
@@ -54,9 +54,13 @@ MercuryChat should feel like the chat apps people already use every day: a conve
 
 | When | What |
 | --- | --- |
-| **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. First a security and optimization audit and a clean install test on Windows. |
+| **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
 | **1.0**, February 2027 | Encryption and signed messages, on-air field testing, a benchmark against VARA HF and Raspberry Pi support. |
 | **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link with a world map and PSK Reporter, other integrations, frequency slots and a user manual. |
 | **Later** | Games over the air, such as tic-tac-toe, battleships and chess. |
 
 These dates are targets, not promises. See the [full roadmap](ROADMAP.md).
+
+## Contributing
+
+Help is welcome, and you do not need to write code: translations (Spanish, French and Brazilian Portuguese are machine drafts), definitions for more radios, tests on a real radio and bug reports all matter. Read [CONTRIBUTING.md](CONTRIBUTING.md) to start, and [SECURITY.md](SECURITY.md) before you report a security problem. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
