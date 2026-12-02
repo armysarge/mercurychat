@@ -22,6 +22,17 @@ test("every workflow limits its token to reading the repository", () => {
       assert.ok(job && overrides === 1, `${name}: only the deploy job may add permissions`);
       const granted = job[1].split("\n").map((l) => l.trim()).filter(Boolean);
       assert.deepEqual(granted, ["contents: read", "pages: write", "id-token: write"], name);
+    } else if (name === "release.yml") {
+      // The one other exception: the publish job creates a DRAFT release, only when asked.
+      assert.equal(overrides, 1, `${name}: only the publish job may add permissions`);
+      const job = text.match(/^ {2}publish:\n((?: {4}.*\n| *\n)+)/m);
+      assert.ok(job, `${name}: no publish job`);
+      const perms = job[1].match(/^ {4}permissions:\n((?: {6}.*\n)+)/m);
+      assert.ok(perms, `${name}: the publish job has no permissions block`);
+      assert.deepEqual(perms[1].split("\n").map((l) => l.trim()).filter(Boolean), ["contents: write"], name);
+      assert.match(job[1], /^ {4}if: \$\{\{ inputs\.draft \}\}$/m, `${name}: the publish job must only run when "draft" is ticked`);
+      assert.match(job[1], /publish-draft\.sh/, `${name}: the publish job must go through publish-draft.sh`);
+      assert.doesNotMatch(job[1], /gh release (edit|delete)|draft=false/, `${name}: the publish job must never publish`);
     } else {
       assert.equal(overrides, 0, `${name}: a job overrides the permissions`);
     }
@@ -64,4 +75,10 @@ test("jobs running cargo on the runner install the pinned Rust first", () => {
     }
   }
   assert.ok(checked >= 2, `only ${checked} jobs run cargo`);
+});
+
+test("the draft script can only ever create a draft", () => {
+  const script = readFileSync(new URL("../../../lab/release/publish-draft.sh", import.meta.url), "utf8");
+  assert.match(script, /--draft/);
+  assert.doesNotMatch(script, /gh release (edit|delete|upload)|draft=false|--latest|--discussion/, "it must not publish, edit or delete");
 });

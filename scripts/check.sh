@@ -58,6 +58,9 @@ node --test apps/desktop/scripts/buildKind.test.mjs
 node --test apps/desktop/scripts/voiceMode.test.mjs
 # The GitHub workflows: read-only token, actions pinned by commit.
 node --test apps/desktop/scripts/workflows.test.mjs
+# The text of a GitHub release, and the script that creates it as a draft (never published).
+node --test apps/desktop/scripts/releaseNotes.test.mjs
+bash lab/release/test-publish-draft.sh
 npm --prefix apps/desktop run build
 
 # The UI's TypeScript contract is generated from the Rust types by `cargo test`
