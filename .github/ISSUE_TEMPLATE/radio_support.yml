@@ -1,0 +1,36 @@
+name: Radio or on-air report
+description: Add a radio, or tell us how MercuryChat worked on a real radio
+labels: [help wanted]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the Icom IC-7300 has been tried on a real radio so far, so every report helps.
+        Only transmit where your licence allows it. Use a dummy load or the dummy rig when you can.
+  - type: input
+    id: radio
+    attributes:
+      label: Radio (make and model)
+    validations:
+      required: true
+  - type: dropdown
+    id: control
+    attributes:
+      label: How the radio was controlled
+      options: [Built-in CAT, Hamlib rigctld (bundled), Hamlib rigctld (my own), FLRig, Not controlled (VOX or manual)]
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this?
+      options: [It worked, It partly worked, It did not work, I want to add this radio to the built-in list]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Bands and modes used, what worked (PTT, frequency, mode, reading the frequency), what did not, and the audio setup (sound card or built-in interface). For a new radio, link the maker's CAT manual.
+    validations:
+      required: true

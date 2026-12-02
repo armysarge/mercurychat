@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. **Do not post security problems here**: see SECURITY.md.
+        Do not paste messages, passwords or other people's details. Remove personal data from logs and screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+  - type: input
+    id: version
+    attributes:
+      label: MercuryChat version
+      description: Settings → About
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows 10, Windows 11, Linux (Debian or Ubuntu), Linux (Arch), Linux (other), Raspberry Pi]
+    validations:
+      required: true
+  - type: dropdown
+    id: modem
+    attributes:
+      label: Modem
+      options: [Built-in Mercury, My own Mercury (existing modem), Simulator]
+  - type: input
+    id: rig
+    attributes:
+      label: Radio and how it is controlled
+      description: For example "Icom IC-7300, built-in CAT" or "Yaesu FT-991A, Hamlib rigctld"
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostics
+      description: Settings → About → Prepare a diagnostics file. It never holds messages, files or your password. Attach it here if you can, after reading what is in it.
