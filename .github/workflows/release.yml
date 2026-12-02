@@ -5,6 +5,9 @@
 # releases, prints them and the line to approve them with, and stops. Check them,
 # then run again with that line in "approve". The files come out as the
 # "mercurychat-<version>-release" artifact; nothing is published or tagged.
+# With "draft" ticked it also creates a DRAFT pre-release on GitHub from them
+# (lab/release/publish-draft.sh): nothing is public until the owner presses
+# Publish there.
 # Actions are pinned by commit; the token can only read the repository.
 name: release
 on:
@@ -14,6 +17,10 @@ on:
         description: 'The line a first run printed, e.g. hamlib=4.7.2 mercury=33efac4e3089 (empty: only show the versions)'
         required: false
         default: ''
+      draft:
+        description: 'Also create a DRAFT GitHub release from the result (nothing is public until you press Publish on GitHub)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -188,6 +195,8 @@ jobs:
   package:
     needs: [resolve, modem, windows, windows-install, linux]
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -214,3 +223,23 @@ jobs:
           name: mercurychat-${{ steps.pack.outputs.version }}-release
           path: ${{ runner.temp }}/release/
           retention-days: 14
+
+  # Only when asked ("draft"), and only ever a DRAFT: the script has no way to
+  # publish. The one job with write access (apps/desktop/scripts/workflows.test.mjs).
+  publish:
+    if: ${{ inputs.draft }}
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mercurychat-${{ needs.package.outputs.version }}-release
+          path: ${{ runner.temp }}/release
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: bash lab/release/publish-draft.sh "$RUNNER_TEMP/release/$VERSION" "v$VERSION"
