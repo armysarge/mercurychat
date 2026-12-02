@@ -53,6 +53,8 @@ for f in "$stage"/*; do
 -' '.')
   [ "$name" = "$safe" ] || mv -- "$f" "$stage/$safe"
 done
+# A SHA256SUMS copied in from the package must not be listed in the new one (it could never verify).
+rm -f "$stage/SHA256SUMS"
 ( cd "$stage" && sha256sum -- * > "$stage.sums" && mv "$stage.sums" SHA256SUMS )
 
 notes="$stage.notes.md"

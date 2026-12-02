@@ -23,7 +23,7 @@ echo exe > "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe"
 echo deb > "$rel/linux-amd64/MercuryChat_0.5.0~beta.1_amd64.deb"
 echo arch > "$rel/arch/mercurychat-0.5.0beta.1-1-x86_64.pkg.tar.zst"
 echo tp > "$rel/THIRD-PARTY.md"; echo lic > "$rel/LICENSE"; echo ap > "$rel/approved-modem.txt"
-echo src > "$rel/source/mercurychat-0.5.0-beta.1-source.zip"; echo msrc > "$rel/source/mercury-v1.9.26-source.tar.gz"
+echo old > "$rel/source/SHA256SUMS"; echo src > "$rel/source/mercurychat-0.5.0-beta.1-source.zip"; echo msrc > "$rel/source/mercury-v1.9.26-source.tar.gz"
 printf 'target=linux-amd64\nmercury_version=v1.9.26\nmercury_commit=834d91bbd9380d93fdac29039cb1591a2d5d7859\nhamlib_version=4.7.2\n' > "$rel/BUILD-linux-amd64.txt"
 cp "$rel/BUILD-linux-amd64.txt" "$rel/BUILD-windows-x64.txt"
 ( cd "$rel" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
@@ -69,6 +69,7 @@ if run v0.5.0-beta.1 \
 
 # 2. The uploaded checksum file verifies the uploaded files, with no folder prefixes.
 if ( cd "$work/uploaded" && ! grep -q '\./\|/' SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null 2>&1 ); then ok "SHA256SUMS is flat and verifies every uploaded file"; else bad "SHA256SUMS is flat and verifies every uploaded file"; fi
+if ! grep -q " SHA256SUMS$" "$work/uploaded/SHA256SUMS"; then ok "SHA256SUMS does not list itself"; else bad "SHA256SUMS does not list itself"; fi
 
 # 2b. GitHub rewrites any character outside letters, digits, dot, dash and underscore in an
 #     asset's name (a "~" becomes "."), so the names uploaded, and listed in SHA256SUMS, use
