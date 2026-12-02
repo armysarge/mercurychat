@@ -44,11 +44,39 @@ pub struct Splash {
     revealed: AtomicBool,
 }
 
+/// The theme's canvas colour (the saved appearance), else the default dark one:
+/// the window is painted with it before the page is, so there is no white flash.
+pub fn canvas_colour(app: &AppHandle) -> tauri::window::Color {
+    const DEFAULT: (u8, u8, u8) = (0x0b, 0x10, 0x18);
+    let hex = crate::data_root(app)
+        .ok()
+        .and_then(|root| crate::appearance::load(&root))
+        .and_then(|json| serde_json::from_str::<crate::appearance::Appearance>(&json).ok())
+        .and_then(|a| a.tokens.get("canvas").cloned());
+    let (r, g, b) = hex.as_deref().and_then(parse_hex_rgb).unwrap_or(DEFAULT);
+    tauri::window::Color(r, g, b, 255)
+}
+
+/// `#rgb`, `#rrggbb` or `#rrggbbaa` (the alpha is ignored).
+fn parse_hex_rgb(v: &str) -> Option<(u8, u8, u8)> {
+    let d = v.strip_prefix('#')?;
+    let two = |i: usize| u8::from_str_radix(d.get(i..i + 2)?, 16).ok();
+    match d.len() {
+        3 => {
+            let one = |i: usize| u8::from_str_radix(d.get(i..i + 1)?, 16).ok().map(|x| x * 17);
+            Some((one(0)?, one(1)?, one(2)?))
+        }
+        6 | 8 => Some((two(0)?, two(2)?, two(4)?)),
+        _ => None,
+    }
+}
+
 pub fn open_splash(app: &AppHandle) -> tauri::Result<()> {
     app.manage(Splash { stage: Mutex::new(Stage::Opening), opened: Instant::now(), revealed: AtomicBool::new(false) });
     WebviewWindowBuilder::new(app, SPLASH, WebviewUrl::App("splash.html".into()))
         .title("MercuryChat")
         .inner_size(360.0, 180.0)
+        .background_color(canvas_colour(app))
         .resizable(false)
         .decorations(false)
         .center()
@@ -172,6 +200,7 @@ pub fn create_main(app: &AppHandle, data_dir: &Path) -> tauri::Result<()> {
         .min_inner_size(window_state::MIN_SIZE.width as f64, window_state::MIN_SIZE.height as f64)
         .decorations(false)
         .shadow(false)
+        .background_color(canvas_colour(app))
         .visible(false)
         .build()?;
     // `set_size` sets the inner size but the saved rectangle is the outer one
@@ -248,4 +277,19 @@ pub fn reveal_when_due(app: &AppHandle) {
         std::thread::sleep(wait);
         reveal(&app);
     });
+}
+
+#[cfg(test)]
+mod colour_tests {
+    use super::parse_hex_rgb;
+
+    #[test]
+    fn hex_colours_of_the_three_forms_are_read() {
+        assert_eq!(parse_hex_rgb("#0b1018"), Some((0x0b, 0x10, 0x18)));
+        assert_eq!(parse_hex_rgb("#0b1018ff"), Some((0x0b, 0x10, 0x18)));
+        assert_eq!(parse_hex_rgb("#fff"), Some((255, 255, 255)));
+        assert_eq!(parse_hex_rgb("0b1018"), None);
+        assert_eq!(parse_hex_rgb("#12345"), None);
+        assert_eq!(parse_hex_rgb("#gggggg"), None);
+    }
 }

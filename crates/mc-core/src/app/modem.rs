@@ -708,8 +708,8 @@ async fn start_builtin(
                 // What rigctld itself said, when it said anything; the CAT log has the rest.
                 let why = b.rigctld_why.lock().ok().and_then(|w| w.clone());
                 let text = match why {
-                    Some(why) => format!("rigctld did not answer on {addr}: {why} (see the CAT log)"),
-                    None => format!("rigctld did not answer on {addr}: see the CAT log"),
+                    Some(why) => format!("The radio did not answer (rigctld on {addr}: {why}). Is it switched on and connected? See the CAT log"),
+                    None => format!("The radio did not answer (rigctld on {addr}). Is it switched on and connected? See the CAT log"),
                 };
                 mercury_stopped(r, text).await;
                 return None;

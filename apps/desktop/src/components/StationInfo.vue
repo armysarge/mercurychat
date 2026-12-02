@@ -25,6 +25,10 @@ const busy = ref(false);
  *  its own 64-character limit for the profile; an answer carries 32 bytes. */
 const LIMITS: Partial<Record<Field, number>> = { name: 32, qth: 48, rig: 48, power: 16, antenna: 48, about: 256, email: 254 };
 const bytes = (s: string) => new TextEncoder().encode(s.trim()).length;
+/** What the operator counts: characters. (The limits above are bytes on the air, the same for plain letters.) */
+const chars = (s: string) => [...s.trim()].length;
+/** Accented and other special letters take more than one byte, so fewer fit. */
+const wide = (f: Field) => bytes(form[f]) > chars(form[f]);
 /** A stored value over its limit is kept, but left out of answers (never cut). */
 const over = computed(() => FIELDS.filter((f) => (LIMITS[f] ?? Infinity) < bytes(form[f])));
 
@@ -99,7 +103,7 @@ async function save() {
       <label v-for="f in FIELDS" :key="f" :class="{ wide: f === 'about' }">
         {{ t(`stationInfo.${f}`) }}
         <input v-model="form[f]" :name="f" :class="{ mono: f === 'grid' }" :maxlength="f === 'name' ? 64 : 256" :type="f === 'email' ? 'email' : 'text'" autocomplete="off" spellcheck="false" />
-        <span v-if="LIMITS[f]" :class="['small', over.includes(f) ? 'warn over-limit' : 'muted']" :data-field="f">{{ t(over.includes(f) ? "stationInfo.overLimit" : "stationInfo.limit", { n: LIMITS[f] }) }}</span>
+        <span v-if="LIMITS[f]" :class="['small', over.includes(f) ? 'warn over-limit' : 'muted']" :data-field="f">{{ t(over.includes(f) ? "stationInfo.overLimit" : "stationInfo.limit", { used: chars(form[f]), n: LIMITS[f] }) }}<template v-if="wide(f)"> {{ t("stationInfo.wide") }}</template></span>
         <span v-if="errors[f]" class="field-error">{{ errors[f] }}</span>
       </label>
     </div>
@@ -132,5 +136,7 @@ async function save() {
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space) calc(var(--space) * 2); }
 .fields input { width: 100%; }
 .wide { grid-column: 1 / -1; }
-.ticks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+/* Listed underneath each other, two side by side (one on a narrow window). */
+.ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 24px; }
+.ticks label { display: flex; align-items: center; gap: var(--space); }
 </style>

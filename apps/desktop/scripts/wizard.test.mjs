@@ -8,14 +8,14 @@ import { back, canSkip, next, skip, stepsFor, STEPS } from "../src/wizard.ts";
 const state = (step, skipped = []) => ({ step, draftProfileId: null, done: false, skipped, station: null });
 
 test("step_order", () => {
-  assert.deepEqual(STEPS, ["welcome", "station", "modem", "audio", "rig", "operate", "tour", "done"]);
+  assert.deepEqual(STEPS, ["welcome", "station", "modem", "audio", "rig", "operate", "done"]);
   assert.deepEqual(stepsFor("builtIn"), STEPS);
   assert.deepEqual(stepsFor(null), STEPS, "before the modem is chosen, every step is ahead");
 });
 
 test("my_own_mercury_skips_audio_and_rig", () => {
   // Its sound card and rig are set where that Mercury runs.
-  assert.deepEqual(stepsFor("existing"), ["welcome", "station", "modem", "operate", "tour", "done"]);
+  assert.deepEqual(stepsFor("existing"), ["welcome", "station", "modem", "operate", "done"]);
   assert.equal(next("modem", "existing"), "operate");
   assert.equal(back("operate", "existing"), "modem");
   // A resumed state on a step the path does not have moves on to the next it has.
@@ -46,5 +46,5 @@ test("welcome_modem_and_done_are_not_skipped", () => {
     assert.equal(canSkip(step), false, step);
     assert.deepEqual(skip(state(step), "builtIn"), state(step), step);
   }
-  for (const step of ["station", "audio", "rig", "operate", "tour"]) assert.equal(canSkip(step), true, step);
+  for (const step of ["station", "audio", "rig", "operate"]) assert.equal(canSkip(step), true, step);
 });

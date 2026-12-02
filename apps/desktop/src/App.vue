@@ -9,7 +9,7 @@ import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { t } from "./i18n";
 import {
-  activeProfile, app, badges, canAbort, chat, detail, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
+  activeProfile, app, badges, canAbort, chat, detail, selectProfile, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
@@ -181,6 +181,15 @@ const where = computed(() => {
 /** The header's station pill (the design canvas): the dial frequency as the strip shows it. */
 const pillFreq = computed(() => formatDigits(shownFreq.value?.hz));
 
+/** Start the station again (what choosing it again in Settings does). */
+const retrying = ref(false);
+async function retryStation() {
+  const id = activeProfile.value?.id;
+  if (!id) return;
+  retrying.value = true;
+  try { await selectProfile(id); } finally { retrying.value = false; }
+}
+
 /** The persistent banner for the modem's state (docs/04 §3 Recover). */
 const banner = computed(() => {
   switch (modemState.value) {
@@ -193,6 +202,7 @@ const banner = computed(() => {
         tone: "err",
         role: "alert",
         text: t("banner.fault", { detail: d ? summaryLine(d) : t("banner.faultUnknown") }),
+        retry: true,
         more: d && hasMore(d) ? d : undefined,
       };
     }
@@ -391,6 +401,7 @@ onUnmounted(() => {
     <div v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />
+      <button v-if="banner.retry && activeProfile" class="retry" :disabled="retrying" @click="retryStation">{{ t("banner.retry") }}</button>
     </div>
     <p v-if="voiceMode && !setup" class="banner warn voice-mode" role="alert">{{ t("banner.voiceMode", { mode: voiceMode }) }}</p>
     <p v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">

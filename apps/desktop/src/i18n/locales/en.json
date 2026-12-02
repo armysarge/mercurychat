@@ -66,7 +66,7 @@
   },
   "banner": {
     "recovering": "Reconnecting to the modem after the connection was lost. Nothing is resent automatically.",
-    "fault": "Modem fault: {detail}. Use the station again in Settings to retry.",
+    "fault": "Cannot use this station: {detail}.",
     "faultUnknown": "unknown",
     "details": "Details",
     "hideDetails": "Hide details",
@@ -93,7 +93,8 @@
       "message": "Sending your broadcast message… Other broadcasts wait until it has gone out.",
       "qsy": "Sending the frequency change… Other broadcasts wait until it has gone out."
     },
-    "voiceMode": "The radio is on {mode}, a voice mode: on it the radio would send its microphone, not Mercury's audio. Set it to USB-D (data). MercuryChat does this itself before its own CQs, beacons, broadcasts, Tune and calls when the radio is linked through Hamlib, but not for a call it answers."
+    "voiceMode": "The radio is on {mode}, a voice mode: on it the radio would send its microphone, not Mercury's audio. Set it to USB-D (data). MercuryChat does this itself before its own CQs, beacons, broadcasts, Tune and calls when the radio is linked through Hamlib, but not for a call it answers.",
+    "retry": "Retry"
   },
   "latest": {
     "title": "Latest broadcasts",
@@ -747,15 +748,16 @@
     "emailNote": "Your email goes into a draft only when you choose Insert email in the Macros menu.",
     "save": "Save station information",
     "saved": "Saved",
-    "limit": "At most {n} bytes",
-    "overLimit": "Over {n} bytes: left out of answers to other stations",
+    "limit": "{used} of {n} characters",
+    "overLimit": "{used} of {n} characters: too long, left out of answers to other stations",
     "share": {
       "title": "Share with other stations",
       "intro": "Answered automatically when a station in a session asks for your station info. Only the ticked fields go.",
       "emailNever": "Your email is never in an answer: send it with Send my email in a session.",
       "save": "Save sharing",
       "saved": "Sharing saved."
-    }
+    },
+    "wide": "Accented and special letters take more room."
   },
   "about": {
     "title": "About",
@@ -1088,7 +1090,10 @@
     "bad": "Mercury's audio failed: {error}",
     "hint": "Mercury restarts its audio with these devices and keeps them only if they work.",
     "advanced": "Advanced",
-    "advancedHint": "The sound system is this computer's usual one. Change the input channel only if your radio sends its audio on the right channel."
+    "advancedHint": "The sound system is this computer's usual one. Change the input channel only if your radio sends its audio on the right channel.",
+    "notConnected": "Mercury is not connected. Your choice is kept and applied when it connects.",
+    "pending": "A choice is waiting for Mercury to connect.",
+    "keep": "Save for when Mercury connects"
   },
   "info": {
     "refused": {
@@ -1306,7 +1311,6 @@
       "audio": "Sound card",
       "rig": "Rig and PTT",
       "operate": "How you operate",
-      "tour": "First contact",
       "done": "Done"
     },
     "progressAria": "Setup steps",
@@ -1368,7 +1372,7 @@
       "callTitle": "Call",
       "call": "opens a session with a station: type its callsign in Conversations, then press Call.",
       "cqTitle": "Call CQ",
-      "cq": "in the strip: announces that you are on the air and listening.",
+      "cq": "the CQ button above the spectrum on the Operate page: announces that you are on the air and listening. Broadcast and Beacons are beside it.",
       "chatTitle": "The chat",
       "chat": "type below and press Ctrl+Enter. Messages go out once a session is up, and each shows when it was delivered."
     },
@@ -1378,7 +1382,10 @@
       "skipped": "You skipped: {steps}. They are in Settings when you want them.",
       "manual": "Read the manual and project notes",
       "updates": "Check for updates",
-      "about": "About MercuryChat"
+      "about": "About MercuryChat",
+      "tourAsk": "Would you like a quick look around the app?",
+      "tourShow": "Show me around",
+      "tourHide": "Hide the tour"
     }
   },
   "diagnostics": {
@@ -1409,7 +1416,8 @@
     "none": "—",
     "beaconNow": "Send a beacon now",
     "broadcast": "Broadcast",
-    "beaconsOff": "Off"
+    "beaconsOff": "Off",
+    "modemDown": "Mercury is not connected."
   },
   "licences": {
     "title": "Licences",

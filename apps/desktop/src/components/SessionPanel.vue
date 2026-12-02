@@ -7,7 +7,6 @@ import { useI18n } from "vue-i18n";
 // QSO record (Task 11), the link, the modem's telemetry, beacons and the
 // activity log (M3a Task 10). A missing metric is never drawn as a value.
 import ActivityDrawer from "./ActivityDrawer.vue";
-import BeaconControl from "./BeaconControl.vue";
 import QsoCard from "./QsoCard.vue";
 import QsyCard from "./QsyCard.vue";
 import SessionMenu from "./SessionMenu.vue";
@@ -107,7 +106,6 @@ function where() {
     </section>
 
     <TelemetryPanel />
-    <BeaconControl :now="now" />
     <ActivityDrawer />
 
     <p v-if="snapshot && !activeProfile" class="muted small">{{ t("session.chooseStation") }}</p>

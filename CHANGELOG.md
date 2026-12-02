@@ -1,5 +1,15 @@
 # Planning changes
 
+## Unreleased: first-run fixes
+
+- **Operate:** Broadcast and Beacons are greyed out, with the reason, when Mercury is not connected (Call CQ already was). The beacon box is gone from the Session panel; beacons are set under Settings → Beacons and from the Beacons button.
+- **A radio that is off** is no longer reported as a "modem fault": the message now says the radio did not answer and asks whether it is switched on and connected. Error banners for a station that could not start have a **Retry** button.
+- **Audio settings** can be chosen while Mercury is not connected (built-in Mercury): the choice is kept and sent when Mercury connects.
+- **Setup guide:** the QSY schedule is no longer in it, and the tour is no longer a step: the last page offers a look around instead. What you typed in the guide (callsign, name, locator) now fills the forms in Settings, and a station that already existed no longer keeps empty name and locator fields.
+- **Settings:** "Use the free set" no longer fails on an empty callsign (the callsign is filled in); "Share with other stations" is two columns; Notifications and Sound sit side by side and wrap on a narrow window; the switches line up on the right; Station information limits show characters, not bytes.
+- **Spectrum and waterfall** show empty panels with the reason when Mercury's spectrum link is down.
+- **Start-up:** the splash window is painted in the theme's colour before the page loads, instead of a white block.
+
 ## Unreleased: encryption key (first step)
 
 - **Settings → Encryption:** you can set an encryption key (a passphrase of at least 8 characters, with a strength hint) for a station, after reading and acknowledging a notice that encrypting amateur radio signals is illegal in most countries. The key check (three groups of four characters) is for reading to the other station. The key can be removed at any time.

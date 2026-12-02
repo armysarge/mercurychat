@@ -8,7 +8,7 @@
 // can be checked one by one, read-only (SET-03). In the wizard (M5 §6) the
 // callsign, name and locator come from its Station step, the simulator is
 // not offered, and the new station starts in Receive only.
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { AppError } from "../bindings/AppError";
@@ -18,7 +18,8 @@ import type { StationProfile } from "../bindings/StationProfile";
 import type { WizardStation } from "../bindings/WizardStation";
 import { builtin } from "../builtin";
 import { info } from "../diag";
-import { snapshot } from "../store";
+import { activeProfile, snapshot } from "../store";
+import { wizard } from "../wizardState";
 
 const { t } = useI18n();
 const emit = defineEmits<{ done: [profile: StationProfile] }>();
@@ -28,14 +29,25 @@ const props = defineProps<{ receiveOnly?: boolean; station?: WizardStation | nul
 
 /** The Station step's answers, when it gave a callsign: the forms then do not ask again. */
 const given = computed(() => (props.station?.callsign.trim() ? props.station : null));
-const simCall = ref("");
-const bi = ref({ callsign: "", control: 8300, broadcast: 8100, ui: 10000, rigctld: 4532 });
+/** What is already known of the operator: the station in use, else the setup guide's answers.
+ *  The forms start from it, so nothing already typed once has to be typed again. */
+const known = computed(() => {
+  const p = activeProfile.value;
+  const w = wizard.value?.station;
+  return {
+    callsign: p?.callsign || w?.callsign?.trim() || "",
+    name: p?.name ?? w?.name ?? null,
+    grid: p?.grid ?? w?.grid ?? null,
+  };
+});
+const simCall = ref(known.value.callsign);
+const bi = ref({ callsign: known.value.callsign, control: 8300, broadcast: 8100, ui: 10000, rigctld: 4532 });
 const taken = ref<{ port: number; suggestion: BuiltInPorts } | null>(null);
 const builtinTitle = computed(() =>
   builtin.value?.mercury ? t("profile.builtInTitle", { version: builtin.value.mercury }) : t("profile.builtInTitleNoVersion"),
 );
 const ex = ref({
-  callsign: "", host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
+  callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
   broadcastPort: 8100 as number | "", telemetryUrl: "ws://127.0.0.1:10000/websocket",
 });
@@ -49,6 +61,12 @@ const defaultTelemetry = (host: string) => {
 function hostChanged() {
   if (!telemetryEdited) ex.value.telemetryUrl = defaultTelemetry(ex.value.host);
 }
+// A callsign still empty when the answer arrives (the setup guide, or the first station) is filled in.
+watch(() => known.value.callsign, (c) => {
+  for (const f of [simCall, bi.value, ex.value] as const) {
+    if ("value" in f) { if (!f.value) f.value = c; } else if (!f.callsign) f.callsign = c;
+  }
+});
 const errors = ref<Record<string, string>>({});
 const formError = ref("");
 const busy = ref(false);
@@ -59,7 +77,7 @@ const checking = ref(false);
 function fresh(callsign: string, modem: StationProfile["modem"]): StationProfile {
   const g = given.value;
   return {
-    id: "", callsign: g?.callsign ?? callsign, name: g?.name ?? null, grid: g?.grid ?? null, modem, lab: modem.kind === "simulator",
+    id: "", callsign: g?.callsign ?? callsign, name: g?.name ?? known.value.name, grid: g?.grid ?? known.value.grid, modem, lab: modem.kind === "simulator",
     receiveOnly: props.receiveOnly ?? false,
   };
 }
@@ -67,6 +85,8 @@ const wantedCall = (typed: string) => (given.value?.callsign ?? typed).trim().to
 /** A saved station reused: in Receive only when asked to start so. */
 const reuse = (p: StationProfile, modem: StationProfile["modem"]): StationProfile => ({
   ...p, modem, receiveOnly: props.receiveOnly ? true : p.receiveOnly,
+  // What the setup guide was told fills what the saved station lacks (never replaces what it has).
+  name: p.name ?? given.value?.name ?? null, grid: p.grid ?? given.value?.grid ?? null,
 });
 
 async function use(draft: StationProfile, prefix: string) {
