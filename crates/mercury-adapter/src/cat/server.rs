@@ -657,8 +657,12 @@ mod tests {
         let (mut e, log) = icom();
         let sent = log.lock().unwrap().sent.len();
         for f in ["inf", "-inf", "nan", "1e30", "99999999999999999999", "-5", "1e9999"] {
-            assert_eq!(e.answer(&format!("F {f}")).unwrap(), "RPRT -1
-", "F {f}");
+            assert_eq!(
+                e.answer(&format!("F {f}")).unwrap(),
+                "RPRT -1
+",
+                "F {f}"
+            );
         }
         assert_eq!(log.lock().unwrap().sent.len(), sent, "nothing was sent to the radio");
     }
