@@ -183,6 +183,7 @@ def trial(sender, receiver, from_call, to_call, payload, connect_timeout, timeou
     completion = None
     sending = time.monotonic()
     result["sending_monotonic"] = sending
+    progress = []
     deadline = sending + timeout
     sender.data.settimeout(timeout)
     try:
@@ -205,17 +206,24 @@ def trial(sender, receiver, from_call, to_call, payload, connect_timeout, timeou
             break
         if not chunk:
             break
+        arrival = time.monotonic()
         if first_byte is None:
-            first_byte = time.monotonic()
+            first_byte = arrival
         received.extend(chunk)
+        progress.append({"seconds": arrival - sending, "bytes": len(received)})
         if completion is None and len(received) >= len(wire) and received.startswith(wire):
-            completion = time.monotonic()
+            completion = arrival
             if integrity_grace is not None:
                 deadline = completion + integrity_grace
     observed = time.monotonic()
     verified = received == wire
     ended = completion if verified else observed
+    boundaries = [0.0, *(event["seconds"] for event in progress)]
+    if not verified:
+        boundaries.append(observed - sending)
     result.update({
+        "receive_progress": progress,
+        "max_receive_gap_seconds": max((b - a for a, b in zip(boundaries, boundaries[1:])), default=0.0),
         "finished_monotonic": observed,
         "first_byte_seconds": None if first_byte is None else first_byte - sending,
         "transfer_seconds": ended - sending,

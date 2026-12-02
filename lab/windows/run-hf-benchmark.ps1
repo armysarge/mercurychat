@@ -26,7 +26,8 @@ param(
     [switch]$Aligned,
     [switch]$Normalize,
     [switch]$Reverse,
-    [switch]$DiscardVaraRuntime
+    [switch]$DiscardVaraRuntime,
+    [ValidateRange(1,8)][int]$PlaybackPrefill = 1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -150,6 +151,7 @@ enabled = false
         }
         if ($Aligned) { $bridgeArgs += '--align' }
         if ($Normalize) { $bridgeArgs += '--normalize' }
+        if ($PlaybackPrefill -gt 1) { $bridgeArgs += @('--playback-prefill', $PlaybackPrefill) }
         $bridgeArgs = $bridgeArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
         $bridge = Start-Process -FilePath $AudioPython -ArgumentList $bridgeArgs `
             -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $audio 'stderr.log')
