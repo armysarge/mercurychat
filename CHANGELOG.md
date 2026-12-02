@@ -2,6 +2,8 @@
 
 ## Unreleased: pre-beta audit fixes
 
+- **Web pages can no longer drive the radio or the modem.** A page open in your browser could send a request to port 4532 (the radio), 8100 or 8300 (Mercury) on your PC, and the lines inside it were run as commands: it could retune or key the radio. The built-in CAT control, the bundled `rigctld` and the bundled Mercury now close such a connection before anything runs. **This protection is in the programs MercuryChat ships. If you use your own Mercury or `rigctld` ("existing modem"), it does not apply until those programs fix the same fault, so keep them off the network and close web pages you do not trust while you transmit.** Tested with Chrome and Edge on Windows; Firefox was not tested.
+- **Linux:** the data folder (chats, log, the station's email address) is now readable only by you, also when it already existed.
 - **Heard list:** updating one station no longer sums up every station, and records older than 30 days are now removed once a day while the app runs, not only when a station opens. The heard list and the latest broadcasts on screen drop them at the same time.
 - **Built-in modem:** every shipped file, libraries included, is checked before Mercury or rigctld is started.
 - **Files:** a received file can no longer be saved over one that appeared under the same name at the last moment. Only the newest 20 automatically refused offers stay listed.
