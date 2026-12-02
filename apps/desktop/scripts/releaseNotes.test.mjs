@@ -45,6 +45,9 @@ test("the notes carry the version, the honest caveats, the news, the modem versi
   assert.match(text, /IC-7300/);
   assert.match(text, /not code-signed|unknown publisher/i, "the unsigned Windows installer is declared");
   assert.match(text, /existing modem/i, "the existing-modem limit is declared");
+  assert.match(text, /rigctld[^.]*does not yet turn away/i, "the rigctld limit is declared");
+  assert.match(text, /Hamlib has been told/i);
+  assert.match(text, /built-in radio control/i, "the protected alternative is named");
   assert.match(text, /does not update itself|no automatic updates/i, "beta 1 has no updater");
   assert.match(text, /### encryption key \(first step\)/);
   assert.match(text, /Nothing is encrypted yet/);

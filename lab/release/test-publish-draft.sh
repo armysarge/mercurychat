@@ -77,6 +77,11 @@ if ! ls "$work/uploaded" | grep -q '[^A-Za-z0-9._-]' && ! grep -q '[^A-Za-z0-9._
   ok "asset names use only characters GitHub keeps, and SHA256SUMS lists those names"
 else bad "asset names use only characters GitHub keeps, and SHA256SUMS lists those names"; fi
 
+# 2c. approved-modem.txt is the build's own bookkeeping, not part of what users download.
+if ! ls "$work/uploaded" | grep -q 'approved-modem' && ! grep -q 'approved-modem' "$work/uploaded/SHA256SUMS"; then
+  ok "approved-modem.txt is not uploaded"
+else bad "approved-modem.txt is not uploaded"; fi
+
 # 3. The notes say what a release must say.
 if grep -q 'MercuryChat 0.5.0-beta.1 (beta)' "$work/uploaded/.notes.md" && grep -q 'It does a thing' "$work/uploaded/.notes.md" && grep -q 'Mercury v1.9.26' "$work/uploaded/.notes.md"; then ok "the notes carry the version, the news and the modem versions"; else bad "the notes carry the version, the news and the modem versions"; fi
 

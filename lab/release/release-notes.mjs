@@ -61,7 +61,8 @@ ${news}
 ## Known limits
 
 - Only the Icom IC-7300 has been tried on a real radio. Other radios are written from their makers' manuals.
-- If you use your own Mercury or \`rigctld\` (an "existing modem"), our protection against web pages sending commands to the radio does not apply to it. Keep it off a network, and close pages you do not trust while you transmit.
+- Hamlib's \`rigctld\` (the program that controls most radios: the one inside MercuryChat, and the one you may run yourself) does not yet turn away commands sent by web pages. Hamlib has been told. MercuryChat's built-in radio control does turn them away. Until Hamlib changes this, close web pages you do not trust while you transmit through \`rigctld\`, or use the built-in radio control if your radio is on its list.
+- If you use your own Mercury (an "existing modem"), our protection of the bundled Mercury does not apply to it. Keep it off a network.
 - Messages and files go out in the clear. Encrypting amateur radio is illegal in most countries.
 - The Windows installer is not code-signed yet.
 
