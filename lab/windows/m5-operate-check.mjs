@@ -41,6 +41,7 @@
 //      the panel's QSO record / Session tabs, the 2x2 facts and Save draft / Log QSO
 //   O19 the On air log (owner, 1 Dec): the session's chat both ways and a CQ
 //      as rows, the Heard filter, the live strip
+//   O21 the Operate buttons level with the state card; spectrum and waterfall side by side
 //   O12 the rail in the canvas's order, with no Heard (owner, 1 Dec): the
 //      sidebar shows "Heard Stations" unless Chats is chosen; Chats switches
 //      it to the chats and Operate back
@@ -301,6 +302,19 @@ try {
   await until(s, `/Sent|Not confirmed/.test(${text(".station-home .on-air tr[data-kind=cq][data-dir=tx] .result")})`, "the CQ and its outcome in On air", 30000);
   const cqRow = await s.eval(text(".station-home .on-air tr[data-kind=cq][data-dir=tx]"));
   results.push(`PASS O19 On air: chat sent and heard, CQ row "${cqRow}", Heard filter hides sent rows; live strip "${live.slice(0, 90)}"`);
+  // ---- O21 (owner, 2 Dec): the three buttons stand level with the state card
+  // (same top and bottom edge), and the spectrum and waterfall sit side by side.
+  const lay = await s.eval(`(() => {
+    const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return [b.top, b.bottom, b.left, b.right]; };
+    const btns = [...document.querySelectorAll('.station-home .actions .action')].map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; });
+    return { btns, card: r('.station-home .station-state'), panels: [...document.querySelectorAll('.station-home .waterfall.large .panel')].map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.left, b.right]; }) };
+  })()`);
+  if (!lay.card || lay.btns.length !== 3) throw new Error(`O21: ${JSON.stringify(lay)}`);
+  for (const [top, bottom] of lay.btns) {
+    if (Math.abs(top - lay.card[0]) > 1.5 || Math.abs(bottom - lay.card[1]) > 1.5) throw new Error(`O21: a button is not level with the card: ${JSON.stringify(lay)}`);
+  }
+  if (lay.panels.length === 2 && (Math.abs(lay.panels[0][0] - lay.panels[1][0]) > 1.5 || lay.panels[0][2] > lay.panels[1][1] + 1)) throw new Error(`O21: the spectrum and waterfall are not side by side: ${JSON.stringify(lay.panels)}`);
+  results.push(`PASS O21 Operate layout: three buttons level with the state card; ${lay.panels.length === 2 ? "spectrum and waterfall side by side" : "no spectrum in the simulator"}`);
   await fits("operate-onair");
   await s.eval("document.querySelector('.rail [data-rail=chats]').click()");
 

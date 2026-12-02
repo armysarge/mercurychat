@@ -116,8 +116,11 @@ function confirmTune() {
 const nextQsy = computed(() => snapshot.value?.scheduleNext ?? null);
 const fault = computed(() => rigView.value?.fault ?? null);
 /** Something the operator must see even with the panel closed. */
+// The red banner under the header already says why the modem is faulted; saying it again here
+// put the same line on screen two or three times (owner, 2 Dec).
+const stoppedShown = computed(() => builtinDetail.value?.kind === "mercuryStopped" && modemState.value !== "faulted");
 const alerting = computed(
-  () => builtinDetail.value?.kind === "chooseSoundCard" || builtinDetail.value?.kind === "mercuryStopped" || !!fault.value || !!rigUi.error,
+  () => builtinDetail.value?.kind === "chooseSoundCard" || stoppedShown.value || !!fault.value || !!rigUi.error,
 );
 const checkOff = computed(() => !!rigView.value?.pttCheckOff);
 const next = computed(() => (beacon.value?.active && beacon.value.nextDueUtc ? countdown(beacon.value.nextDueUtc, props.now) : null));
@@ -187,7 +190,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
         <div class="status small">
           <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="builtin-note link warn line" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
           <span v-else-if="builtinDetail?.kind === 'startingMercury'" class="builtin-note muted line" role="status">{{ t("strip.startingMercury") }}</span>
-          <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
+          <span v-else-if="stoppedShown && builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
           <span v-if="fault" class="chip ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>
           <span v-if="checkOff" class="chip ptt-check-off" :title="t('strip.pttCheckOffTitle')">{{ t("strip.pttCheckOff") }}</span>
           <span v-if="activeProfile && !idle" class="muted idle-only line" :title="t('strip.idleOnly')">{{ t("strip.idleOnly") }}</span>
@@ -221,7 +224,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
   <!-- With the panel closed, what needs the operator's eye still shows: a sound card to choose, Mercury stopped, a PTT fault, a refused rig command. -->
   <p v-if="!open && alerting" class="strip-alerts small">
     <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="link warn alert-sound-card" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
-    <span v-else-if="builtinDetail?.kind === 'mercuryStopped'" class="err line alert-mercury-stopped" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
+    <span v-else-if="stoppedShown && builtinDetail?.kind === 'mercuryStopped'" class="err line alert-mercury-stopped" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
     <span v-if="fault" class="chip ptt-fault alert-ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>
     <span v-if="rigUi.error" class="warn line alert-rig-error" role="alert" :title="rigUi.error">{{ rigUi.error }}</span>
   </p>
