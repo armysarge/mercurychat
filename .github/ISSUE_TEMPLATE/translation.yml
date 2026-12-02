@@ -1,0 +1,27 @@
+name: Translation
+description: Correct a translation, or offer a new language
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Spanish, French and Brazilian Portuguese are machine drafts, and more languages are wanted.
+        You can edit the file in `apps/desktop/src/i18n/locales/` and open a pull request (see CONTRIBUTING.md), or just tell us here.
+  - type: input
+    id: language
+    attributes:
+      label: Language
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this?
+      options: [A wrong or awkward text, Reviewing a whole language, A new language]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Where you saw the text, what it says now, and what it should say. If you want to take a whole language, say whether you are a native speaker.
