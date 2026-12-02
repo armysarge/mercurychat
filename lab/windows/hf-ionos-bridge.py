@@ -72,6 +72,8 @@ def main():
     parser.add_argument("--rx-gain-db", type=float, default=0)
     parser.add_argument("--align", action="store_true")
     parser.add_argument("--normalize", action="store_true")
+    parser.add_argument("--playback-prefill", type=int, choices=range(1, 9), default=1,
+                        help="Queue this many blocks before playback; values above 1 are diagnostic")
     args = parser.parse_args()
     if args.snr is not None and args.peaks is None:
         parser.error("--snr requires calibrated TX peaks via --peaks")
@@ -93,6 +95,9 @@ def main():
 
     in_queues = [queue.Queue(maxsize=8), queue.Queue(maxsize=8)]
     playback = [queue.Queue(maxsize=8) for _ in (args.pids or [None])]
+    playback_ready = threading.Event()
+    if args.playback_prefill == 1:
+        playback_ready.set()  # Preserve the historical playback startup.
     armed = threading.Event()
     peaks = np.zeros(2)
     rx_peaks = np.zeros(2)
@@ -128,6 +133,9 @@ def main():
         def callback(samples, frames, _time, status):
             if frames != BLOCK or status:
                 mark_fault("sample_errors", index)
+                samples.fill(0)
+                return
+            if not playback_ready.is_set():
                 samples.fill(0)
                 return
             try:
@@ -214,6 +222,8 @@ def main():
                         else:
                             playback[0].put(rx, timeout=2)
                         counts["blocks"] += 1
+                        if counts["blocks"] == args.playback_prefill:
+                            playback_ready.set()
                         if counts["blocks"] == 30:
                             armed.set()
                             if sync_server is None:
@@ -226,6 +236,7 @@ def main():
                 engine.stdin.close()
                 engine.wait(timeout=5)
                 report = dict(counts, peak_a=peaks[0], peak_b=peaks[1], mode=args.mode, snr_db=args.snr,
+                              playback_prefill_blocks=args.playback_prefill,
                               reference_peaks=args.peaks, seed=args.seed, sample_rate=RATE, block_size=BLOCK,
                               rx_gain_db=args.rx_gain_db, rx_peak_a=rx_peaks[0], rx_peak_b=rx_peaks[1],
                               calibrated_tx_peaks=args.peaks, normalized_peak=REFERENCE_PEAK if args.normalize else None,
