@@ -124,7 +124,8 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 
 /* The buttons and the station's state, side by side; stacked when narrow. */
 .top { display: grid; gap: calc(var(--space) * 1.5); grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
-.actions { display: grid; gap: var(--space); grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; }
+/* The buttons fill the row to the state card's height, so both edges line up (owner, 2 Dec). */
+.actions { display: grid; gap: var(--space); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(84px, 1fr); grid-auto-rows: auto; }
 .action {
   display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 84px; min-width: 0;
   padding: calc(var(--space) * 1.5); border-radius: 12px; text-align: center;

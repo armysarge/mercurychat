@@ -362,9 +362,13 @@ canvas { width: 100%; height: 100%; display: block; background: var(--canvas); b
 /* The station home's form: the panels stacked, the full width of the card. */
 .waterfall.large { flex-direction: column; align-items: stretch; height: auto; }
 .waterfall.large .head { flex-direction: row; align-items: center; justify-content: space-between; }
-.waterfall.large .panels { flex-direction: column; gap: 8px; }
-.waterfall.large .panel { width: 100%; height: 120px; }
-.waterfall.large .panel + .panel { height: 180px; }
+/* Spectrum and waterfall side by side, each half the card (owner, 2 Dec); stacked when narrow. */
+.waterfall.large .panels { flex-direction: row; gap: 8px; }
+.waterfall.large .panel { flex: 1 1 0; min-width: 0; width: auto; height: 150px; }
+@media (max-width: 700px) {
+  .waterfall.large .panels { flex-direction: column; }
+  .waterfall.large .panel { flex: none; width: 100%; }
+}
 .waterfall.large .x, .waterfall.large .y { font-size: 10px; }
 .head-buttons { display: inline-flex; align-items: center; gap: 4px; }
 .wf-settings { padding: 0 6px; }
