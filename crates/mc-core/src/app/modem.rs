@@ -705,7 +705,13 @@ async fn start_builtin(
         };
         tokio::select! {
             up = wait => if !up {
-                mercury_stopped(r, format!("rigctld did not answer on {addr}: see the CAT log")).await;
+                // What rigctld itself said, when it said anything; the CAT log has the rest.
+                let why = b.rigctld_why.lock().ok().and_then(|w| w.clone());
+                let text = match why {
+                    Some(why) => format!("rigctld did not answer on {addr}: {why} (see the CAT log)"),
+                    None => format!("rigctld did not answer on {addr}: see the CAT log"),
+                };
+                mercury_stopped(r, text).await;
                 return None;
             },
             _ = stopped(cmds, r) => return None,

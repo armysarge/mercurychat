@@ -531,6 +531,30 @@ async fn builtin_never_reuses_a_running_rigctld() {
     assert!(mercury_adapter::rigctl::answers_as_rigctld(theirs.addr).await, "theirs is left alone");
 }
 
+/// Owner, 2 Dec: when our rigctld cannot start (it exits at once, as with a
+/// COM port it cannot open), Mercury's stop message says what rigctld said,
+/// not only "see the CAT log".
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rigctld_that_cannot_start_says_why() {
+    let root = tempfile::tempdir().unwrap();
+    let bundle = test_bundle(root.path());
+    std::fs::write(root.path().join("modem").join("fake-rigctld.fail"), "rig_open: could not open COM10").unwrap();
+    let st = station(root.path(), bundle, "").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::SetRigConfig { config: managed_dummy() }).await.unwrap();
+    st.deselect().await;
+    assert!(closed_within(st.ports.control, Duration::from_secs(6)).await);
+    st.select().await;
+    let s = snap_until(&st.h, 40, "Mercury stopped", |s| {
+        matches!(s.builtin_detail, Some(ModemDetail::MercuryStopped { .. }))
+    })
+    .await;
+    let Some(ModemDetail::MercuryStopped { reason }) = s.builtin_detail else { unreachable!() };
+    assert!(reason.contains("did not answer"), "{reason}");
+    assert!(reason.contains("could not open COM10"), "carries rigctld's own words: {reason}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn switching_profile_stops_our_mercury() {
     let root = tempfile::tempdir().unwrap();
