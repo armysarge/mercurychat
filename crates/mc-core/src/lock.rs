@@ -74,7 +74,9 @@ fn make_private(root: &Path) -> Result<(), std::io::Error> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+        // Best effort: a folder on a FAT drive, or one owned by another user,
+        // cannot be changed, and that must not stop the station starting.
+        let _ = std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700));
     }
     Ok(())
 }
