@@ -280,7 +280,7 @@ async function checkExisting() {
       </div>
     </form>
 
-    <form v-if="info?.simulator !== false && !wizard" class="card stack simulator" @submit.prevent="useSimulator">
+    <form v-if="info?.simulator !== false && !props.wizard" class="card stack simulator" @submit.prevent="useSimulator">
       <h2>{{ t("profile.simulatorTitle") }}</h2>
       <p class="muted small">{{ t("profile.simulatorBody") }}</p>
       <template v-if="!given">
