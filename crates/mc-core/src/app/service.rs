@@ -108,6 +108,9 @@ pub struct AppOptions {
     /// How often old heard records are removed while the app runs (tests);
     /// `None` is once a day.
     pub purge_every: Option<std::time::Duration>,
+    /// Where PSK Reporter reports go (`host:port`). `None`: no reporter runs, which is
+    /// what every test gets; the desktop app gives the service's address.
+    pub psk_endpoint: Option<String>,
 }
 
 impl Default for AppOptions {
@@ -130,6 +133,7 @@ impl Default for AppOptions {
             bundle: None,
             logs_dir: None,
             purge_every: None,
+            psk_endpoint: None,
         }
     }
 }
@@ -267,7 +271,11 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
         files: files::FilesSide::default(),
+        psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
     };
+    if let Some(p) = &app.psk {
+        app.discovery.set_psk(p.spot_sender());
+    }
     let spectrum = app.modem_opts.spectrum.0.subscribe();
     tokio::spawn(async move {
         // A station the wizard is still setting up stays in Receive only,
@@ -447,6 +455,7 @@ struct App {
     pending: Option<Option<StationProfile>>,
     /// The activity log and broadcast counters; heard rows go to `chat`.
     discovery: Discovery,
+    psk: Option<super::psk_reporter::PskHandle>,
     /// The modem's listen mode, for the beacon capacity gate.
     listen_mode: ListenMode,
     /// The one CQ or beacon awaiting its outcome.
@@ -820,6 +829,17 @@ impl App {
             }
             AppCommand::SetFinaliseOnDisconnect { on } => {
                 self.store.set_setting(FINALISE_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
+                Ok(CommandOk::Done)
+            }
+            AppCommand::MapStations { from_utc, to_utc } => {
+                let store = self.chat_store()?;
+                let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
+                let qsos = store.qsos_between(&from_utc, &to_utc).map_err(storage)?;
+                Ok(CommandOk::MapStations { stations: super::map::merge(&heard, &qsos) })
+            }
+            AppCommand::SetPskReporter { on } => {
+                self.store.set_setting(super::psk_reporter::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
+                self.sync_psk();
                 Ok(CommandOk::Done)
             }
             AppCommand::SetBusyDetect { on } => {
@@ -1946,6 +1966,46 @@ impl App {
         qso
     }
 
+    /// Reporting to PSK Reporter is on unless the operator turned it off.
+    fn psk_enabled(&self) -> bool {
+        self.store.setting(super::psk_reporter::SETTING).ok().flatten().is_none_or(|v| v != "0")
+    }
+
+    /// Why reports cannot go for the station in use, if they cannot.
+    fn psk_receiver(&self) -> Result<crate::psk::Receiver, &'static str> {
+        let p = self.active_profile().ok_or("noStation")?;
+        if matches!(p.modem, ModemTarget::Simulator) {
+            return Err("simulator");
+        }
+        let locator = p.grid.as_deref().map(str::trim).filter(|g| crate::psk::valid_locator(g)).ok_or("noLocator")?;
+        Ok(crate::psk::Receiver {
+            callsign: p.callsign.to_uppercase(),
+            locator: locator.to_string(),
+            software: format!("MercuryChat {}", env!("CARGO_PKG_VERSION")),
+        })
+    }
+
+    /// Tell the reporter who is listening now (or that nobody is).
+    fn sync_psk(&self) {
+        let Some(psk) = &self.psk else { return };
+        psk.set_receiver(if self.psk_enabled() { self.psk_receiver().ok() } else { None });
+    }
+
+    fn psk_view(&self) -> super::psk_reporter::PskView {
+        let enabled = self.psk_enabled();
+        let why = self.psk_receiver().err();
+        let mut v = super::psk_reporter::PskView {
+            enabled,
+            reporting: enabled && why.is_none() && self.psk.is_some(),
+            why_not: if enabled { why.map(str::to_string) } else { None },
+            ..Default::default()
+        };
+        if let Some(p) = &self.psk {
+            p.fill(&mut v);
+        }
+        v
+    }
+
     /// "Listen before transmit": on unless the operator turned it off.
     fn busy_detect(&self) -> bool {
         self.store.setting(BUSY_DETECT_SETTING).ok().flatten().is_none_or(|v| v != "false")
@@ -2053,6 +2113,7 @@ impl App {
     }
 
     fn snapshot(&mut self) -> Result<AppSnapshot, AppError> {
+        self.sync_psk();
         let mut profiles = Vec::new();
         for row in self.store.profiles().map_err(storage)? {
             match from_row(&row) {
@@ -2087,6 +2148,7 @@ impl App {
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
             encryption: self.encryption_state(),
+            psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),
             schedule_next: self.schedule_next(),

@@ -108,6 +108,16 @@ impl Store {
             .optional()?)
     }
 
+    /// Every observation from `from_utc` up to (not including) `to_utc`, oldest first.
+    pub fn heard_between(&self, from_utc: &str, to_utc: &str) -> Result<Vec<HeardRow>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT {HEARD_COLUMNS} FROM heard_observations
+             WHERE observed_utc >= ?1 AND observed_utc < ?2 ORDER BY observed_utc, id"
+        ))?;
+        let rows = st.query_map(params![from_utc, to_utc], heard_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// One row per heard callsign: the latest observation, how many there are,
     /// and whether the callsign is a favourite. Most recently heard first.
     pub fn heard_summary(&self) -> Result<Vec<HeardSummaryRow>> {

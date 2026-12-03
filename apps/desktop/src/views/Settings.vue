@@ -19,6 +19,7 @@ import SoundSettings from "../components/SoundSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
+import PskSettings from "../components/PskSettings.vue";
 import FileSettings from "../components/FileSettings.vue";
 import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
@@ -180,6 +181,7 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'station'" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
     <StationInfo />
+    <PskSettings />
     <section v-if="activeProfile" class="card stack" aria-labelledby="h-logbook">
       <h2 id="h-logbook">{{ t("logbook.title") }}</h2>
       <label class="switch-row">

@@ -94,6 +94,8 @@ pub struct AppSnapshot {
     pub notify_prefs: NotifyPrefs,
     /// The encryption key's presence, check and notice (never the key).
     pub encryption: super::encryption::EncryptionState,
+    /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
+    pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as MercuryChat reads it through rigctld (M3b).
     pub rig: Box<RigView>,
     /// Mercury's tuning carrier (M3b).
@@ -238,6 +240,16 @@ pub enum AppCommand {
     /// digits or '-', stored upper-cased; anything else is refused.
     SetAdifMode {
         mode: String,
+    },
+    /// The stations heard and contacted from `from_utc` up to `to_utc` (ISO 8601 UTC),
+    /// with the locator each gave, for the Map page.
+    MapStations {
+        from_utc: String,
+        to_utc: String,
+    },
+    /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
+    SetPskReporter {
+        on: bool,
     },
     /// Turn Mercury's busy detector on or off: at once, and on every attach.
     SetBusyDetect {
@@ -514,6 +526,9 @@ impl Eq for AppCommand {}
 pub enum CommandOk {
     Snapshot(AppSnapshot),
     EncryptionHint(super::encryption::EncryptionHint),
+    MapStations {
+        stations: Vec<super::map::MapStation>,
+    },
     Profile(StationProfile),
     Message(ChatMessage),
     Conversations {

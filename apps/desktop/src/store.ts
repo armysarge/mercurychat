@@ -31,7 +31,7 @@ import { applyLanguage, rememberLanguage, t } from "./i18n";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "operate" | "conversations" | "files" | "logbook" | "broadcasts" | "settings" | "diagnostics";
+export type ViewName = "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -658,6 +658,13 @@ export async function removeEncryptionKey() {
 export async function encryptionHint(passphrase: string): Promise<EncryptionHint | null> {
   const r = await call({ type: "encryptionPassphraseHint", passphrase });
   return r.type === "encryptionHint" ? r : null;
+}
+
+/** Report the stations heard to PSK Reporter (app-wide; on by default). */
+export async function setPskReporter(on: boolean) {
+  await call({ type: "setPskReporter", on });
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ psk: r.psk });
 }
 
 /** Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by default). */

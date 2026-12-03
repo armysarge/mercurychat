@@ -47,9 +47,9 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 5. **Relay:** opt-in passing of messages through other stations, with a hop limit, expiry and receipts.
 6. **GPS, world map and spotting:**
    - **GPS device:** connect a GPS receiver for your own station's position.
-   - **World map:** the stations you have contacted and heard, with a date picker that starts on today.
+   - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
-   - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so it will be off until you turn it on.
+   - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide says so and Settings has the switch. *In the beta: on by default (owner's decision, 2 Dec 2026).*
 7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app.

@@ -13,6 +13,7 @@ import {
   reloadTransfers, session, snapshot, stopTimers, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
+import MapView from "./views/Map.vue";
 import Diagnostics from "./views/Diagnostics.vue";
 import Files from "./views/Files.vue";
 import Logbook from "./views/Logbook.vue";
@@ -59,6 +60,7 @@ const RAIL: RailItem[] = [
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
   { id: "broadcasts", page: "broadcasts", label: "nav.broadcasts", icon: "M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1Zm13-2a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" },
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
+  { id: "map", page: "map", label: "nav.map", icon: "M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" },
   { id: "diagnostics", page: "diagnostics", label: "nav.diagnostics", icon: "M3 13h4l3-7 4 12 3-5h4" },
   { id: "settings", page: "settings", label: "nav.settings", icon: "M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9M9 4h4v4H9zM13 10h4v4h-4zM7 16h4v4H7z" },
 ];
@@ -451,6 +453,7 @@ onUnmounted(() => {
         <Conversations v-else-if="app.page === 'conversations'" />
         <Files v-else-if="app.page === 'files'" />
         <Logbook v-else-if="app.page === 'logbook'" />
+        <MapView v-else-if="app.page === 'map'" />
         <Broadcasts v-else-if="app.page === 'broadcasts'" />
         <Settings v-else-if="app.page === 'settings'" />
         <Diagnostics v-else />

@@ -16,9 +16,10 @@ import type { WizardStep } from "../bindings/WizardStep";
 import AudioSettings from "../components/AudioSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import RigSettings from "../components/RigSettings.vue";
+import Switch from "../components/Switch.vue";
 import Waterfall from "../components/Waterfall.vue";
 import { builtin, settingsTabRequest } from "../builtin";
-import { app, snapshot } from "../store";
+import { app, setPskReporter, snapshot } from "../store";
 import { back, canSkip, next, skip, stepsFor, type WizardPath } from "../wizard";
 import { saveWizard, wizard } from "../wizardState";
 
@@ -164,6 +165,15 @@ const openAbout = () =>
 /** "Set up without the guide": the plain setup screen (or Operate, with a station). */
 const leave = () => save({ ...state.value, step: "done", done: true });
 
+/** PSK Reporter is on by default; the Station step says so and offers the switch. */
+async function choosePsk(on: boolean) {
+  try {
+    await setPskReporter(on);
+  } catch (e) {
+    error.value = describeError(e);
+  }
+}
+
 const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
 </script>
 
@@ -216,6 +226,15 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
           <p class="muted small">{{ t("wizard.station.more") }}</p>
           <button type="submit" hidden></button>
         </form>
+        <!-- PSK Reporter is on by default: the guide says so here, with the switch to turn it off. -->
+        <section class="card stack psk-notice" aria-labelledby="h-psk-wizard">
+          <h2 id="h-psk-wizard">{{ t("psk.title") }}</h2>
+          <p class="muted small">{{ t("psk.what") }}</p>
+          <label class="switch-row">
+            <span>{{ t("psk.switch") }}</span>
+            <Switch input-class="psk-enabled" :checked="snapshot?.psk.enabled ?? true" @change="choosePsk(($event.target as HTMLInputElement).checked)" />
+          </label>
+        </section>
       </template>
 
       <!-- 3. Modem -->

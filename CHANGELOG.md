@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased: map and PSK Reporter
+
+- **Map:** a new page shows the stations you have heard and contacted as pins with their callsigns, on a world outline drawn in your theme's colours, with the Maidenhead grid (fields far out, squares when you zoom in). A pin is placed at the centre of the locator the station gave; your own station is shown too. Pick a day (it starts on today, UTC) and show that day, or 7 or 30 days up to it. The outline is built in, so the map works with no internet and fetches nothing. Stations that gave no locator are listed under the map.
+- **PSK Reporter (on by default):** MercuryChat reports the stations it hears to PSK Reporter (pskreporter.info), a public map of who hears whom: each callsign with its locator, frequency, signal strength and time, plus your own callsign and locator, at most once every 5 minutes. It needs your grid locator and a frequency read from your radio; the simulator is never reported. **This is the one thing MercuryChat sends over the internet by itself.** The setup guide's Station step says so and has the switch; Settings → Station has it too, with the state of the last report.
+
 ## Unreleased: first-run fixes
 
 - **Operate:** Broadcast and Beacons are greyed out, with the reason, when Mercury is not connected (Call CQ already was). The beacon box is gone from the Session panel; beacons are set under Settings → Beacons and from the Beacons button.

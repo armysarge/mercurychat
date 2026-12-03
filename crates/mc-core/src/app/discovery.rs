@@ -390,6 +390,8 @@ pub struct Discovery {
     cq_halves: HashMap<String, HalfCq>,
     /// Ties broadcast frames to the modem's S/N reports of them.
     matcher: Matcher,
+    /// Where stations heard are also sent, for PSK Reporter (it drops them when reporting is off).
+    psk: Option<tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>>,
 }
 
 /// Which of a CQ's two control lines made its row.
@@ -416,11 +418,16 @@ impl Default for Discovery {
             offsets: Offsets::default(),
             cq_halves: HashMap::new(),
             matcher: Matcher::default(),
+            psk: None,
         }
     }
 }
 
 impl Discovery {
+    pub fn set_psk(&mut self, tx: tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>) {
+        self.psk = Some(tx);
+    }
+
     pub fn stats(&self) -> DiscoveryStats {
         self.stats
     }
@@ -543,7 +550,22 @@ impl Discovery {
             }
         }
         self.offsets.set(&row.callsign, &row.observed_utc, tuning.offset.clone());
+        self.report(&row);
         Some(row)
+    }
+
+    /// Hand a heard station to PSK Reporter: only with a dial frequency read just now
+    /// (the frequency reported is the dial's: Mercury's audio offset is not added).
+    fn report(&self, row: &HeardRow) {
+        let (Some(tx), Some(hz)) = (&self.psk, row.freq_hz.and_then(|f| u64::try_from(f).ok())) else { return };
+        let heard = chrono::DateTime::parse_from_rfc3339(&row.observed_utc).map_or(0, |t| t.timestamp());
+        let _ = tx.send(crate::psk::Spot {
+            callsign: row.callsign.clone(),
+            locator: row.grid.clone().filter(|g| crate::psk::valid_locator(g)),
+            freq_hz: hz,
+            snr_db: row.snr_db.filter(|v| v.is_finite()).map(|v| v.round().clamp(-128.0, 127.0) as i8),
+            heard_unix: u32::try_from(heard).unwrap_or(0),
+        });
     }
 
     /// Store one observation and publish it.
@@ -827,5 +849,31 @@ mod tests {
                 if entry.text.contains("1 broadcast(s)")),
             "{events:?}"
         );
+    }
+
+    fn dial(hz: u64) -> Tuning {
+        Tuning {
+            freq: Some(Reading { value: hz, source: "rig".into(), at_utc: now_utc(), age_ms: Some(100) }),
+            offset: None,
+        }
+    }
+
+    /// A heard station goes to PSK Reporter only with a dial frequency read just then.
+    #[test]
+    fn a_heard_station_is_handed_to_psk_reporter_with_the_dial_frequency() {
+        let mut store = Store::open_in_memory().unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut d = Discovery::default();
+        d.set_psk(tx);
+        let mut heard = row("ZS6PEER", "beacon");
+        heard.grid = Some("KG33".into());
+        heard.snr_db = Some(-4.6);
+        d.insert(&mut store, heard.clone(), &dial(14_105_000)).unwrap();
+        let spot = rx.try_recv().expect("a spot");
+        assert_eq!((spot.callsign.as_str(), spot.freq_hz, spot.snr_db), ("ZS6PEER", 14_105_000, Some(-5)));
+        assert_eq!(spot.locator.as_deref(), Some("KG33"));
+        // No frequency: nothing to report (PSK Reporter is about where, and on what frequency).
+        d.insert(&mut store, heard, &Tuning::default()).unwrap();
+        assert!(rx.try_recv().is_err());
     }
 }

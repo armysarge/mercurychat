@@ -17,7 +17,8 @@
     "logbook": "Logbook",
     "files": "Arquivos",
     "chats": "Conversas",
-    "broadcasts": "Transmissões"
+    "broadcasts": "Transmissões",
+    "map": "Mapa"
   },
   "modem": {
     "unavailable": "indisponível",
@@ -770,7 +771,7 @@
       "issues": "Relatar um problema",
       "releases": "Procurar atualizações"
     },
-    "updatesNote": "Procurar atualizações abre a página de versões no seu navegador. O MercuryChat nunca consulta a internet sozinho.",
+    "updatesNote": "Verificar atualizações abre a página de versões no navegador. O MercuryChat não procura atualizações sozinho. A única coisa que ele envia sozinho é o relatório ao PSK Reporter das estações que ouve, que você pode desativar em Ajustes → Estação.",
     "credits": "Construído sobre",
     "credit": {
       "mercury": "Mercury, o modem de HF, da Rhizomatica (GPL-3.0-or-later)",
@@ -1613,5 +1614,48 @@
     "save": "Definir a chave",
     "saving": "Definindo a chave…",
     "remove": "Remover a chave"
+  },
+  "psk": {
+    "title": "PSK Reporter",
+    "what": "O PSK Reporter é um mapa público de quem ouve quem. Quando ativado, o MercuryChat envia pela internet ao pskreporter.info os indicativos que ouve (com locator, frequência, intensidade do sinal e hora) e o seu indicativo e locator, no máximo uma vez a cada 5 minutos. Nada mais é enviado: nunca suas mensagens, arquivos ou e-mail.",
+    "switch": "Informar ao PSK Reporter as estações que ouço",
+    "reporting": "Os relatórios estão ativados para esta estação.",
+    "sent": "{n} informadas até agora, a última às {when} UTC.",
+    "error": "Não foi possível enviar o último relatório: {reason}",
+    "whyNot": {
+      "noStation": "Escolha uma estação para informar por ela.",
+      "noLocator": "Adicione seu locator (por exemplo KG33) nas informações da estação para começar.",
+      "simulator": "O simulador nunca é informado."
+    }
+  },
+  "map": {
+    "title": "Mapa",
+    "day": "Dia (UTC)",
+    "range": "Mostrar",
+    "rangeOpt": {
+      "1": "esse dia",
+      "7": "7 dias até ele",
+      "30": "30 dias até ele"
+    },
+    "today": "Hoje",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "fit": "Enquadrar estações",
+    "world": "Mundo todo",
+    "aria": "Mapa-múndi com {n} estações",
+    "source": {
+      "heard": "ouvida",
+      "qso": "contatada"
+    },
+    "last": "Última {when} UTC · {n} vez(es) neste intervalo",
+    "open": "Abrir conversa",
+    "close": "Fechar",
+    "count": "{placed} de {total} estações colocadas no mapa",
+    "noOwnGrid": "Adicione seu locator nas informações da estação para ver seu próprio ponto.",
+    "unplaced": "Ainda sem locator: {calls}",
+    "empty": "Ainda não há estações neste intervalo.",
+    "credit": "Contorno: Natural Earth (domínio público)",
+    "pinAria": "{call}, locator {grid}",
+    "me": "esta estação"
   }
 }

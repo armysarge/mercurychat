@@ -255,6 +255,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "notifySettings.kind.": () => constOf("components/NotificationSettings.vue", "KINDS"),
     // E1a: the passphrase strengths come from the core (Strength.ts).
     "encryption.strength.": () => unionOf("Strength.ts"),
+    // PSK Reporter: why reports cannot go (the core's PskView.whyNot).
+    "psk.whyNot.": () => ["noStation", "noLocator", "simulator"],
+    // The Map: the day ranges (Map.vue RANGES) and where a pin came from (the core's MapStation.source).
+    "map.rangeOpt.": () => ["1", "7", "30"],
+    "map.source.": () => ["heard", "qso"],
     "notify.delivery.": () => ["uncertain", "failed"],
     "notify.fault.": () => ["faulted", "recovering"],
     // M3b: the rig's banners (from the contract) and the gate's reasons (rig.ts mirrors the core's).
