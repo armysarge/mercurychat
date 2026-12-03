@@ -1,5 +1,11 @@
 # Planning changes
 
+## Unreleased: writing messages
+
+- **Spell check:** the message box underlines misspelled words in the app’s language, using the computer’s own dictionary (Settings → Appearance → Writing messages; on by default; nothing is sent anywhere).
+- **Emoji:** a picker beside the message box inserts at the cursor. An emoji costs 4 or more bytes, which the byte counter shows.
+- **Delivered sound:** a short chime when the other station acknowledges your message (Settings → Notifications → Sound; on by default).
+
 ## Unreleased: map and PSK Reporter
 
 - **Map:** a new page shows the stations you have heard and contacted as pins with their callsigns, on a world outline drawn in your theme's colours, with the Maidenhead grid (fields far out, squares when you zoom in). A pin is placed at the centre of the locator the station gave; your own station is shown too. Pick a day (it starts on today, UTC) and show that day, or 7 or 30 days up to it. The outline is built in, so the map works with no internet and fetches nothing. Stations that gave no locator are listed under the map.

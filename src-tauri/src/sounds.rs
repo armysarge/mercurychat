@@ -28,7 +28,7 @@ const MAX_NAME: usize = 200;
 const MAX_RADIO: usize = 8;
 
 /// What a sound is for.
-pub const KINDS: [&str; 6] = ["message", "heard", "broadcast", "file", "connected", "failed"];
+pub const KINDS: [&str; 7] = ["message", "delivered", "heard", "broadcast", "file", "connected", "failed"];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -39,6 +39,8 @@ pub struct SoundPrefs {
     /// 0–100.
     pub volume: u8,
     pub message: bool,
+    /// Your message was acknowledged by the other station.
+    pub delivered: bool,
     pub heard: bool,
     pub broadcast: bool,
     pub file: bool,
@@ -55,6 +57,7 @@ impl Default for SoundPrefs {
             speaker: None,
             volume: 60,
             message: true,
+            delivered: true,
             heard: true,
             broadcast: true,
             file: true,
@@ -69,6 +72,7 @@ impl SoundPrefs {
     fn wants(&self, kind: &str) -> bool {
         match kind {
             "message" => self.message,
+            "delivered" => self.delivered,
             "heard" => self.heard,
             "broadcast" => self.broadcast,
             "file" => self.file,
@@ -216,6 +220,7 @@ type Note = (f32, u32, u32, f32);
 fn notes(kind: &str) -> &'static [Note] {
     match kind {
         "message" => &[(1318.5, 0, 140, 0.8), (1760.0, 110, 220, 0.8)],
+        "delivered" => &[(988.0, 0, 90, 0.4), (1318.5, 80, 140, 0.4)],
         "heard" => &[(880.0, 0, 120, 0.5)],
         "broadcast" => &[(1046.5, 0, 110, 0.6), (1046.5, 150, 130, 0.6)],
         "file" => &[(784.0, 0, 150, 0.7), (987.8, 100, 150, 0.7), (1174.7, 200, 260, 0.7)],

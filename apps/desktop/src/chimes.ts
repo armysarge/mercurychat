@@ -1,4 +1,4 @@
-// Which core events chime (owner, 1 Dec): a message received, a station heard
+// Which core events chime (owner, 1 Dec): a message received, one of ours delivered, a station heard
 // (a CQ or beacon, not the same hearing again), a broadcast heard, a file
 // received, a session connected, a call failed. Each once: a later update of
 // the same thing (its S/N, its state) is not news. The shell decides whether
@@ -6,7 +6,7 @@
 // transmitting). No Vue here: the rules are tested on their own.
 import type { AppEvent } from "./bindings/AppEvent";
 
-export const CHIME_KINDS = ["message", "heard", "broadcast", "file", "connected", "failed"] as const;
+export const CHIME_KINDS = ["message", "delivered", "heard", "broadcast", "file", "connected", "failed"] as const;
 export type ChimeKind = (typeof CHIME_KINDS)[number];
 
 /** Things already chimed for, remembered this long. */
@@ -22,6 +22,7 @@ export class Chimes {
     switch (e.type) {
       case "messageChanged": {
         const m = e.message;
+        if (m.direction === "out") return m.state === "delivered" && this.first(`d:${m.peer}/${m.id}`) ? "delivered" : null;
         return m.direction === "in" && m.state === "received" && this.first(`m:${m.peer}/${m.id}`) ? "message" : null;
       }
       case "heard":

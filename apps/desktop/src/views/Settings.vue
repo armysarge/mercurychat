@@ -16,6 +16,7 @@ import MacroEditor from "../components/MacroEditor.vue";
 import EncryptionSettings from "../components/EncryptionSettings.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
 import SoundSettings from "../components/SoundSettings.vue";
+import ChatSettings from "../components/ChatSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
@@ -177,6 +178,7 @@ async function chooseFinalise(on: boolean) {
       <p class="muted small">{{ t("appearance.hint") }}</p>
       <p v-if="languageError" class="err" role="alert">{{ languageError }}</p>
     </section>
+    <ChatSettings />
     <ThemePicker />
     </div>
     <div v-show="tab === 'station'" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
