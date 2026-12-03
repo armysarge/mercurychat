@@ -6,6 +6,9 @@ use super::{chat, storage, App, ACTIVE_PROFILE};
 use crate::app::builtin::ini::MercuryCrypto;
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::encryption::{self, EncryptionState};
+use crate::app::events::LinkState;
+use crate::app::modem::ModemCmd;
+use crate::app::Activity;
 use crate::crypto::keys;
 use crate::profile::{ModemTarget, StationProfile};
 use std::path::{Path, PathBuf};
@@ -173,6 +176,7 @@ impl App {
         self.require_idle_for_key(&p)?;
         // The switch goes first: a key that cannot be removed is not used.
         self.store.delete_setting(&encryption::on_setting(&p.id)).map_err(storage)?;
+        self.tell_modem_switch(false);
         match std::fs::remove_file(file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed("delete the key", e)),
             _ => {
@@ -182,18 +186,41 @@ impl App {
         }
     }
 
+    /// A profile's switch, as stored.
+    pub(super) fn encryption_on(&self, profile_id: &str) -> bool {
+        matches!(self.store.setting(&encryption::on_setting(profile_id)), Ok(Some(v)) if v == "true")
+    }
+
     pub(super) fn set_encryption_on(&mut self, on: bool) -> Result<CommandOk, AppError> {
         let p = self.encryption_profile()?;
+        if matches!(self.activity(), Activity::Calling | Activity::Connected | Activity::Draining) {
+            return Err(refused("encryption.refused.busy", "end the call or session before changing the switch"));
+        }
         let setting = encryption::on_setting(&p.id);
-        if !on {
+        if on {
+            self.require_notice(&p.id)?;
+            if keys_here(&p) {
+                self.own_public_key()?;
+            }
+            self.store.set_setting(&setting, "true").map_err(storage)?;
+        } else {
             self.store.delete_setting(&setting).map_err(storage)?;
-            return Ok(CommandOk::Done);
         }
-        self.require_notice(&p.id)?;
-        if keys_here(&p) {
-            self.own_public_key()?;
+        self.tell_modem_switch(on);
+        Ok(CommandOk::Done)
+    }
+
+    fn tell_modem_switch(&self, on: bool) {
+        if let Some(task) = &self.task {
+            task.set_encryption(on);
         }
-        self.store.set_setting(&setting, "true").map_err(storage)?;
+    }
+
+    pub(super) fn send_unencrypted(&mut self) -> Result<CommandOk, AppError> {
+        if self.session.as_ref().map(|s| s.security) != Some(LinkState::HeldClear) {
+            return Err(refused("encryption.refused.notHeld", "there is no unencrypted link waiting for you"));
+        }
+        self.command_modem(ModemCmd::SendUnencrypted)?;
         Ok(CommandOk::Done)
     }
 
@@ -284,7 +311,7 @@ impl App {
             has_key: public.is_some(),
             fingerprint: public.map(|k| keys::fingerprint(&k)),
             acknowledged: self.acknowledged(&p.id).unwrap_or(false),
-            on: matches!(self.store.setting(&encryption::on_setting(&p.id)), Ok(Some(v)) if v == "true"),
+            on: self.encryption_on(&p.id),
             trusted: root.map(encryption::trusted_stations).unwrap_or_default(),
         }
     }

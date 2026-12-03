@@ -251,6 +251,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             files: Default::default(),
             busy_detect: true,
             builtin: None,
+            encrypt: false,
         },
         reports,
         task: None,
@@ -863,6 +864,7 @@ impl App {
             }
             AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
             AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
+            AppCommand::SendUnencrypted => self.send_unencrypted(),
             AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;
@@ -1684,6 +1686,7 @@ impl App {
         }
         let mut opts = self.modem_opts.clone();
         opts.busy_detect = self.busy_detect();
+        opts.encrypt = self.encryption_on(&p.id);
         if let ModemTarget::BuiltIn { ports } = &p.modem {
             let (Some(bundle), Some(stations)) = (self.bundle.clone(), self.modem_opts.stations_root.clone()) else {
                 let why = "the built-in modem is not part of this build".to_string();
@@ -1821,6 +1824,12 @@ impl App {
             ReportKind::BuiltIn(detail) => self.set_builtin(detail),
             ReportKind::Tune(result) => self.tune_report(result),
             ReportKind::Peer(m) => self.on_peer(m),
+            ReportKind::Security(security) => {
+                if let Some(mut s) = self.session.clone() {
+                    s.security = security;
+                    self.set_session(Some(s));
+                }
+            }
             ReportKind::File(ev) => self.on_file(ev),
             ReportKind::SimRig(addr) => self.rig_sim(addr),
             ReportKind::Telemetry(msg) => {

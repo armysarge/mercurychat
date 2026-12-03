@@ -47,7 +47,8 @@ pub use discovery::{ActivityEntry, DiscoveryStats, HeardBroadcast, HeardSource, 
 pub use encryption::{EncryptionState, TrustedStation};
 pub use endpoints::EndpointCheck;
 pub use events::{
-    is_current, AppEvent, EventEnvelope, EventLog, ModemDetail, ModemState, SessionDirection, SessionInfo, Since,
+    is_current, AppEvent, EventEnvelope, EventLog, LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo,
+    Since,
 };
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};

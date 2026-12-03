@@ -11,12 +11,52 @@ use crate::files::{display_name, publish, sanitize_name, unpack_zstd, Prepared, 
 use mc_storage::{Direction, OutState, Store, Stored, TransferRow, TransferState};
 use mch_protocol::payload::*;
 use mch_protocol::{encode, Decoder, Frame, FrameType, ObjectId, ProtocolError};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
+use ts_rs::TS;
+
+/// What is known about the link's encryption, with the operator's switch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum LinkState {
+    /// The switch is off: a link like any other.
+    #[default]
+    Plain,
+    /// The switch is on and Mercury has not yet said: held.
+    Unknown,
+    Encrypted,
+    /// The switch is on and the link is in the clear: held.
+    HeldClear,
+    /// In the clear, and the operator chose to send on it.
+    ReleasedClear,
+}
+
+impl LinkState {
+    /// Nothing of the operator's may be written to the link.
+    pub fn holds(self) -> bool {
+        matches!(self, LinkState::Unknown | LinkState::HeldClear)
+    }
+}
+
+/// Frames that carry what the operator wrote or shares, and so wait on a held
+/// link. The handshake, receipts, refusals and cancellations do not.
+fn operator_content(t: FrameType) -> bool {
+    matches!(
+        t,
+        FrameType::Chat
+            | FrameType::FileOffer
+            | FrameType::FileAccept
+            | FrameType::QsyPropose
+            | FrameType::QsyAnswer
+            | FrameType::InfoResponse
+    )
+}
 
 pub const APP_NAME: &str = "MercuryChat";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -45,6 +85,8 @@ pub struct SessionConfig {
     pub proto_minor: u8,
     /// The capabilities this side announces (`default_capabilities()`).
     pub capabilities: Vec<String>,
+    /// Where the link starts: `Plain`, or held until Mercury says.
+    pub link: LinkState,
 }
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
@@ -137,6 +179,8 @@ pub enum SessionCommand {
     },
     /// A minor-1 message; refused (`PeerSendRefused`) when not negotiated.
     Peer(PeerMsg),
+    /// The operator chose to send on this link though it is in the clear.
+    SendUnencrypted,
 }
 
 /// Inputs from the control plane.
@@ -145,6 +189,8 @@ pub enum ModemSignal {
     Buffer(u64),
     Disconnected,
     ControlLost,
+    /// `ENCRYPTED LINK` (true) or `UNENCRYPTED LINK`.
+    LinkSecurity(bool),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -215,6 +261,8 @@ pub enum SessionEvent {
     },
     /// A minor-1 message from the peer.
     Peer(PeerMsg),
+    /// The link's state: once when the session starts, then on each change.
+    Security(LinkState),
     /// A minor-1 send that never went on the wire.
     PeerSendRefused {
         what: &'static str,
@@ -301,6 +349,9 @@ pub struct Session<'a> {
     caps: Vec<String>,
     q_proto: VecDeque<Frame>,
     q_chat: VecDeque<(ObjectId, Frame)>,
+    link: LinkState,
+    /// Frames waiting for a link their content may go on.
+    held: VecDeque<Frame>,
     pending_user: VecDeque<SessionCommand>,
     out_file: Option<OutFile>,
     queued_files: VecDeque<(ObjectId, Prepared)>,
@@ -326,7 +377,10 @@ fn proto_err(e: impl std::fmt::Display) -> SessionEnd {
 impl<'a> Session<'a> {
     pub fn new(cfg: SessionConfig, store: &'a mut Store, events: mpsc::UnboundedSender<SessionEvent>) -> Self {
         let pacer = Pacer::new(cfg.nominal_bps, cfg.chunk as usize);
+        let link = cfg.link;
         Session {
+            link,
+            held: VecDeque::new(),
             cfg,
             store,
             events,
@@ -439,6 +493,7 @@ impl<'a> Session<'a> {
             Ok(f) => self.q_proto.push_back(f),
             Err(e) => return proto_err(e),
         }
+        self.emit(SessionEvent::Security(self.link));
         let hello_deadline = tokio::time::Instant::now() + self.cfg.hello_timeout;
         let mut buf = vec![0u8; 8192];
         let mut cmds_open = true;
@@ -490,6 +545,13 @@ impl<'a> Session<'a> {
                         self.pacer.observe_buffer(n, std::time::Instant::now());
                     }
                     Some(ModemSignal::Disconnected) => return SessionEnd::Disconnected,
+                    Some(ModemSignal::LinkSecurity(encrypted)) => {
+                        // Only an open question is answered: with the switch
+                        // off there is none.
+                        if self.link == LinkState::Unknown {
+                            self.set_link(if encrypted { LinkState::Encrypted } else { LinkState::HeldClear });
+                        }
+                    }
                     Some(ModemSignal::ControlLost) | None => return SessionEnd::ControlLost,
                 },
                 r = data.read(&mut buf) => match r {
@@ -526,6 +588,36 @@ impl<'a> Session<'a> {
         }
     }
 
+    fn set_link(&mut self, link: LinkState) {
+        self.link = link;
+        if !link.holds() {
+            // Ahead of anything queued since, in the order they were made.
+            while let Some(f) = self.held.pop_back() {
+                self.q_proto.push_front(f);
+            }
+        }
+        self.emit(SessionEvent::Security(link));
+    }
+
+    /// Write the protocol queue, setting operator content aside on a held link.
+    async fn flush_proto<S: AsyncWrite + Unpin>(&mut self, data: &mut S) -> Result<(), SessionEnd> {
+        while let Some(f) = self.q_proto.pop_front() {
+            if self.link.holds() && operator_content(f.ftype) {
+                self.held.push_back(f);
+            } else {
+                self.write_frame(data, &f).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Drop a held frame that has not gone out; true if there was one.
+    fn unhold(&mut self, id: ObjectId, t: FrameType) -> bool {
+        let before = self.held.len();
+        self.held.retain(|f| !(f.id == id && f.ftype == t));
+        self.held.len() != before
+    }
+
     fn send_error(&mut self, code: &str, text: &str) {
         if let Ok(f) = Reason::new(code, text).to_frame(FrameType::Error, ObjectId::ZERO) {
             self.q_proto.push_back(f);
@@ -541,17 +633,17 @@ impl<'a> Session<'a> {
     }
 
     async fn flush<S: AsyncWrite + Unpin>(&mut self, data: &mut S) -> Result<(), SessionEnd> {
-        while let Some(f) = self.q_proto.pop_front() {
-            self.write_frame(data, &f).await?;
-        }
+        self.flush_proto(data).await?;
         if !self.ready() {
             return Ok(());
         }
         while let Some(c) = self.pending_user.pop_front() {
             self.on_command(c).await;
-            while let Some(f) = self.q_proto.pop_front() {
-                self.write_frame(data, &f).await?;
-            }
+            self.flush_proto(data).await?;
+        }
+        // On a held link chat stays queued, and no file bytes move.
+        if self.link.holds() {
+            return Ok(());
         }
         while let Some((id, f)) = self.q_chat.pop_front() {
             let peer = self.cfg.peer_call.clone();
@@ -668,7 +760,8 @@ impl<'a> Session<'a> {
                         }
                         self.cancelled_after_end.push_back((id, of.sent));
                     }
-                    if let Some(f) = cancel() {
+                    // An offer still held was never seen: nothing to cancel there.
+                    if let Some(f) = cancel().filter(|_| !self.unhold(id, FrameType::FileOffer)) {
                         self.q_proto.push_back(f);
                     }
                     self.end_out_file(TransferState::Cancelled, Some("user")).await;
@@ -683,6 +776,11 @@ impl<'a> Session<'a> {
                         self.q_proto.push_back(f);
                     }
                     self.cancel_in_file(id, false).await;
+                }
+            }
+            SessionCommand::SendUnencrypted => {
+                if self.link == LinkState::HeldClear {
+                    self.set_link(LinkState::ReleasedClear);
                 }
             }
             SessionCommand::Peer(m) => {
@@ -1037,6 +1135,7 @@ impl<'a> Session<'a> {
     /// Cancelled here or by the peer. While the check runs, its result is
     /// discarded when it returns: nothing is published, no receipt (M4).
     async fn cancel_in_file(&mut self, id: ObjectId, by_peer: bool) {
+        self.unhold(id, FrameType::FileAccept);
         let Some(inf) = self.in_file.as_mut().filter(|i| i.id == id) else { return };
         let received = inf.received;
         if inf.verifying {

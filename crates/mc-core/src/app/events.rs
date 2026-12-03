@@ -13,6 +13,7 @@ use super::qsy::QsyView;
 use super::rig::{RigView, TuneView};
 use super::schedule::ScheduleNext;
 use super::telemetry::TelemetryView;
+pub use crate::session::LinkState;
 use serde::Serialize;
 use std::collections::VecDeque;
 use ts_rs::TS;
@@ -63,6 +64,8 @@ pub struct SessionInfo {
     /// The largest file the peer takes (its HELLO `max_file`).
     #[ts(type = "number")]
     pub peer_max_file: u64,
+    /// Encryption of this link; operator content waits while it is held.
+    pub security: LinkState,
 }
 
 /// The built-in modem's own state, beside the modem state (M5 §5.4–5.5).

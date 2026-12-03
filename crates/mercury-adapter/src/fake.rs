@@ -48,6 +48,10 @@ struct Station {
     crypto: bool,
     /// The client sent `ENCRYPT OFF`; forgotten when it leaves.
     encrypt_off: bool,
+    /// Answer every `ENCRYPT` with WRONG (fault injection).
+    encrypt_wrong: bool,
+    /// Send no `ENCRYPTED LINK` / `UNENCRYPTED LINK` line (fault injection).
+    mute_link_line: bool,
     /// `peers_dir`: per peer callsign, whether the key held for it is its own.
     trusts: std::collections::HashMap<String, bool>,
 }
@@ -222,6 +226,16 @@ impl FakeNet {
             Some(ok) => s.st[i].trusts.insert(peer.to_string(), ok),
             None => s.st[i].trusts.remove(peer),
         };
+    }
+
+    /// Make station `i` answer every `ENCRYPT` with WRONG.
+    pub fn set_encrypt_wrong(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].encrypt_wrong = on;
+    }
+
+    /// Station `i` gets no link line after CONNECTED.
+    pub fn set_mute_link_line(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].mute_link_line = on;
     }
 
     /// Calls to an unreachable station stay pending instead of failing.
@@ -533,6 +547,7 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             }
         }
         // TNC.md ENCRYPT: OK, then what is now in effect, also with crypto off.
+        ["ENCRYPT", _] if s.st[i].encrypt_wrong => send_line(&s, i, "WRONG"),
         ["ENCRYPT", v @ ("ON" | "OFF")] => {
             s.st[i].encrypt_off = *v == "OFF";
             send_line(&s, i, "OK");
@@ -602,7 +617,7 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
                     send_line(&s, j, "PENDING");
                     for k in 0..2 {
                         send_line(&s, k, &format!("CONNECTED {a} {b} 2300"));
-                        if s.st[k].crypto {
+                        if s.st[k].crypto && !s.st[k].mute_link_line {
                             let secure = keys == SessionKeys::Both;
                             send_line(&s, k, if secure { "ENCRYPTED LINK" } else { "UNENCRYPTED LINK" });
                         }

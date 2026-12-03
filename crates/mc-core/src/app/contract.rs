@@ -284,6 +284,8 @@ pub enum AppCommand {
     RemoveTrustedStation {
         callsign: String,
     },
+    /// Send on this session's unencrypted link though the switch is on.
+    SendUnencrypted,
     /// The active profile's encryption switch.
     SetEncryptionOn {
         on: bool,
