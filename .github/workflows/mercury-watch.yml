@@ -1,0 +1,89 @@
+# Watches for a new Mercury release and runs the real-Mercury contract suite
+# (lab/docker/contract) on it, so a Mercury that breaks MercuryChat is found the
+# week it appears, not on release day. Mondays, or by hand: Actions -> mercury-watch.
+# It builds the modem exactly as the release does (latest Mercury, our patches),
+# then runs every contract against it. A failure is a red run: read
+# lab/docker/contract/UPDATING.md. Nothing is published or released here.
+# Actions are pinned by commit; the token can only read the repository.
+name: mercury-watch
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run the contracts even when the newest Mercury was approved and tested before'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Is there a Mercury release that has not been approved before?
+        id: news
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          tag=$(gh api repos/Rhizomatica/mercury/releases/latest --jq .tag_name)
+          [[ $tag =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "unexpected Mercury tag: $tag" >&2; exit 1; }
+          echo "Newest Mercury release: $tag"
+          if grep -q "^mercury $tag " lab/release/approved-modem.txt && [ "$FORCE" != "true" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "$tag was approved before: nothing new to test." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the images
+        if: steps.news.outputs.run == 'true'
+        run: |
+          docker build -q -f lab/docker/Dockerfile.bundle -t mercurychat-bundle:jammy lab/docker
+          docker build -q -f lab/docker/Dockerfile -t mercurychat-lab:m0 lab/docker
+          docker build -q -t mercurychat-lab:rig lab/docker/rig
+          docker build -q -f lab/docker/Dockerfile.app --build-arg ARCH=amd64 -t mercurychat-app-build:amd64 lab/docker
+      - name: Build the modem as the release does (the newest Mercury and Hamlib)
+        if: steps.news.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          resolved="$RUNNER_TEMP/resolved"; out="$RUNNER_TEMP/modem"; mkdir -p "$out"
+          # Nothing is released here, so the line the resolver prints is its own approval.
+          line=$(bash lab/release/resolve-release.sh "$resolved" < /dev/null 2>&1 | sed -n 's/.*--approve "\(.*\)"$/\1/p' || true)
+          test -n "$line" || { echo "the resolver gave no approval line" >&2; exit 1; }
+          bash lab/release/resolve-release.sh "$resolved" --approve "$line" < /dev/null
+          cp lab/release/approved-modem.txt "$resolved/"
+          M=(-v "$PWD/lab/docker:/scripts:ro" -v "$PWD/lab:/pins:ro" -v "$PWD/lab/mercury-patches:/patches:ro"
+             -v "$resolved:/resolved:ro" -v "$out:/out")
+          docker run --rm "${M[@]}" mercurychat-bundle:jammy bash /scripts/build-bundle.sh --latest linux-amd64
+          grep -h "_version=\|^mode=\|^mercury_patches" "$out/linux-amd64/BUILD.txt"
+      - name: Run the contracts against it
+        if: steps.news.outputs.run == 'true'
+        run: |
+          modem="$RUNNER_TEMP/modem/linux-amd64"
+          chmod -R a+rX "$RUNNER_TEMP/modem"; chmod a+x "$modem/mercury" "$modem/rigctld"
+          set +e
+          bash lab/docker/contract/check-mercury.sh --bundle "$modem" --out "$RUNNER_TEMP/contracts"
+          rc=$?
+          {
+            echo "### Mercury ${{ steps.news.outputs.tag }}: contracts $([ $rc = 0 ] && echo passed || echo FAILED)"
+            echo '```'
+            cat "$RUNNER_TEMP/contracts/run/summary.txt" 2>/dev/null | grep -v '^PASS' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.news.outputs.run == 'true'
+        with:
+          name: contracts
+          path: |
+            ${{ runner.temp }}/contracts/run/summary.txt
+            ${{ runner.temp }}/contracts/run/contracts.log
+            ${{ runner.temp }}/contracts/run/lab-manifest.txt
+            ${{ runner.temp }}/contracts/listen-modes.txt
+          if-no-files-found: warn
+          retention-days: 30

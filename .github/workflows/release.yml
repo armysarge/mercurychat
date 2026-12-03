@@ -192,8 +192,43 @@ jobs:
           path: ${{ runner.temp }}/linux/
           retention-days: 1
 
+  # The real-Mercury contract suite (lab/docker/contract) against the very Mercury
+  # that is about to ship: two stations in Docker, no radio. A Mercury that breaks a
+  # contract stops the release (package, and so publish, wait for this job).
+  contracts:
+    needs: modem
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem
+      - name: Build the contract images
+        run: |
+          docker build -q -f lab/docker/Dockerfile -t mercurychat-lab:m0 lab/docker
+          docker build -q -t mercurychat-lab:rig lab/docker/rig
+          docker build -q -f lab/docker/Dockerfile.app --build-arg ARCH=amd64 -t mercurychat-app-build:amd64 lab/docker
+      - name: Run the contracts against the built Mercury
+        run: |
+          chmod -R a+rX "$RUNNER_TEMP/modem"
+          chmod a+x "$RUNNER_TEMP/modem/linux-amd64/mercury" "$RUNNER_TEMP/modem/linux-amd64/rigctld"
+          bash lab/docker/contract/check-mercury.sh --bundle "$RUNNER_TEMP/modem/linux-amd64" --out "$RUNNER_TEMP/contracts"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: contracts
+          path: |
+            ${{ runner.temp }}/contracts/run/summary.txt
+            ${{ runner.temp }}/contracts/run/contracts.log
+            ${{ runner.temp }}/contracts/run/lab-manifest.txt
+            ${{ runner.temp }}/contracts/listen-modes.txt
+          if-no-files-found: warn
+          retention-days: 30
+
   package:
-    needs: [resolve, modem, windows, windows-install, linux]
+    needs: [resolve, modem, windows, windows-install, linux, contracts]
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.pack.outputs.version }}
