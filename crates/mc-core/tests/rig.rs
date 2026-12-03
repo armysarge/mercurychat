@@ -223,7 +223,9 @@ async fn a_list_pick_holds_a_call_until_the_mode_is_set_too() {
     let t0 = Instant::now();
     h.call(AppCommand::TuneToEntry { id: entry.id.clone() }).await.unwrap();
     h.call(AppCommand::Call { peer: "ZS6XYZ".into() }).await.unwrap();
-    let at = connect_sent(&net, 5).await.expect("a CONNECT");
+    // 15 s: a slow runner delays every rigctld command by the same 400 ms, polls included.
+    let at =
+        connect_sent(&net, 15).await.unwrap_or_else(|| panic!("no CONNECT in 15 s; the modem saw {:?}", net.log()));
     let waited = at.saturating_duration_since(t0);
     assert!(
         waited >= Duration::from_millis(700),
