@@ -35,8 +35,8 @@ const SENDER_TEMPLATE: u16 = 0x9993;
 const AUTOMATIC: u8 = 1;
 
 /// The mode name sent for every spot. PSK Reporter reads an ADIF mode or
-/// submode; Mercury's modes have no ADIF name, so this is MercuryChat's own.
-pub const MODE: &str = "MERCURY";
+/// submode; Mercury's modes have no ADIF name, so this is the application name.
+pub const MODE: &str = "MercuryChat";
 
 /// Who is hearing: the receiver record in every datagram.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -316,8 +316,8 @@ mod tests {
         want.extend_from_slice(&[6]);
         want.extend_from_slice(b"KB1MBX");
         want.extend_from_slice(&hex("00 D6 B4 CB F9 00"));
-        want.extend_from_slice(&[7]);
-        want.extend_from_slice(b"MERCURY");
+        want.extend_from_slice(&[11]);
+        want.extend_from_slice(b"MercuryChat");
         want.push(1);
         want.extend_from_slice(&[4]);
         want.extend_from_slice(b"FN31");
