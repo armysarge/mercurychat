@@ -168,6 +168,8 @@ impl App {
             return Err(invalid("path", "choose where to save the file"));
         }
         std::fs::write(path, public).map_err(|e| failed("save the public key", e))?;
+        let p = self.encryption_profile()?;
+        self.store.set_setting(&encryption::shared_setting(&p.id), &p.callsign).map_err(storage)?;
         Ok(CommandOk::Done)
     }
 
@@ -177,6 +179,7 @@ impl App {
         // The switch goes first: a key that cannot be removed is not used.
         self.store.delete_setting(&encryption::on_setting(&p.id)).map_err(storage)?;
         self.tell_modem_switch(false);
+        self.store.delete_setting(&encryption::shared_setting(&p.id)).map_err(storage)?;
         match std::fs::remove_file(file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed("delete the key", e)),
             _ => {
@@ -282,7 +285,8 @@ impl App {
     /// A deleted profile takes its notice, switch and private key with it. The
     /// trusted list belongs to the app and stays.
     pub(super) fn forget_encryption(&mut self, profile_id: &str) {
-        for setting in [encryption::ack_setting(profile_id), encryption::on_setting(profile_id)] {
+        let settings = [encryption::ack_setting, encryption::on_setting, encryption::shared_setting];
+        for setting in settings.map(|name| name(profile_id)) {
             if let Err(e) = self.store.delete_setting(&setting) {
                 tracing::warn!("could not remove an encryption setting: {e}");
             }
@@ -311,6 +315,7 @@ impl App {
             has_key: public.is_some(),
             fingerprint: public.map(|k| keys::fingerprint(&k)),
             acknowledged: self.acknowledged(&p.id).unwrap_or(false),
+            shared_as: public.and_then(|_| self.store.setting(&encryption::shared_setting(&p.id)).ok().flatten()),
             on: self.encryption_on(&p.id),
             trusted: root.map(encryption::trusted_stations).unwrap_or_default(),
         }

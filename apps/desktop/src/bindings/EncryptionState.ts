@@ -15,6 +15,10 @@ available: boolean, hasKey: boolean,
  */
 fingerprint: string | null, 
 /**
+ * The callsign the public key was last saved under to share.
+ */
+sharedAs: string | null, 
+/**
  * The legal notice has been acknowledged for this profile.
  */
 acknowledged: boolean, 

@@ -642,6 +642,38 @@ export async function acknowledgeEncryptionNotice() {
   await refreshEncryption();
 }
 
+export async function createStationKey() {
+  await call({ type: "createStationKey" });
+  await refreshEncryption();
+}
+
+export async function deleteStationKey() {
+  await call({ type: "deleteStationKey" });
+  await refreshEncryption();
+}
+
+export async function exportPublicKey(path: string) {
+  await call({ type: "exportPublicKey", path });
+  await refreshEncryption();
+}
+
+/** What a public key file holds, before anything is trusted. */
+export async function readPublicKey(path: string) {
+  const r = await call({ type: "readPublicKey", path });
+  if (r.type !== "peerKey") throw new Error(r.type);
+  return r;
+}
+
+export async function addTrustedStation(path: string, callsign: string, replace: boolean) {
+  await call({ type: "addTrustedStation", path, callsign, replace });
+  await refreshEncryption();
+}
+
+export async function removeTrustedStation(callsign: string) {
+  await call({ type: "removeTrustedStation", callsign });
+  await refreshEncryption();
+}
+
 
 /** Report the stations heard to PSK Reporter (app-wide; on by default). */
 export async function setPskReporter(on: boolean) {

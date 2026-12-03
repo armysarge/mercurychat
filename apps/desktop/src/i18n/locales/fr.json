@@ -330,6 +330,7 @@
     "deleteQuestion": "Supprimer {callsign} ?",
     "deleteInUse": "Il est utilisé : toute session s'arrête aussitôt.",
     "deleteKeeps": "Son historique de messages reste sur cet ordinateur mais n'est plus affiché.",
+    "deleteKey": "Sa clé de chiffrement, s'il y en a une, est également supprimée.",
     "deleteConfirm": "Supprimer {callsign}",
     "deleteAria": "Supprimer {callsign}",
     "delete": "Supprimer",
@@ -1590,7 +1591,50 @@
     "noticeTitle": "À lire d'abord",
     "notice": "Dans la plupart des pays, la réglementation radioamateur interdit de chiffrer ce que vous émettez. N'activez le chiffrement que là où votre licence le permet. Vous êtes seul responsable de son usage légal.",
     "acknowledge": "Je comprends le risque juridique",
-    "acknowledged": "Vous avez pris connaissance de cet avis."
+    "acknowledged": "Vous avez pris connaissance de cet avis.",
+    "unavailable": {
+      "noStation": "Sélectionnez une station pour configurer sa clé.",
+      "ownModem": "La configuration des clés n'est pas encore disponible pour votre propre Mercury : configurez-les dans les réglages de Mercury. L'interrupteur retient toujours une discussion établie sans chiffrement.",
+      "noEncryption": "Ce modem n'a pas de chiffrement."
+    },
+    "key": {
+      "title": "Clé de {callsign}",
+      "none": "Cette station n'a pas encore de clé.",
+      "create": "Créer ma clé",
+      "fingerprint": "Empreinte :",
+      "share": "Partager ma clé…",
+      "shareHint": "Remettez le fichier enregistré à chaque station avec laquelle vous voulez une liaison chiffrée, et comparez l'empreinte avec elle.",
+      "saved": "Clé publique enregistrée dans {path}",
+      "sharedUnder": "Vous avez partagé cette clé sous {old}. Vos contacts ont de nouveau besoin du fichier sous {callsign}.",
+      "slash": "Les clés sont trouvées par nom de fichier, qui ne peut pas contenir « / » : les autres stations ne peuvent pas faire confiance à cet indicatif.",
+      "delete": "Supprimer la clé…",
+      "deleteWarning": "La clé privée est supprimée définitivement. Vos contacts auront besoin du fichier d'une nouvelle clé.",
+      "deleteConfirm": "Supprimer la clé"
+    },
+    "trusted": {
+      "title": "Stations de confiance",
+      "intro": "Leurs clés publiques, partagées par tous vos profils de station.",
+      "empty": "Aucune station de confiance pour l'instant.",
+      "add": "Ajouter une station de confiance…",
+      "callsign": "Indicatif",
+      "compare": "Demandez à l'autre opérateur de vous lire son empreinte, et n'enregistrez que si elle correspond.",
+      "save": "Faire confiance à cette clé",
+      "replace": "Remplacer la clé",
+      "replaceQuestion": "{callsign} est déjà de confiance avec {old}. Ce fichier est {new}.",
+      "remove": "Retirer",
+      "removeAria": "Retirer {callsign}",
+      "removeQuestion": "Retirer {callsign} ? Les liaisons chiffrées avec cette station cessent.",
+      "removeConfirm": "Retirer {callsign}"
+    },
+    "refused": {
+      "notice": "Lisez et acceptez d'abord l'avis sur le chiffrement.",
+      "keyExists": "Cette station a déjà une clé.",
+      "ownModem": "Les clés de votre propre Mercury se configurent dans ses réglages.",
+      "noKey": "Cette station n'a pas de clé utilisable. Supprimez un fichier de clé endommagé, puis créez une nouvelle clé.",
+      "exists": "Cet indicatif est déjà de confiance avec une autre clé. Choisissez de nouveau le fichier.",
+      "busy": "Terminez l'appel ou la session avant de changer l'interrupteur.",
+      "notHeld": "Aucune liaison non chiffrée n'attend votre décision."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

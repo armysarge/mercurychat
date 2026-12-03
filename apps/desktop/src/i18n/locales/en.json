@@ -329,6 +329,7 @@
     "deleteQuestion": "Delete {callsign}?",
     "deleteInUse": "It is in use: any session ends at once.",
     "deleteKeeps": "Its message history stays on this computer but is no longer shown.",
+    "deleteKey": "Its encryption key, if it has one, is deleted too.",
     "deleteConfirm": "Delete {callsign}",
     "deleteAria": "Delete {callsign}",
     "delete": "Delete",
@@ -1589,7 +1590,50 @@
     "noticeTitle": "Read this first",
     "notice": "In most countries, amateur radio rules forbid encrypting what you transmit. Turn encryption on only where your licence allows it. You alone are responsible for using it lawfully.",
     "acknowledge": "I understand the legal risk",
-    "acknowledged": "You have acknowledged this notice."
+    "acknowledged": "You have acknowledged this notice.",
+    "unavailable": {
+      "noStation": "Select a station to set up its key.",
+      "ownModem": "Key setup is not available for your own Mercury yet: set its keys in Mercury's settings. The switch still holds a chat that comes up unencrypted.",
+      "noEncryption": "This modem has no encryption."
+    },
+    "key": {
+      "title": "Key of {callsign}",
+      "none": "This station has no key yet.",
+      "create": "Create my key",
+      "fingerprint": "Fingerprint:",
+      "share": "Share my key…",
+      "shareHint": "Give the saved file to each station you want an encrypted link with, and compare the fingerprint with them.",
+      "saved": "Public key saved to {path}",
+      "sharedUnder": "You shared this key as {old}. Contacts need the file again under {callsign}.",
+      "slash": "Keys are found by file name, which cannot hold \"/\": other stations cannot trust this callsign.",
+      "delete": "Delete key…",
+      "deleteWarning": "The private key is removed for good. Contacts will need the file of a new key.",
+      "deleteConfirm": "Delete the key"
+    },
+    "trusted": {
+      "title": "Trusted stations",
+      "intro": "Their public keys, shared by all your station profiles.",
+      "empty": "No trusted station yet.",
+      "add": "Add a trusted station…",
+      "callsign": "Callsign",
+      "compare": "Ask the other operator to read you their fingerprint, and save only if it matches.",
+      "save": "Trust this key",
+      "replace": "Replace the key",
+      "replaceQuestion": "{callsign} is already trusted with {old}. This file is {new}.",
+      "remove": "Remove",
+      "removeAria": "Remove {callsign}",
+      "removeQuestion": "Remove {callsign}? Encrypted links with that station stop.",
+      "removeConfirm": "Remove {callsign}"
+    },
+    "refused": {
+      "notice": "Read the notice about encryption and acknowledge it first.",
+      "keyExists": "This station already has a key.",
+      "ownModem": "Keys for your own Mercury are set up in its settings.",
+      "noKey": "This station has no usable key. Delete a damaged key file, then create a new key.",
+      "exists": "That callsign is already trusted with another key. Choose the file again.",
+      "busy": "End the call or session before changing the switch.",
+      "notHeld": "There is no unencrypted link waiting for you."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

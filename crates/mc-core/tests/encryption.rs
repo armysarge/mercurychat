@@ -252,3 +252,24 @@ async fn deleting_a_profile_deletes_its_key_and_keeps_trusted() {
     assert_eq!(snapshot(&h).await.encryption.trusted.len(), 1);
     assert_ne!(id, second);
 }
+
+/// Contacts hold the public key under the callsign it was shared as: the
+/// screen can say so after a change of callsign.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_callsign_a_key_was_shared_under_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, id) = builtin(dir.path(), "ZS6ABC").await;
+    create_key(&h).await;
+    assert_eq!(snapshot(&h).await.encryption.shared_as, None);
+    let out = dir.path().join("ZS6ABC.pub").to_string_lossy().into_owned();
+    h.call(AppCommand::ExportPublicKey { path: out }).await.unwrap();
+    assert_eq!(snapshot(&h).await.encryption.shared_as.as_deref(), Some("ZS6ABC"));
+    let mut changed = StationProfile::new_builtin("ZS6NEW");
+    changed.id = id;
+    h.call(AppCommand::SaveProfile { profile: changed }).await.unwrap();
+    let s = snapshot(&h).await.encryption;
+    assert!(s.has_key, "the key stays with the station");
+    assert_eq!(s.shared_as.as_deref(), Some("ZS6ABC"));
+    h.call(AppCommand::DeleteStationKey).await.unwrap();
+    assert_eq!(snapshot(&h).await.encryption.shared_as, None);
+}

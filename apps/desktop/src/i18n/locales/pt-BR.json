@@ -330,6 +330,7 @@
     "deleteQuestion": "Excluir {callsign}?",
     "deleteInUse": "Está em uso: qualquer sessão termina na hora.",
     "deleteKeeps": "O histórico de mensagens continua neste computador, mas deixa de ser exibido.",
+    "deleteKey": "A chave de criptografia dela, se houver, também é excluída.",
     "deleteConfirm": "Excluir {callsign}",
     "deleteAria": "Excluir {callsign}",
     "delete": "Excluir",
@@ -1590,7 +1591,50 @@
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
     "acknowledge": "Entendo o risco legal",
-    "acknowledged": "Você confirmou este aviso."
+    "acknowledged": "Você confirmou este aviso.",
+    "unavailable": {
+      "noStation": "Selecione uma estação para configurar a chave dela.",
+      "ownModem": "A configuração de chaves ainda não está disponível para o seu próprio Mercury: configure-as nos ajustes do Mercury. A chave liga/desliga continua retendo uma conversa que se estabeleça sem criptografia.",
+      "noEncryption": "Este modem não tem criptografia."
+    },
+    "key": {
+      "title": "Chave de {callsign}",
+      "none": "Esta estação ainda não tem chave.",
+      "create": "Criar minha chave",
+      "fingerprint": "Impressão digital:",
+      "share": "Compartilhar minha chave…",
+      "shareHint": "Entregue o arquivo salvo a cada estação com a qual quiser um enlace criptografado e compare a impressão digital com ela.",
+      "saved": "Chave pública salva em {path}",
+      "sharedUnder": "Você compartilhou esta chave como {old}. Os contatos precisam do arquivo novamente como {callsign}.",
+      "slash": "As chaves são encontradas pelo nome do arquivo, que não aceita \"/\": outras estações não podem confiar neste indicativo.",
+      "delete": "Excluir chave…",
+      "deleteWarning": "A chave privada é removida em definitivo. Os contatos vão precisar do arquivo de uma nova chave.",
+      "deleteConfirm": "Excluir a chave"
+    },
+    "trusted": {
+      "title": "Estações confiáveis",
+      "intro": "As chaves públicas delas, compartilhadas por todos os seus perfis de estação.",
+      "empty": "Nenhuma estação confiável ainda.",
+      "add": "Adicionar uma estação confiável…",
+      "callsign": "Indicativo",
+      "compare": "Peça ao outro operador que leia a impressão digital dele e salve somente se conferir.",
+      "save": "Confiar nesta chave",
+      "replace": "Substituir a chave",
+      "replaceQuestion": "{callsign} já é confiável com {old}. Este arquivo é {new}.",
+      "remove": "Remover",
+      "removeAria": "Remover {callsign}",
+      "removeQuestion": "Remover {callsign}? Os enlaces criptografados com essa estação param.",
+      "removeConfirm": "Remover {callsign}"
+    },
+    "refused": {
+      "notice": "Primeiro leia e aceite o aviso sobre criptografia.",
+      "keyExists": "Esta estação já tem uma chave.",
+      "ownModem": "As chaves do seu próprio Mercury são configuradas nos ajustes dele.",
+      "noKey": "Esta estação não tem uma chave utilizável. Exclua um arquivo de chave danificado e crie uma nova.",
+      "exists": "Esse indicativo já é confiável com outra chave. Escolha o arquivo novamente.",
+      "busy": "Encerre a chamada ou a sessão antes de mudar a chave liga/desliga.",
+      "notHeld": "Não há enlace sem criptografia aguardando você."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

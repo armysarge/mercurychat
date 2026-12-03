@@ -1,12 +1,23 @@
 <script setup lang="ts">
-// Settings → Encryption: the legal notice, acknowledged once per station.
+// Settings → Encryption: the legal notice, acknowledged once per station, then
+// the station's key and the trusted stations. Mercury does the encrypting.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import { acknowledgeEncryptionNotice, snapshot } from "../store";
+import StationKey from "./StationKey.vue";
+import TrustedStations from "./TrustedStations.vue";
 
 const { t } = useI18n();
-const acknowledged = computed(() => snapshot.value?.encryption.acknowledged ?? false);
+const profile = computed(() => snapshot.value?.profiles.find((p) => p.id === snapshot.value?.activeProfileId));
+const state = computed(() => snapshot.value?.encryption);
+const acknowledged = computed(() => state.value?.acknowledged ?? false);
+/** Why there is nothing to set up here, if there is not. */
+const unavailable = computed(() => {
+  if (!profile.value) return "noStation";
+  if (profile.value.modem.kind === "existing") return "ownModem";
+  return state.value?.available ? null : "noEncryption";
+});
 const error = ref("");
 async function acknowledge() {
   error.value = "";
@@ -26,9 +37,14 @@ async function acknowledge() {
       <h3 id="h-enc-notice" class="label">{{ t("encryption.noticeTitle") }}</h3>
       <p class="warn">{{ t("encryption.notice") }}</p>
       <p v-if="acknowledged" class="muted small" role="status">{{ t("encryption.acknowledged") }}</p>
-      <button v-else type="button" class="acknowledge" @click="acknowledge">{{ t("encryption.acknowledge") }}</button>
+      <button v-else type="button" class="acknowledge" :disabled="!profile" @click="acknowledge">{{ t("encryption.acknowledge") }}</button>
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </section>
+    <p v-if="unavailable" class="muted unavailable">{{ t(`encryption.unavailable.${unavailable}`) }}</p>
+    <template v-else-if="acknowledged">
+      <StationKey :key="profile?.id" />
+      <TrustedStations :key="profile?.id" />
+    </template>
   </section>
 </template>
 

@@ -38,6 +38,7 @@ node --test apps/desktop/scripts/rigForm.test.mjs
 node --test apps/desktop/scripts/heardRun.test.mjs
 # The Map: Maidenhead locators to positions, and the grid lines (map/maidenhead.ts).
 node --test apps/desktop/scripts/maidenhead.test.mjs
+node --test apps/desktop/scripts/trustedForm.test.mjs
 # Quick messages first in the composer's macro menu (quick.ts).
 node --test apps/desktop/scripts/quick.test.mjs
 node --test apps/desktop/scripts/transfers.test.mjs

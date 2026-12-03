@@ -209,6 +209,7 @@ async function chooseFinalise(on: boolean) {
               {{ t("settings.deleteQuestion", { callsign: p.callsign }) }}
               <template v-if="p.id === snapshot.activeProfileId">{{ t("settings.deleteInUse") }} </template>
               {{ t("settings.deleteKeeps") }}
+              <template v-if="p.modem.kind !== 'existing'">{{ " " }}{{ t("settings.deleteKey") }}</template>
             </p>
             <button class="danger" :disabled="working" @click="remove(p.id)">{{ t("settings.deleteConfirm", { callsign: p.callsign }) }}</button>
             <button :disabled="working" @click="confirming = null">{{ t("settings.cancel") }}</button>

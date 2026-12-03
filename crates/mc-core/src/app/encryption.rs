@@ -30,6 +30,8 @@ pub struct EncryptionState {
     pub has_key: bool,
     /// Of this station's public key, to compare with the other operator.
     pub fingerprint: Option<String>,
+    /// The callsign the public key was last saved under to share.
+    pub shared_as: Option<String>,
     /// The legal notice has been acknowledged for this profile.
     pub acknowledged: bool,
     /// The encryption switch of this profile.
@@ -46,6 +48,11 @@ pub fn ack_setting(profile_id: &str) -> String {
 /// The setting holding a profile's encryption switch (`true` when on).
 pub fn on_setting(profile_id: &str) -> String {
     format!("enc.on.{profile_id}")
+}
+
+/// The setting holding the callsign a profile's public key was shared under.
+pub fn shared_setting(profile_id: &str) -> String {
+    format!("enc.shared.{profile_id}")
 }
 
 /// Earlier builds stored a key derived from a passphrase under this prefix.
