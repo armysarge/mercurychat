@@ -93,7 +93,6 @@ else
   # A reused lab bundle without its source: the pinned Mercury and Hamlib.
   . lab/mercury-pin.env; . lab/hamlib-pin.env
   git -C "$FORK" archive --format=zip --prefix="mercury-${MERCURY_COMMIT:0:12}/" -o "$out/source/mercury-${MERCURY_COMMIT:0:12}-source.zip" "$MERCURY_COMMIT"
-  for p in $MERCURY_PATCHES; do cp "lab/mercury-patches/$p" "$out/source/"; done
   cp "$HAMLIB_SRC/hamlib-$HAMLIB_VERSION.tar.gz" "$out/source/"
 fi
 cp THIRD-PARTY.md LICENSE "$out/"
