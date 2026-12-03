@@ -65,6 +65,8 @@ jobs:
         if: steps.news.outputs.run == 'true'
         run: |
           modem="$RUNNER_TEMP/modem/linux-amd64"
+          # The modem was built by Docker as root: take it over before changing modes.
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/modem"
           chmod -R a+rX "$RUNNER_TEMP/modem"; chmod a+x "$modem/mercury" "$modem/rigctld"
           set +e
           bash lab/docker/contract/check-mercury.sh --bundle "$modem" --out "$RUNNER_TEMP/contracts"
