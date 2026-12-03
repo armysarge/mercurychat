@@ -24,6 +24,8 @@ targets=("$@"); [ ${#targets[@]} -eq 0 ] && targets=(linux-amd64 windows-x64)
 . /pins/hamlib-pin.env
 # shellcheck disable=SC1091
 . /pins/mercury-pin.env
+# shellcheck disable=SC1091
+. /pins/libsodium-pin.env
 # shellcheck source=mercury-patches.sh
 . /scripts/mercury-patches.sh
 mercury_repo=/src; mercury_ref=$MERCURY_COMMIT
@@ -79,12 +81,16 @@ bash /scripts/check-mercury-limits.sh /m || exit 3
 rm -rf /out/source && mkdir -p /out/source
 tar -C / --exclude=m/.git -czf "/out/source/mercury-$mversion-source.tar.gz" m
 cp "$tarball" /out/source/
-( cd /out/source && sha256sum ./* > SHA256SUMS )
 
 for t in "${targets[@]}"; do
   echo "=== $t ==="
   prefix=/opt/hamlib/$t
   bash /scripts/build-hamlib.sh "$tarball" "$t" "$prefix"
+  # Mercury encrypts only when built with libsodium. It leaves it out of its own
+  # Windows builds, so both targets are told where it is on the make command line.
+  bash /scripts/build-sodium.sh "$t"
+  sodium=/opt/sodium/$t
+  crypto=("CRYPTO_CFLAGS=-DARQ_HAVE_CRYPTO -DSODIUM_STATIC -I$sodium/include" "CRYPTO_LDFLAGS=$sodium/lib/libsodium.a")
   cd /m && make clean > /dev/null 2>&1 || true
   out=/out/$t
   rm -rf "$out" && mkdir -p "$out"
@@ -94,7 +100,7 @@ for t in "${targets[@]}"; do
       # link the static library with its private libraries.
       export PKG_CONFIG_PATH=$prefix/lib/pkgconfig
       hl=$(pkg-config --static --libs hamlib)
-      make -j"$(nproc)" HAVE_HAMLIB=1 HAMLIB_CFLAGS="-I$prefix/include -DHAVE_HAMLIB" \
+      make -j"$(nproc)" "${crypto[@]}" HAVE_HAMLIB=1 HAMLIB_CFLAGS="-I$prefix/include -DHAVE_HAMLIB" \
         HAMLIB_CFLAGS_LOCAL="-I$prefix/include -DHAVE_HAMLIB" \
         HAMLIB_LDFLAGS="$hl" > /tmp/mercury-$t.log 2>&1 || { grep -m5 -E "error|Error" /tmp/mercury-$t.log >&2; exit 1; }
       unset PKG_CONFIG_PATH
@@ -103,7 +109,7 @@ for t in "${targets[@]}"; do
     windows-x64)
       # radio_io's own Makefile uses the vendored hamlib-w64 headers; ours must
       # match the DLL we ship, so both include paths point at our Hamlib.
-      make windows HAMLIB_W64_DIR="$prefix" HAMLIB_CFLAGS_LOCAL="-I$prefix/include -DHAVE_HAMLIB" \
+      make windows "${crypto[@]}" HAMLIB_W64_DIR="$prefix" HAMLIB_CFLAGS_LOCAL="-I$prefix/include -DHAVE_HAMLIB" \
         > /tmp/mercury-$t.log 2>&1 || { grep -m5 -E "error|Error" /tmp/mercury-$t.log >&2; exit 1; }
       cp "$(ls mercury.exe 2>/dev/null || find . -maxdepth 2 -name mercury.exe | head -1)" "$out/"
       cp "$prefix/bin/rigctld.exe" "$prefix/bin/libhamlib-4.dll" "$out/"
@@ -129,6 +135,7 @@ for t in "${targets[@]}"; do
     echo "hamlib_version=$HAMLIB_VERSION"
     echo "hamlib_sha256=$HAMLIB_SHA256"
     echo "mercury_version=$mversion"
+    echo "libsodium_version=$LIBSODIUM_VERSION"
     echo "mercury_commit=$commit"
     echo "mercury_patches=${applied:- none}"
     echo "mercury_patches_upstream=${skipped:- none}"
@@ -139,3 +146,5 @@ for t in "${targets[@]}"; do
   ( cd "$out" && find . -type f ! -name MANIFEST.sha256 | sed 's|^\./||' | sort | xargs sha256sum > MANIFEST.sha256 )
   bash /scripts/check-bundle.sh "$out" "$t" "$HAMLIB_VERSION"
 done
+# Sums of the sources, after the loop: it adds libsodium's tarball beside the others.
+( cd /out/source && rm -f SHA256SUMS && sha256sum ./* > SHA256SUMS )

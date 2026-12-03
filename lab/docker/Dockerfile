@@ -15,7 +15,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN dpkg --add-architecture arm64 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates build-essential git pkg-config file procps \
+      ca-certificates curl build-essential git pkg-config file procps \
       libpulse-dev libasound2-dev libhamlib-dev libssl-dev libiniparser-dev \
       gcc-aarch64-linux-gnu \
       libpulse-dev:arm64 libasound2-dev:arm64 libhamlib-dev:arm64 libssl-dev:arm64 \
