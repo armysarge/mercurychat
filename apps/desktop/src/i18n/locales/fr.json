@@ -1586,35 +1586,11 @@
   },
   "encryption": {
     "title": "Chiffrement",
-    "modalTitle": "Clé de chiffrement",
-    "intro": "Facultatif. Définissez une clé, puis activez le chiffrement dans une conversation : ce que vous envoyez est brouillé avec cette clé, et seule une station ayant la même clé peut le lire. Sans clé, rien n'est chiffré ni déchiffré.",
-    "notYet": "Cette version ne fait que garder la clé. Rien n'est encore chiffré.",
+    "intro": "Facultatif. Le modem Mercury chiffre la messagerie et les fichiers d'une connexion entre deux stations qui détiennent la clé publique l'une de l'autre. Chiffrement désactivé, tout est émis en clair.",
     "noticeTitle": "À lire d'abord",
     "notice": "Dans la plupart des pays, la réglementation radioamateur interdit de chiffrer ce que vous émettez. N'activez le chiffrement que là où votre licence le permet. Vous êtes seul responsable de son usage légal.",
-    "noticeShort": "Chiffrer les signaux radioamateur est illégal dans la plupart des pays. Vous êtes responsable de son usage légal.",
     "acknowledge": "Je comprends le risque juridique",
-    "acknowledged": "Vous avez pris connaissance de cet avis.",
-    "keySet": "Une clé est définie.",
-    "keyCheck": "Contrôle de la clé : {check}",
-    "keyCheckHelp": "Lisez-le à l'autre station. Si vos contrôles sont identiques, vous avez la même clé.",
-    "noKey": "Aucune clé : rien n'est chiffré ni déchiffré.",
-    "keyLabel": "Clé (une phrase)",
-    "newKeyLabel": "Nouvelle clé (une phrase)",
-    "show": "Afficher",
-    "hide": "Masquer",
-    "tooShort": "Utilisez au moins {min} caractères.",
-    "advice": "Utilisez au moins {min} caractères. Une phrase de plusieurs mots est idéale.",
-    "strengthNote": "Une longue phrase de plusieurs mots protège la clé ; une phrase courte peut être devinée par quiconque enregistre votre signal.",
-    "strength": {
-      "weak": "Faible",
-      "fair": "Moyenne",
-      "good": "Bonne"
-    },
-    "sameKey": "Les deux stations doivent utiliser la même clé. Avec des clés différentes, rien ne peut être lu.",
-    "storage": "La clé est conservée dans le fichier de réglages de cette station, sans protection supplémentaire. Quiconque peut lire vos fichiers peut la lire.",
-    "save": "Définir la clé",
-    "saving": "Définition de la clé…",
-    "remove": "Supprimer la clé"
+    "acknowledged": "Vous avez pris connaissance de cet avis."
   },
   "psk": {
     "title": "PSK Reporter",

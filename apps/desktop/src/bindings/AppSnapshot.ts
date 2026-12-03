@@ -87,7 +87,7 @@ uiLanguage: string,
  */
 notifyPrefs: NotifyPrefs, 
 /**
- * The encryption key's presence, check and notice (never the key).
+ * The notice about encryption.
  */
 encryption: EncryptionState, 
 /**

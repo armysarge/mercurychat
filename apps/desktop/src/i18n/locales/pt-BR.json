@@ -1586,35 +1586,11 @@
   },
   "encryption": {
     "title": "Criptografia",
-    "modalTitle": "Chave de criptografia",
-    "intro": "Opcional. Defina uma chave e depois ative a criptografia numa conversa: o que você envia é embaralhado com essa chave e só uma estação com a mesma chave consegue ler. Sem chave, nada é criptografado nem descriptografado.",
-    "notYet": "Esta versão só guarda a chave. Ainda nada é criptografado.",
+    "intro": "Opcional. O modem Mercury cifra o chat e os arquivos de uma conexão entre duas estações que têm a chave pública uma da outra. Com a cifragem desligada, tudo é enviado às claras.",
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
-    "noticeShort": "Criptografar sinais de radioamador é ilegal na maioria dos países. Você é responsável por usá-la legalmente.",
     "acknowledge": "Entendo o risco legal",
-    "acknowledged": "Você confirmou este aviso.",
-    "keySet": "Há uma chave definida.",
-    "keyCheck": "Verificação da chave: {check}",
-    "keyCheckHelp": "Leia isto para a outra estação. Se as verificações forem iguais, vocês têm a mesma chave.",
-    "noKey": "Nenhuma chave: nada é criptografado nem descriptografado.",
-    "keyLabel": "Chave (uma frase)",
-    "newKeyLabel": "Nova chave (uma frase)",
-    "show": "Mostrar",
-    "hide": "Ocultar",
-    "tooShort": "Use pelo menos {min} caracteres.",
-    "advice": "Use pelo menos {min} caracteres. O melhor é uma frase com várias palavras.",
-    "strengthNote": "Uma frase longa com várias palavras protege a chave; uma curta pode ser adivinhada por quem gravar o seu sinal.",
-    "strength": {
-      "weak": "Fraca",
-      "fair": "Razoável",
-      "good": "Boa"
-    },
-    "sameKey": "As duas estações devem usar a mesma chave. Com chaves diferentes, nada pode ser lido.",
-    "storage": "A chave fica no arquivo de configurações desta estação, sem proteção extra. Quem puder ler seus arquivos poderá lê-la.",
-    "save": "Definir a chave",
-    "saving": "Definindo a chave…",
-    "remove": "Remover a chave"
+    "acknowledged": "Você confirmou este aviso."
   },
   "psk": {
     "title": "PSK Reporter",

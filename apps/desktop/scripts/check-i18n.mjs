@@ -253,8 +253,6 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "broadcast.outcome.": () => taggedOf("BroadcastOutcome.ts").filter((k) => k !== "refused"),
     // Task 12b: notification kinds, and the message and modem states notify.ts names.
     "notifySettings.kind.": () => constOf("components/NotificationSettings.vue", "KINDS"),
-    // E1a: the passphrase strengths come from the core (Strength.ts).
-    "encryption.strength.": () => unionOf("Strength.ts"),
     // PSK Reporter: why reports cannot go (the core's PskView.whyNot).
     "psk.whyNot.": () => ["noStation", "noLocator", "simulator"],
     // The Map: the day ranges (Map.vue RANGES) and where a pin came from (the core's MapStation.source).

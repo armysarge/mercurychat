@@ -44,7 +44,7 @@ pub use broadcast::{
 pub use chat::{ChatMessage, Conversation, MAX_TEXT_BYTES, QUEUE_BYTES, QUEUE_MESSAGES};
 pub use contract::{AppCommand, AppError, AppSnapshot, BuiltInView, CommandOk};
 pub use discovery::{ActivityEntry, DiscoveryStats, HeardBroadcast, HeardSource, HeardStation, Reading};
-pub use encryption::{EncryptionHint, EncryptionState};
+pub use encryption::EncryptionState;
 pub use endpoints::EndpointCheck;
 pub use events::{
     is_current, AppEvent, EventEnvelope, EventLog, ModemDetail, ModemState, SessionDirection, SessionInfo, Since,

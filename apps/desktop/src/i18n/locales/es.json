@@ -1586,35 +1586,11 @@
   },
   "encryption": {
     "title": "Cifrado",
-    "modalTitle": "Clave de cifrado",
-    "intro": "Opcional. Define una clave y luego activa el cifrado en una conversación: lo que envías se codifica con esa clave y solo una estación con la misma clave puede leerlo. Sin clave, nada se cifra ni se descifra.",
-    "notYet": "Esta versión solo guarda la clave. Todavía no se cifra nada.",
+    "intro": "Opcional. El módem Mercury cifra el chat y los archivos de una conexión entre dos estaciones que tienen la clave pública de la otra. Con el cifrado desactivado, todo se envía sin cifrar.",
     "noticeTitle": "Lee esto primero",
     "notice": "En la mayoría de los países, las normas del radioaficionado prohíben cifrar lo que transmites. Activa el cifrado solo donde tu licencia lo permita. Eres el único responsable de usarlo legalmente.",
-    "noticeShort": "Cifrar las señales de radioaficionado es ilegal en la mayoría de los países. Eres responsable de usarlo legalmente.",
     "acknowledge": "Entiendo el riesgo legal",
-    "acknowledged": "Has confirmado este aviso.",
-    "keySet": "Hay una clave definida.",
-    "keyCheck": "Comprobación de la clave: {check}",
-    "keyCheckHelp": "Léesela a la otra estación. Si las comprobaciones coinciden, tenéis la misma clave.",
-    "noKey": "No hay clave: nada se cifra ni se descifra.",
-    "keyLabel": "Clave (una frase)",
-    "newKeyLabel": "Nueva clave (una frase)",
-    "show": "Mostrar",
-    "hide": "Ocultar",
-    "tooShort": "Usa al menos {min} caracteres.",
-    "advice": "Usa al menos {min} caracteres. Lo mejor es una frase de varias palabras.",
-    "strengthNote": "Una frase larga de varias palabras protege la clave; una corta la puede adivinar cualquiera que grabe tu señal.",
-    "strength": {
-      "weak": "Débil",
-      "fair": "Aceptable",
-      "good": "Buena"
-    },
-    "sameKey": "Las dos estaciones deben usar la misma clave. Con claves distintas, no se puede leer nada.",
-    "storage": "La clave se guarda en el archivo de ajustes de esta estación, sin protección adicional. Cualquiera que pueda leer tus archivos puede leerla.",
-    "save": "Definir la clave",
-    "saving": "Definiendo la clave…",
-    "remove": "Quitar la clave"
+    "acknowledged": "Has confirmado este aviso."
   },
   "psk": {
     "title": "PSK Reporter",
