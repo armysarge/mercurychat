@@ -7,6 +7,13 @@
   "url": "https://github.com/Hamlib/Hamlib"
  },
  {
+  "name": "libsodium",
+  "version": "1.0.22",
+  "licence": "ISC",
+  "kind": "modem",
+  "url": "https://github.com/jedisct1/libsodium"
+ },
+ {
   "name": "Mercury",
   "version": "2433fa0d2141",
   "licence": "GPL-3.0",

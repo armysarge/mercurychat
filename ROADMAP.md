@@ -37,7 +37,8 @@ MercuryChat is an early alpha. Nothing is released yet and it has not been teste
 
 ## Before 1.0
 
-- **Encryption and signed messages**, built right after the beta so that field testing covers them. Files are sealed as well as messages, and the tests cover both. Encryption is opt-in per contact or group and never on by default. Encrypting amateur radio traffic is illegal in most countries: MercuryChat will say so and require you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Still to come: setting up keys for your own Mercury, which needs commands Mercury does not have yet. Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Signed messages**, built so that field testing covers them.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Raspberry Pi (ARM64)** testing and packages.

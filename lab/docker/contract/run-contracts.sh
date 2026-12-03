@@ -27,14 +27,19 @@ pactl load-module module-null-sink sink_name=b_to_a rate=$RATE channels=2 >/dev/
 pactl set-default-sink auto_null 2>/dev/null || true
 
 # Session encryption (1.9.27): each station has its own key and the other's
-# public key, made by Mercury's own tool; both run `[crypto] mode = optional`.
+# public key; both run `[crypto] mode = optional`. Mercury's key files are the
+# 32 raw bytes of an X25519 key: the last 32 bytes of openssl's DER. (A bundle,
+# what a release tests, holds no Mercury key tool.)
 KEYS="$OUT/keys"
-rm -rf "$KEYS"; mkdir -p "$KEYS/a" "$KEYS/b" "$KEYS/gen-a" "$KEYS/gen-b"
-keygen="$(dirname "$BIN")/mercury_keygen"
-"$keygen" new N0CTA "$KEYS/gen-a" > "$OUT/keygen.log"
-"$keygen" new N0CTB "$KEYS/gen-b" >> "$OUT/keygen.log"
-cp "$KEYS/gen-a/station.key" "$KEYS/a.key"; cp "$KEYS/gen-a/N0CTA.pub" "$KEYS/b/"
-cp "$KEYS/gen-b/station.key" "$KEYS/b.key"; cp "$KEYS/gen-b/N0CTB.pub" "$KEYS/a/"
+rm -rf "$KEYS"; mkdir -p "$KEYS/a" "$KEYS/b"
+make_key() { # station-letter callsign other-letter
+  openssl genpkey -algorithm x25519 -outform DER -out "$KEYS/$1.der"
+  tail -c 32 "$KEYS/$1.der" > "$KEYS/$1.key"
+  openssl pkey -inform DER -in "$KEYS/$1.der" -pubout -outform DER | tail -c 32 > "$KEYS/$3/$2.pub"
+  rm "$KEYS/$1.der"
+}
+make_key a N0CTA b
+make_key b N0CTB a
 
 write_ini() { # name base bcast
   cat > "$OUT/$1/mercury.ini" <<INI

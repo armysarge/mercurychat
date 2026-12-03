@@ -29,8 +29,9 @@ Problems in Mercury or in Hamlib themselves are best reported to those projects 
 
 ## Things we already know
 
-- **Callsigns are not authenticated.** The callsign in a message is a claim; nothing verifies it today. Signed messages and optional encryption are planned (see the [roadmap](ROADMAP.md)).
-- **No encryption on the air yet.** Messages and files are sent in the clear, as amateur radio rules generally require.
+- **Callsigns are not authenticated on a link in the clear.** The callsign in a message is a claim; nothing verifies it. An encrypted link is made only with a station whose key you added, under the callsign you gave it. Signed messages are planned (see the [roadmap](ROADMAP.md)).
+- **Everything is sent in the clear unless you turn encryption on**, as amateur radio rules generally require. Encryption is the Mercury modem's own: it covers a connected link's data, not callsigns, CQ, beacons or broadcasts. An attacker on the air can force a link to come up unencrypted; MercuryChat then holds your messages until you say otherwise.
+- **The station's private key is a file** in the app's data folder, readable by your user and not protected by a passphrase.
 - **Hamlib's `rigctld` does not yet turn away web pages.** This covers the `rigctld` inside MercuryChat and any you run yourself. Hamlib has been told; we will take their fix when it is released. MercuryChat's built-in radio control and the Mercury we ship do turn them away. Until Hamlib fixes it, close web pages you do not trust while you transmit through `rigctld`.
 - **Your own Mercury** ("existing modem") is not protected by the patches we ship, for the same reason: keep it off a network and close pages you do not trust while you transmit.
 - Another program or user on the same computer can also use the local radio and modem ports. That comes with these protocols.

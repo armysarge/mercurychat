@@ -63,12 +63,14 @@ ${news}
 - Only the Icom IC-7300 has been tried on a real radio. Other radios are written from their makers' manuals.
 - Hamlib's \`rigctld\` (the program that controls most radios: the one inside MercuryChat, and the one you may run yourself) does not yet turn away commands sent by web pages. Hamlib has been told. MercuryChat's built-in radio control does turn them away. Until Hamlib changes this, close web pages you do not trust while you transmit through \`rigctld\`, or use the built-in radio control if your radio is on its list.
 - If you use your own Mercury (an "existing modem"), our protection of the bundled Mercury does not apply to it. Keep it off a network.
-- Messages and files go out in the clear. Encrypting amateur radio is illegal in most countries.
+- Messages and files go out in the clear unless you turn encryption on and have exchanged keys with the other station. CQ, beacons and broadcasts always go out in the clear. Encrypting amateur radio may be illegal where you are: it is in most countries.
+- Keys are set up in MercuryChat for the built-in modem only. Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its keys are set up in its own settings.
+- Encryption has not yet been tried on the air.
 - The Windows installer is not code-signed yet.
 
 ## Inside this release
 
-Mercury ${build.mercury_version} (${build.mercury_commit.slice(0, 12)}) and Hamlib ${build.hamlib_version}, built in. The sources of both, with our patches, are attached.
+Mercury ${build.mercury_version} (${build.mercury_commit.slice(0, 12)}) and Hamlib ${build.hamlib_version}, built in; Mercury is built with libsodium${build.libsodium_version ? ` ${build.libsodium_version}` : ""} for encryption. The sources of all three, with our patches, are attached.
 
 ## Check your download
 

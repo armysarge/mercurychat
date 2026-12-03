@@ -57,7 +57,7 @@ MercuryChat should feel like the chat apps people already use every day: a conve
 | When | What |
 | --- | --- |
 | **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
-| **1.0**, February 2027 | Encryption and signed messages, on-air field testing, a benchmark against VARA HF and Raspberry Pi support. |
+| **1.0**, February 2027 | Signed messages, on-air field testing (including encryption), a benchmark against VARA HF and Raspberry Pi support. |
 | **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots and a user manual. |
 | **Later** | Games over the air, such as tic-tac-toe, battleships and chess. |
 

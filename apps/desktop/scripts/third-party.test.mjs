@@ -30,9 +30,12 @@ test("THIRD-PARTY.md and About's licence list name the same components", () => {
 test("every component has a licence, and the modem's parts are listed", () => {
   const list = json();
   for (const c of list) assert.ok(c.licence && c.licence.trim(), `${c.name} has no licence`);
-  for (const name of ["Mercury", "Hamlib", "tauri", "vue"]) {
+  for (const name of ["Mercury", "Hamlib", "libsodium", "tauri", "vue"]) {
     assert.ok(list.some((c) => c.name === name), `${name} is missing`);
   }
+  const sodium = list.find((c) => c.name === "libsodium");
+  assert.equal(sodium.licence, "ISC");
+  assert.match(sodium.version, /^\d+\.\d+\.\d+$/);
 });
 
 test("the list is current: regenerating it changes nothing", () => {

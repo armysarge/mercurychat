@@ -36,6 +36,11 @@ Its summary lists every contract as `PASS`, `SKIP`, `DIVERGENCE` or `FAIL`.
 4. **Fixtures that move with Mercury:** `tests/fixtures/mercury-listen-modes.txt` (frame sizes per mode;
    step 1b of `check-mercury.sh` compares it, and a difference means `kiss.rs` and `beacon.rs` need
    the new sizes).
+   - **libsodium** (`lab/libsodium-pin.env`, version and SHA-256) is what Mercury encrypts with. Both
+     bundle builds build it static from that tarball and ship its source; Mercury's own Windows build
+     leaves it out, so `lab/docker/build-bundle.sh` passes `CRYPTO_CFLAGS`/`CRYPTO_LDFLAGS` itself.
+     If a Mercury renames them, it is built without encryption and refuses to start with a key:
+     the encryption contracts go red (on Linux; try the Windows build by hand).
 5. **Pin and approve:** `lab/mercury-pin.env` (the tested commit), `lab/release/approved-modem.txt`
    (the approved line, added by the release run), and the `MERCURY_PATCHES_UPSTREAM` line when a patch has
    been merged upstream.
@@ -53,6 +58,7 @@ first**, see it fail or pass on the real Mercury, then fix the app. Keep the lis
 Attach and version, session (connect, pending, disconnect, abort, call to nobody), data and the KISS
 broadcast frames (capacity, truncation, monitor lines, CQ frames), files over ARQ (compressed, BW500 with
 chat, new frame kinds), busy and buffer, PTT per transmission, tune, telemetry (frequency, SNR, TX gain),
+session encryption (`[crypto]`, `ENCRYPT`, the link lines, a missing or wrong key, app-made keys),
 settings (audio config, PTT config via Hamlib, radio list), and the built-in supervisor (loopback-only ini,
 foreign origin refused, web request refused, null audio ready, quit ends the process).
 
