@@ -8,6 +8,7 @@ mod attach;
 mod broadcast;
 mod builtin;
 mod busy;
+mod crypto;
 mod data;
 mod files;
 mod new_frames;

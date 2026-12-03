@@ -26,6 +26,16 @@ pactl load-module module-null-sink sink_name=a_to_b rate=$RATE channels=2 >/dev/
 pactl load-module module-null-sink sink_name=b_to_a rate=$RATE channels=2 >/dev/null
 pactl set-default-sink auto_null 2>/dev/null || true
 
+# Session encryption (1.9.27): each station has its own key and the other's
+# public key, made by Mercury's own tool; both run `[crypto] mode = optional`.
+KEYS="$OUT/keys"
+rm -rf "$KEYS"; mkdir -p "$KEYS/a" "$KEYS/b" "$KEYS/gen-a" "$KEYS/gen-b"
+keygen="$(dirname "$BIN")/mercury_keygen"
+"$keygen" new N0CTA "$KEYS/gen-a" > "$OUT/keygen.log"
+"$keygen" new N0CTB "$KEYS/gen-b" >> "$OUT/keygen.log"
+cp "$KEYS/gen-a/station.key" "$KEYS/a.key"; cp "$KEYS/gen-a/N0CTA.pub" "$KEYS/b/"
+cp "$KEYS/gen-b/station.key" "$KEYS/b.key"; cp "$KEYS/gen-b/N0CTB.pub" "$KEYS/a/"
+
 write_ini() { # name base bcast
   cat > "$OUT/$1/mercury.ini" <<INI
 [main]
@@ -36,6 +46,10 @@ broadcast_tcp_port = $3
 log_utc = true
 [store]
 enabled = false
+[crypto]
+mode = optional
+key_file = $KEYS/$1.key
+peers_dir = $KEYS/$1
 INI
 }
 write_ini a 8300 8100
@@ -69,6 +83,7 @@ export MC_CONTRACT_TARGET=real
 export MC_A_BASE=8300 MC_B_BASE=8400 MC_A_BCAST=8100 MC_B_BCAST=8200
 export MC_A_WS=ws://127.0.0.1:10000/websocket MC_B_WS=ws://127.0.0.1:10100/websocket
 export MC_A_CALL=N0CTA MC_B_CALL=N0CTB
+export MC_CRYPTO_DIR="$KEYS"
 export MC_A_RIGCTLD=127.0.0.1:4532 MC_A_INI="$OUT/a/mercury.ini"
 export MC_DIVERGENCES=/scripts/divergences.txt
 # The built-in contracts (M5 Task 6) start their own Mercury from MercuryChat's

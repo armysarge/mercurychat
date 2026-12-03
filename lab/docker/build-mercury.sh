@@ -54,6 +54,8 @@ for t in "${targets[@]}"; do
   esac
   mkdir -p "/out/$t"
   cp "$bin" "/out/$t/"
+  # The contract lab makes its station keys with Mercury's own tool.
+  if [ "$t" = linux-amd64 ] && [ -x utils/mercury_keygen ]; then cp utils/mercury_keygen "/out/$t/"; fi
   # mercury.exe imports libhamlib-4.dll; ship the vendored DLLs beside it, as
   # Mercury's own windows-zip target does (Makefile: HAMLIB_W64_DIR/bin/*.dll).
   if [ "$t" = windows-x64 ]; then

@@ -58,6 +58,30 @@ pub struct Station {
     pub call: Callsign,
 }
 
+/// What station A holds about B's public key (the encryption contracts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trust {
+    /// B's real key.
+    Right,
+    /// No `N0CTB.pub` at all.
+    Missing,
+    /// A key that is not B's.
+    Wrong,
+}
+
+/// Puts A's trust of B back when it goes out of scope, a failed contract included.
+pub struct TrustGuard {
+    restore: Option<(std::path::PathBuf, Vec<u8>)>,
+}
+
+impl Drop for TrustGuard {
+    fn drop(&mut self) {
+        if let Some((path, key)) = self.restore.take() {
+            std::fs::write(path, key).expect("restore the peer key");
+        }
+    }
+}
+
 /// Two stations, A and B, and how long things may take on this target.
 pub struct Target {
     pub kind: TargetKind,
@@ -150,6 +174,29 @@ impl Target {
     /// A fake station's WebSocket (0 = A, 1 = B).
     pub fn fake_ws(&self, i: usize) -> Option<&FakeWs> {
         self.fake_ws.get(i)
+    }
+
+    /// Change what A holds about B's key, until the guard drops. On real
+    /// Mercury this rewrites A's `peers_dir` while Mercury runs.
+    pub fn trust(&self, how: Trust) -> TrustGuard {
+        match self.kind {
+            TargetKind::Fake => panic!("the fake has no keys yet"),
+            TargetKind::Real => {
+                let dir = std::path::PathBuf::from(env("MC_CRYPTO_DIR")).join("a");
+                let path = dir.join(format!("{}.pub", self.b.call));
+                let right = std::fs::read(&path).expect("A holds B's public key");
+                match how {
+                    Trust::Right => {}
+                    Trust::Missing => std::fs::remove_file(&path).expect("remove the peer key"),
+                    // A's own public key: a well-formed key that is not B's.
+                    Trust::Wrong => {
+                        let own = dir.join("../b").join(format!("{}.pub", self.a.call));
+                        std::fs::copy(own, &path).expect("write a wrong peer key");
+                    }
+                }
+                TrustGuard { restore: Some((path, right)) }
+            }
+        }
     }
 
     /// How long an ARQ connect, a delivery or a disconnect may take.
@@ -313,16 +360,26 @@ pub async fn broadcast_across(t: &Target, payload: &[u8]) -> Vec<u8> {
 pub async fn link(t: &Target) -> (Attachment, Attachment) {
     let mut a = attach(&t.a, t).await;
     let mut b = attach(&t.b, t).await;
-    for (x, call) in [(&a, &t.a.call), (&b, &t.b.call)] {
+    call(t, &mut a, &mut b).await;
+    (a, b)
+}
+
+/// On two attached stations: B listens, A calls it, and both see CONNECTED.
+pub async fn call(t: &Target, a: &mut Attachment, b: &mut Attachment) {
+    dial(t, a, b).await;
+    let up = |e: &ControlEvent| matches!(e, ControlEvent::Connected { .. });
+    next_event(a, t.arq_timeout(), "CONNECTED on A", up).await;
+    next_event(b, t.arq_timeout(), "CONNECTED on B", up).await;
+}
+
+/// B listens and A calls it; how the call ends is the caller's to check.
+pub async fn dial(t: &Target, a: &Attachment, b: &Attachment) {
+    for (x, call) in [(a, &t.a.call), (b, &t.b.call)] {
         assert_eq!(x.client.command(&Command::MyCall(call.clone())).await, Ok(Ack::Ok));
     }
     assert_eq!(b.client.command(&Command::Listen(true)).await, Ok(Ack::Ok));
     let connect = Command::Connect { mycall: t.a.call.clone(), theircall: t.b.call.clone() };
     assert_eq!(a.client.command(&connect).await, Ok(Ack::Ok));
-    let up = |e: &ControlEvent| matches!(e, ControlEvent::Connected { .. });
-    next_event(&mut a, t.arq_timeout(), "CONNECTED on A", up).await;
-    next_event(&mut b, t.arq_timeout(), "CONNECTED on B", up).await;
-    (a, b)
 }
 
 /// Real Mercury keeps a session or a listen across clients: end both before
