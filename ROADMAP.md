@@ -28,9 +28,16 @@ MercuryChat is an early alpha. Nothing is released yet and it has not been teste
 - Release notes that say an existing Mercury or `rigctld` is not protected by our patches. Added to the changelog; repeat it in the release text.
 - A release build with the latest Mercury and Hamlib, approved by hand.
 
+## Beta 2
+
+- **Automatic updates** (a check once a day, on by default, one switch to turn it off; installs only while the station is idle) and **start when I sign in**, with a **system tray icon** and a start-in-the-background option.
+- **When I close the window:** a setting to close the app or keep it in the tray, so notifications and sounds still come through.
+- **Chat extras that need a small protocol addition:** a typing indicator, message reactions and a link check (ping). They go together behind a capability flag so older stations are unaffected.
+- **Wizard:** a "This computer" step (language, start with the computer, updates, sounds).
+
 ## Before 1.0
 
-- **Encryption and signed messages**, built right after the beta so that field testing covers them. Encryption is opt-in per contact or group and never on by default. Encrypting amateur radio traffic is illegal in most countries: MercuryChat will say so and require you to acknowledge it, and lawful use is your responsibility.
+- **Encryption and signed messages**, built right after the beta so that field testing covers them. Files are sealed as well as messages, and the tests cover both. Encryption is opt-in per contact or group and never on by default. Encrypting amateur radio traffic is illegal in most countries: MercuryChat will say so and require you to acknowledge it, and lawful use is your responsibility.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Raspberry Pi (ARM64)** testing and packages.
@@ -50,7 +57,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
    - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
    - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide says so and Settings has the switch. *In the beta: on by default (owner's decision, 2 Dec 2026).*
-7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission.
+7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app.
 
@@ -60,6 +67,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 ## Ideas, not yet scheduled
 
+- **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
 - **Typing indicator:** see when the other station is typing. It costs airtime, so it would be sparing and could be turned off.
