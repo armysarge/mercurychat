@@ -3,6 +3,7 @@
 //! (a file in the station's Mercury folder); and one list of trusted stations'
 //! public keys for the whole app.
 
+use crate::app::builtin::ini::MercuryCrypto;
 use crate::crypto::keys;
 use serde::Serialize;
 use std::io::{self, Read, Write};
@@ -51,9 +52,39 @@ pub fn on_setting(profile_id: &str) -> String {
 /// Nothing uses it any more; it is removed when the station is opened.
 pub(crate) const OLD_KEY_PREFIX: &str = "enc.key.";
 
+/// A station profile's key folder, inside its Mercury folder.
+pub fn crypto_dir(stations: &Path, profile_id: &str) -> PathBuf {
+    stations.join(profile_id).join("mercury").join("crypto")
+}
+
 /// A station profile's private key.
 pub fn private_key_file(stations: &Path, profile_id: &str) -> PathBuf {
-    stations.join(profile_id).join("mercury").join("crypto").join("station.key")
+    crypto_dir(stations, profile_id).join("station.key")
+}
+
+/// What the built-in Mercury's ini says about those files, relative to the
+/// Mercury folder it is started in.
+pub fn mercury_crypto() -> MercuryCrypto {
+    MercuryCrypto { key_file: "crypto/station.key".into(), peers_dir: "crypto/peers".into() }
+}
+
+/// Make a profile's `peers_dir` hold exactly the trusted list. Mercury reads it
+/// at each call, so a change needs no restart.
+pub fn sync_peers(stations: &Path, profile_id: &str) -> io::Result<()> {
+    let peers = crypto_dir(stations, profile_id).join("peers");
+    std::fs::create_dir_all(&peers)?;
+    let names: Vec<String> = trusted_stations(stations).iter().map(|t| format!("{}.pub", t.callsign)).collect();
+    for entry in std::fs::read_dir(&peers)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if !names.iter().any(|n| name.to_str() == Some(n)) {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    for name in &names {
+        std::fs::copy(trusted_dir(stations).join(name), peers.join(name))?;
+    }
+    Ok(())
 }
 
 /// The trusted stations' public keys, one `<CALLSIGN>.pub` each.

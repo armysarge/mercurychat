@@ -722,6 +722,7 @@ async fn start_builtin(
         dir: b.dir.clone(),
         ports,
         ptt: b.ptt.clone(),
+        crypto: b.crypto.clone(),
         audio_null: !b.audio_chosen.load(Ordering::SeqCst),
     };
     let sup = tokio::select! {

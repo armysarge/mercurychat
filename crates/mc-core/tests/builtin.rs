@@ -24,7 +24,7 @@ fn taken_port_is_named_with_a_free_set() {
 
 // ---- Task 4: the supervisor (M5 §5.3–5.4) ------------------------------------
 
-use mc_core::app::builtin::ini::write_ini;
+use mc_core::app::builtin::ini::{write_ini, MercuryCrypto};
 use mc_core::app::builtin::{BuiltInStart, MercuryPtt, StartError, Supervisor};
 use mc_core::app::PttLine;
 use std::path::{Path, PathBuf};
@@ -72,7 +72,14 @@ fn fresh_ports() -> BuiltInPorts {
 }
 
 fn start_cfg(dir: &Path, ports: BuiltInPorts) -> BuiltInStart {
-    BuiltInStart { mercury: fake_mercury(), dir: dir.to_path_buf(), ports, ptt: MercuryPtt::None, audio_null: true }
+    BuiltInStart {
+        mercury: fake_mercury(),
+        dir: dir.to_path_buf(),
+        ports,
+        ptt: MercuryPtt::None,
+        audio_null: true,
+        crypto: None,
+    }
 }
 
 /// The control port answers `VERSION`.
@@ -150,7 +157,7 @@ fn ini_get(text: &str, section: &str, key: &str) -> Option<String> {
 fn ini_has_loopback_and_no_origins() {
     let d = tempfile::tempdir().unwrap();
     let ports = BuiltInPorts { control: 8300, broadcast: 8100, ui: 10000, rigctld: 4532 };
-    let path = write_ini(d.path(), &ports, &MercuryPtt::Rigctld { port: 4532 }).unwrap();
+    let path = write_ini(d.path(), &ports, &MercuryPtt::Rigctld { port: 4532 }, None).unwrap();
     assert_eq!(path, d.path().join("mercury.ini"));
     let t = ini_text(d.path());
     assert_eq!(ini_get(&t, "main", "bind_address").as_deref(), Some("127.0.0.1"));
@@ -166,7 +173,7 @@ fn ini_has_loopback_and_no_origins() {
     assert!(!d.path().join("mercury.ini.bak").exists(), "nothing to back up the first time");
 
     let moved = BuiltInPorts { control: 8310, ..ports };
-    write_ini(d.path(), &moved, &MercuryPtt::Serial { port: "COM7".into(), line: PttLine::Dtr }).unwrap();
+    write_ini(d.path(), &moved, &MercuryPtt::Serial { port: "COM7".into(), line: PttLine::Dtr }, None).unwrap();
     let bak = std::fs::read_to_string(d.path().join("mercury.ini.bak")).unwrap();
     assert_eq!(bak, t, "the previous ini is kept as mercury.ini.bak");
     let t2 = ini_text(d.path());
@@ -175,11 +182,11 @@ fn ini_has_loopback_and_no_origins() {
     assert_eq!(ini_get(&t2, "ptt", "device").as_deref(), Some("\"COM7\""));
     assert_eq!(ini_get(&t2, "ptt", "line").as_deref(), Some("dtr"));
 
-    write_ini(d.path(), &moved, &MercuryPtt::Cm108 { device: "/dev/hidraw0".into() }).unwrap();
+    write_ini(d.path(), &moved, &MercuryPtt::Cm108 { device: "/dev/hidraw0".into() }, None).unwrap();
     let t3 = ini_text(d.path());
     assert_eq!(ini_get(&t3, "ptt", "method").as_deref(), Some("cm108"));
     assert_eq!(ini_get(&t3, "ptt", "device").as_deref(), Some("\"/dev/hidraw0\""));
-    write_ini(d.path(), &moved, &MercuryPtt::None).unwrap();
+    write_ini(d.path(), &moved, &MercuryPtt::None, None).unwrap();
     assert_eq!(ini_get(&ini_text(d.path()), "ptt", "method").as_deref(), Some("none"));
 }
 
@@ -188,7 +195,7 @@ fn ini_has_loopback_and_no_origins() {
 fn ini_keeps_mercury_saved_audio() {
     let d = tempfile::tempdir().unwrap();
     let ports = BuiltInPorts::default();
-    write_ini(d.path(), &ports, &MercuryPtt::None).unwrap();
+    write_ini(d.path(), &ports, &MercuryPtt::None, None).unwrap();
     // What Mercury's cfg_write produces once the operator picks a card,
     // including a widened ui_allowed_origins MercuryChat must put back.
     std::fs::write(
@@ -198,7 +205,7 @@ fn ini_keeps_mercury_saved_audio() {
          \n[ptt]\nmethod = none\n\n[audio]\ntx_gain_db = -3.00\ntx_delay_ms = 40\n\n[store]\nenabled = true\n",
     )
     .unwrap();
-    write_ini(d.path(), &ports, &MercuryPtt::None).unwrap();
+    write_ini(d.path(), &ports, &MercuryPtt::None, None).unwrap();
     let t = ini_text(d.path());
     assert_eq!(ini_get(&t, "main", "input_device").as_deref(), Some("\"hw:1,0\""));
     assert_eq!(ini_get(&t, "main", "output_device").as_deref(), Some("\"hw:1,0\""));
@@ -738,4 +745,104 @@ async fn diagnostics_preview_matches_the_saved_zip() {
     let mut versions = String::new();
     std::io::Read::read_to_string(&mut z.by_name("versions.txt").unwrap(), &mut versions).unwrap();
     assert!(versions.contains("Mercury 1.9.25") && versions.contains("Hamlib 4.7.2"), "{versions}");
+}
+
+// ---- Encryption: what the built-in Mercury is told -------------------------
+
+fn crypto() -> MercuryCrypto {
+    MercuryCrypto { key_file: "crypto/station.key".into(), peers_dir: "crypto/peers".into() }
+}
+
+/// `mode = optional` and the two paths with a key; `mode = off` and neither
+/// without. The paths are relative to Mercury's folder, where it is started:
+/// Mercury on Windows cannot open a full path with letters such as "ë".
+#[test]
+fn ini_carries_the_crypto_section() {
+    let d = tempfile::tempdir().unwrap();
+    let ports = BuiltInPorts::default();
+    write_ini(d.path(), &ports, &MercuryPtt::None, Some(&crypto())).unwrap();
+    let t = ini_text(d.path());
+    assert_eq!(ini_get(&t, "crypto", "mode").as_deref(), Some("optional"));
+    assert_eq!(ini_get(&t, "crypto", "key_file").as_deref(), Some("\"crypto/station.key\""));
+    assert_eq!(ini_get(&t, "crypto", "peers_dir").as_deref(), Some("\"crypto/peers\""));
+    write_ini(d.path(), &ports, &MercuryPtt::None, None).unwrap();
+    let t = ini_text(d.path());
+    assert_eq!(ini_get(&t, "crypto", "mode").as_deref(), Some("off"));
+    assert_eq!(ini_get(&t, "crypto", "key_file"), None, "{t}");
+    assert_eq!(ini_get(&t, "crypto", "peers_dir"), None, "{t}");
+}
+
+fn mode(st: &Station) -> Option<String> {
+    ini_get(&ini_text(&st.mercury_dir), "crypto", "mode")
+}
+
+fn peers(st: &Station) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(st.mercury_dir.join("crypto").join("peers"))
+        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+async fn trust(st: &Station, dir: &Path, call: &str) {
+    let file = dir.join(format!("{call}.pub"));
+    std::fs::write(&file, [9u8; 32]).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    st.h.call(AppCommand::AddTrustedStation { path, callsign: call.into(), replace: false }).await.unwrap();
+}
+
+async fn restarted(st: &Station, starts: usize, want: &str) {
+    let end = Instant::now() + common::secs(20);
+    while st.starts().len() < starts {
+        assert!(Instant::now() < end, "the built-in modem was not restarted: {:?}", st.starts());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    snap_until(&st.h, 20, "listening again", listening).await;
+    assert_eq!(mode(st).as_deref(), Some(want));
+}
+
+/// Making and deleting the key restart the idle built-in modem with the new
+/// setting; the trusted list in its folder follows the app's.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_built_in_modem_follows_the_key_and_the_trusted_list() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    // Trusted before any start, and a stale file in the modem's own folder.
+    trust(&st, root.path(), "ZS6ONE").await;
+    std::fs::create_dir_all(st.mercury_dir.join("crypto").join("peers")).unwrap();
+    std::fs::write(st.mercury_dir.join("crypto").join("peers").join("ZS6OLD.pub"), [1u8; 32]).unwrap();
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    assert_eq!(mode(&st).as_deref(), Some("off"), "no key yet");
+
+    st.h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    st.h.call(AppCommand::CreateStationKey).await.unwrap();
+    restarted(&st, 2, "optional").await;
+    assert_eq!(peers(&st), ["ZS6ONE.pub"]);
+    trust(&st, root.path(), "ZS6TWO").await;
+    assert_eq!(peers(&st), ["ZS6ONE.pub", "ZS6TWO.pub"]);
+    st.h.call(AppCommand::RemoveTrustedStation { callsign: "ZS6ONE".into() }).await.unwrap();
+    assert_eq!(peers(&st), ["ZS6TWO.pub"]);
+    assert_eq!(st.starts().len(), 2, "a trusted station needs no restart");
+
+    st.h.call(AppCommand::DeleteStationKey).await.unwrap();
+    restarted(&st, 3, "off").await;
+}
+
+/// While a call is up the key cannot change: that would restart the modem.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_cannot_change_while_the_modem_is_busy() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "--unanswered-calls").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    st.h.call(AppCommand::Call { peer: "ZS6XYZ".into() }).await.unwrap();
+    snap_until(&st.h, 20, "calling", |s| s.modem == ModemState::Calling).await;
+    match st.h.call(AppCommand::CreateStationKey).await.unwrap_err() {
+        mc_core::app::AppError::Busy { .. } => {}
+        other => panic!("{other:?}"),
+    }
+    assert!(!st.mercury_dir.join("crypto").join("station.key").exists());
+    st.h.call(AppCommand::CancelCall).await.unwrap();
 }

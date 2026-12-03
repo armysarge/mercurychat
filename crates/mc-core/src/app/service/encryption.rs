@@ -3,6 +3,7 @@
 //! no error text carries a key.
 
 use super::{chat, storage, App, ACTIVE_PROFILE};
+use crate::app::builtin::ini::MercuryCrypto;
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::encryption::{self, EncryptionState};
 use crate::crypto::keys;
@@ -77,6 +78,51 @@ impl App {
         }
     }
 
+    /// A change of key restarts the built-in modem, so it waits for a modem
+    /// with nothing on the air and no link.
+    fn require_idle_for_key(&self, p: &StationProfile) -> Result<(), AppError> {
+        if matches!(p.modem, ModemTarget::BuiltIn { .. }) && self.busy_refusal().is_some() {
+            return Err(AppError::Busy { message: "the modem is busy: change the key when it is idle".into() });
+        }
+        Ok(())
+    }
+
+    /// Start the built-in modem again, so it reads its new crypto settings.
+    fn restart_for_key(&mut self, p: StationProfile) {
+        if matches!(p.modem, ModemTarget::BuiltIn { .. }) {
+            self.log.bump_generation();
+            self.pending = Some(Some(p));
+        }
+    }
+
+    /// What a built-in start writes about encryption: on with the notice
+    /// acknowledged and a readable key, with the trusted list put in place.
+    pub(super) fn mercury_crypto(&self, p: &StationProfile) -> Option<MercuryCrypto> {
+        let root = self.modem_opts.stations_root.as_deref()?;
+        let key = encryption::read_key_file(&encryption::private_key_file(root, &p.id)).ok().flatten();
+        if key.is_none() || !self.acknowledged(&p.id).unwrap_or(false) {
+            return None;
+        }
+        self.sync_peers(&p.id);
+        Some(encryption::mercury_crypto())
+    }
+
+    /// A list that could not be copied leaves calls in the clear, which the
+    /// chat then says; it is no reason to keep the modem down.
+    fn sync_peers(&self, profile_id: &str) {
+        if let Some(root) = &self.modem_opts.stations_root {
+            if let Err(e) = encryption::sync_peers(root, profile_id) {
+                tracing::warn!("could not give the modem the trusted list: {e}");
+            }
+        }
+    }
+
+    fn sync_active_peers(&self) {
+        if let Some(p) = self.active_profile().filter(|p| matches!(p.modem, ModemTarget::BuiltIn { .. })) {
+            self.sync_peers(&p.id);
+        }
+    }
+
     pub(super) fn acknowledge_notice(&mut self) -> Result<CommandOk, AppError> {
         let p = self.encryption_profile()?;
         let now = mc_storage::now_utc();
@@ -87,9 +133,13 @@ impl App {
     pub(super) fn create_station_key(&mut self) -> Result<CommandOk, AppError> {
         let (p, file) = self.own_key_file()?;
         self.require_notice(&p.id)?;
+        self.require_idle_for_key(&p)?;
         let (private, _) = keys::generate();
         match encryption::write_private_key(&file, &private) {
-            Ok(()) => Ok(CommandOk::Done),
+            Ok(()) => {
+                self.restart_for_key(p);
+                Ok(CommandOk::Done)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 Err(refused("encryption.refused.keyExists", "this station already has a key"))
             }
@@ -120,11 +170,15 @@ impl App {
 
     pub(super) fn delete_station_key(&mut self) -> Result<CommandOk, AppError> {
         let (p, file) = self.own_key_file()?;
+        self.require_idle_for_key(&p)?;
         // The switch goes first: a key that cannot be removed is not used.
         self.store.delete_setting(&encryption::on_setting(&p.id)).map_err(storage)?;
         match std::fs::remove_file(file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed("delete the key", e)),
-            _ => Ok(CommandOk::Done),
+            _ => {
+                self.restart_for_key(p);
+                Ok(CommandOk::Done)
+            }
         }
     }
 
@@ -182,6 +236,7 @@ impl App {
         std::fs::create_dir_all(encryption::trusted_dir(&root))
             .and_then(|()| std::fs::write(&file, key))
             .map_err(|e| failed("save the trusted station", e))?;
+        self.sync_active_peers();
         Ok(CommandOk::Done)
     }
 
@@ -190,7 +245,10 @@ impl App {
         match std::fs::remove_file(encryption::trusted_file(&self.data_folder()?, &call)) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(AppError::NotFound { id: call }),
             Err(e) => Err(failed("remove the trusted station", e)),
-            Ok(()) => Ok(CommandOk::Done),
+            Ok(()) => {
+                self.sync_active_peers();
+                Ok(CommandOk::Done)
+            }
         }
     }
 
@@ -203,7 +261,7 @@ impl App {
             }
         }
         if let Some(root) = &self.modem_opts.stations_root {
-            match std::fs::remove_file(encryption::private_key_file(root, profile_id)) {
+            match std::fs::remove_dir_all(encryption::crypto_dir(root, profile_id)) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                     tracing::warn!("could not remove a deleted station's key: {e}")
                 }

@@ -1701,6 +1701,7 @@ impl App {
                 bundle,
                 dir: stations.join(&p.id).join("mercury"),
                 ptt: crate::app::builtin_mercury_ptt(&rig, ports.rigctld),
+                crypto: self.mercury_crypto(&p),
                 audio_chosen: chosen.clone(),
                 rigctld,
                 rigctld_why: why.clone(),

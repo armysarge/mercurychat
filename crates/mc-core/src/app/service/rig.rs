@@ -640,7 +640,7 @@ impl App {
     }
 
     /// Why a rig-settings change is refused now, if it is.
-    fn busy_refusal(&self) -> Option<RigRefusal> {
+    pub(super) fn busy_refusal(&self) -> Option<RigRefusal> {
         match self.activity() {
             _ if self.rig.tune.active => Some(RigRefusal::Tuning),
             Activity::Idle => None,
