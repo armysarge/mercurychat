@@ -12,7 +12,7 @@
 //   node scripts/screenshots.mjs <mercurychat.exe> <out dir> [shots.json] [--only name,name]
 //
 // A shot is { name, view, theme, setup: [step...], clip? }:
-//   view   home (the station home) | operate (a conversation) | logbook | settings
+//   view   home (the station home) | operate (a conversation) | logbook | settings | map
 //   theme  a theme id from apps/desktop/src/themes/presets.ts (or "system")
 //   setup  named steps (STEPS below), each done once per run, in order
 //   side   the Operate sidebar tab: chats | heard
@@ -25,6 +25,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { connect, firstUse, kill, launch, pages, sleep, until } from "../lab/windows/cdp.mjs";
 import { click, compose, pill, setInput } from "../lab/windows/m2-dom.mjs";
+
+// More than SIM1 beacons, so the map has pins to show (the simulator's MC_SIM_CROWD).
+process.env.MC_SIM_CROWD = "1";
 
 const MAX_BYTES = 300 * 1024;
 const WIDTH = 1500;
@@ -39,6 +42,7 @@ const SHOTS = [
   { name: "qso-card", view: "operate", theme: "midnight", setup: ["session", "qso"], clip: "section.qso-card" },
   { name: "operate-light", view: "operate", theme: "daylight", setup: ["session"], side: "chats" },
   { name: "settings-station", view: "settings", theme: "midnight", setup: ["stationInfo"], tab: "station" },
+  { name: "map", view: "map", theme: "midnight", setup: ["stationInfo", "session", "qso", "disconnect", "mapPins"] },
   { name: "logbook", view: "logbook", theme: "midnight", setup: ["disconnect"] },
   { name: "settings-rig", view: "settings", theme: "midnight", setup: ["disconnect", "rigTest"], tab: "rig", scroll: ".rig-settings fieldset.box:has(button.rig-test)" },
 ];
@@ -62,7 +66,7 @@ const shots = (listArg ? JSON.parse(readFileSync(listArg, "utf8")) : SHOTS).filt
 
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
-const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings" };
+const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map" };
 // The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
 // other item the heard stations; Operate is the one that stays on this view.
 const sideTab = (id) =>
@@ -143,6 +147,15 @@ const STEPS = {
     await until(s, "!!document.querySelector('.rig-settings button.rig-test')", "the rig link test");
     await s.eval("document.querySelector('.rig-settings button.rig-test').click()");
     await until(s, "document.querySelectorAll('.rig-test-steps li').length === 6", "the six test steps", 15000);
+  },
+  /** Wait for the crowd to have been heard, then show the Map zoomed to the pins. */
+  async mapPins(s) {
+    await s.eval(sideTab("heard"));
+    await until(s, `!!document.querySelector('.heard .row[data-callsign="SIM6"]')`, "SIM6 in the Heard list", 150000);
+    await s.eval(`${rail("map")}.click()`);
+    await until(s, "document.querySelectorAll('.map-page .pin').length >= 7 && document.querySelectorAll('.map-page .link').length >= 6", "the pins and their links", 30000);
+    await s.eval("document.querySelector('.map-page .map-fit').click()");
+    await sleep(400);
   },
   async disconnect(s) {
     if ((await s.eval(pill)) !== "connected") return;

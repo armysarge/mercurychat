@@ -24,6 +24,10 @@ pub const PEER_GRID: &str = "JJ00aa";
 /// How long after attach SIM1 first calls CQ and beacons, and how often after.
 pub const PEER_FIRST: Duration = Duration::from_secs(3);
 pub const PEER_EVERY: Duration = Duration::from_secs(60);
+/// `MC_SIM_CROWD=1`: these demo stations beacon too (for the map in screenshots).
+/// Made-up callsigns on squares spread over the world.
+pub const CROWD: [(&str, &str); 5] =
+    [("SIM2", "KG33xx"), ("SIM3", "QF56od"), ("SIM4", "GG87jb"), ("SIM5", "PM95sq"), ("SIM6", "IO91wm")];
 /// The gap between SIM1's CQ and its beacon, so each is heard on its own.
 const PEER_GAP: Duration = Duration::from_secs(2);
 
@@ -117,6 +121,7 @@ impl SimModem {
             return;
         }
         let net = self.net.clone();
+        let crowd = std::env::var_os("MC_SIM_CROWD").is_some_and(|v| v == "1");
         let task = tokio::spawn(async move {
             let mut seq = rand::random::<u32>();
             let mut next = tokio::time::Instant::now() + PEER_FIRST;
@@ -127,6 +132,16 @@ impl SimModem {
                 if let Ok(b) = Beacon::new(seq, PEER_CALLSIGN, Some(PEER_GRID), CAP_CHAT) {
                     if net.air_broadcast(1, b.encode()) {
                         seq = seq.wrapping_add(1);
+                    }
+                }
+                if crowd {
+                    for (call, grid) in CROWD {
+                        tokio::time::sleep(PEER_GAP).await;
+                        if let Ok(b) = Beacon::new(seq, call, Some(grid), CAP_CHAT) {
+                            if net.air_broadcast(1, b.encode()) {
+                                seq = seq.wrapping_add(1);
+                            }
+                        }
                     }
                 }
                 next += PEER_EVERY;
