@@ -217,6 +217,9 @@ function openChat(call_: string) {
         <g class="cells" aria-hidden="true" :font-size="px_(11)">
           <text v-for="l in labels" :key="l.text" :x="px(l.lon)" :y="py(l.lat)" text-anchor="middle" dominant-baseline="middle">{{ l.text }}</text>
         </g>
+        <g v-if="me" class="links" aria-hidden="true">
+          <line v-for="p in placed" :key="p.callsign" :class="['link', p.source]" :x1="me.x" :y1="me.y" :x2="p.x" :y2="p.y" />
+        </g>
         <g v-for="p in placed" :key="p.callsign" class="pin" :class="[p.source, { on: p.callsign === picked }]" tabindex="0" role="button" :aria-label="t('map.pinAria', { call: p.callsign, grid: p.grid })" @pointerdown.stop @click.stop="picked = p.callsign" @keydown.enter="picked = p.callsign">
           <circle :cx="p.x" :cy="p.y" :r="px_(5)" />
           <text :x="p.x + px_(8)" :y="p.y" :font-size="px_(12)" dominant-baseline="middle">{{ p.callsign }}</text>
@@ -264,6 +267,8 @@ function openChat(call_: string) {
 .grid line { stroke: var(--border); stroke-width: 1; opacity: 0.45; }
 .grid line.major { opacity: 0.9; }
 .cells text { fill: var(--text-2); opacity: 0.7; pointer-events: none; font-family: var(--font-mono); }
+.link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: 0.55; vector-effect: non-scaling-stroke; fill: none; }
+.link.qso { stroke: var(--success); stroke-width: 2; stroke-dasharray: none; opacity: 0.85; }
 .pin { cursor: pointer; }
 .pin circle { fill: var(--accent); stroke: var(--canvas); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .pin.qso circle { fill: var(--success); }
