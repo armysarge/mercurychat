@@ -19,6 +19,8 @@
 //   tab    a Settings tab id (station, rig, ...)
 //   clip   a CSS selector: capture only that element (plus a margin)
 //   scroll a CSS selector to scroll into view first
+//   ready  a JS condition to wait for once the view is showing
+//   click  a CSS selector to click once the view is showing (the map's "Fit stations")
 // Each PNG must be at most MAX_BYTES; a larger one fails the run.
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,7 +44,7 @@ const SHOTS = [
   { name: "qso-card", view: "operate", theme: "midnight", setup: ["session", "qso"], clip: "section.qso-card" },
   { name: "operate-light", view: "operate", theme: "daylight", setup: ["session"], side: "chats" },
   { name: "settings-station", view: "settings", theme: "midnight", setup: ["stationInfo"], tab: "station" },
-  { name: "map", view: "map", theme: "midnight", setup: ["stationInfo", "session", "qso", "disconnect", "mapPins"] },
+  { name: "map", view: "map", theme: "midnight", setup: ["stationInfo", "session", "qso", "disconnect", "mapPins"], ready: "document.querySelectorAll('.map-page .pin').length >= 7", click: ".map-page .map-fit" },
   { name: "logbook", view: "logbook", theme: "midnight", setup: ["disconnect"] },
   { name: "settings-rig", view: "settings", theme: "midnight", setup: ["disconnect", "rigTest"], tab: "rig", scroll: ".rig-settings fieldset.box:has(button.rig-test)" },
 ];
@@ -151,9 +153,15 @@ const STEPS = {
   /** Wait for the crowd to have been heard, then show the Map zoomed to the pins. */
   async mapPins(s) {
     await s.eval(sideTab("heard"));
-    await until(s, `!!document.querySelector('.heard .row[data-callsign="SIM6"]')`, "SIM6 in the Heard list", 150000);
+    // A beacon heard while the chat was up is not made up later: wait for a whole round after it.
+    await until(s, "['SIM2', 'SIM3', 'SIM4', 'SIM5', 'SIM6'].every((c) => !!document.querySelector(`.heard .row[data-callsign=\"${c}\"]`))", "the demo stations in the Heard list", 180000);
     await s.eval(`${rail("map")}.click()`);
-    await until(s, "document.querySelectorAll('.map-page .pin').length >= 7 && document.querySelectorAll('.map-page .link').length >= 6", "the pins and their links", 30000);
+    try {
+      await until(s, "document.querySelectorAll('.map-page .pin').length >= 7 && document.querySelectorAll('.map-page .link').length >= 6", "the pins and their links", 30000);
+    } catch (e) {
+      const seen = await s.eval("JSON.stringify({ pins: [...document.querySelectorAll('.map-page .pin')].map((p) => p.textContent.trim()), links: document.querySelectorAll('.map-page .link').length, foot: document.querySelector('.map-page .foot')?.innerText })");
+      throw new Error(`${seen} :: ${e.message}`);
+    }
     await s.eval("document.querySelector('.map-page .map-fit').click()");
     await sleep(400);
   },
@@ -196,6 +204,8 @@ try {
     if (shot.theme) await setTheme(s, shot.theme);
     await s.eval(`${rail(VIEW_RAIL[shot.view] ?? "chats")}.click()`);
     if (shot.side) await s.eval(sideTab(shot.side));
+    if (shot.ready) await until(s, shot.ready, `${shot.name} ready`, 30000);
+    if (shot.click) await s.eval(`document.querySelector(${JSON.stringify(shot.click)})?.click()`);
     if (shot.tab) await s.eval(`document.getElementById(${JSON.stringify(`tab-${shot.tab}`)}).click()`);
     await sleep(600);
     if (shot.scroll) await s.eval(`document.querySelector(${JSON.stringify(shot.scroll)})?.scrollIntoView({ block: 'start' })`);
