@@ -463,6 +463,7 @@
     "station-home": ["Station home", "The frequency dial, band buttons, latest broadcasts, CQ, broadcast and beacon cards, and the heard list."],
     "operate-light": ["Operate, Daylight", "A connected chat with the chat list and the filled-in QSO record."],
     "qso-card": ["QSO record", "Frequency, band, RST, name, QTH and notes for the session."],
+    "map": ["Map", "Stations heard and worked as pins on a world map, with lines from your station and the Maidenhead grid."],
     "logbook": ["Logbook", "A draft record for SIM1, ready for ADIF export."],
     "settings-station": ["Settings · Station", "Station information and what is shared with other stations."],
     "settings-rig": ["Settings · Rig", "The radio connection and a link test with every step passing."],

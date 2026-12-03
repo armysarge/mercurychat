@@ -42,6 +42,8 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 | --- | --- |
 | ![The QSO record for a session with SIM1: frequency, band, RST, name, QTH and notes](design/screenshots/qso-card.png) | ![The Logbook listing a draft record for SIM1, with ADIF export](design/screenshots/logbook.png) |
 
+![The map: your station and the stations heard or worked as pins with callsigns, joined to yours by lines, on a world outline with the Maidenhead grid](design/screenshots/map.png)
+
 ![Settings, Station tab: station information and what is shared with other stations](design/screenshots/settings-station.png)
 
 ![Settings, Rig tab: the external rigctld address and a link test with every step passing](design/screenshots/settings-rig.png)
@@ -56,7 +58,7 @@ MercuryChat should feel like the chat apps people already use every day: a conve
 | --- | --- |
 | **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
 | **1.0**, February 2027 | Encryption and signed messages, on-air field testing, a benchmark against VARA HF and Raspberry Pi support. |
-| **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link with a world map and PSK Reporter, other integrations, frequency slots and a user manual. |
+| **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots and a user manual. |
 | **Later** | Games over the air, such as tic-tac-toe, battleships and chess. |
 
 These dates are targets, not promises. See the [full roadmap](ROADMAP.md).
