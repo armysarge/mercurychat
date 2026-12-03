@@ -10,6 +10,7 @@ export interface SoundPrefs {
   speaker: string | null;
   volume: number;
   message: boolean;
+  delivered: boolean;
   heard: boolean;
   broadcast: boolean;
   file: boolean;

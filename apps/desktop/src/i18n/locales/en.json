@@ -1564,7 +1564,8 @@
       "broadcast": "A broadcast is heard",
       "file": "A file is received",
       "connected": "A session connects",
-      "failed": "A call fails"
+      "failed": "A call fails",
+      "delivered": "Message delivered"
     },
     "test": "Play a test sound",
     "refresh": "Refresh speakers",
@@ -1656,5 +1657,15 @@
     "credit": "Outline: Natural Earth (public domain)",
     "pinAria": "{call}, locator {grid}",
     "me": "this station"
+  },
+  "chatSettings": {
+    "title": "Writing messages",
+    "spellcheck": "Check spelling as I type",
+    "spellcheckHint": "Uses this computer’s dictionary; nothing is sent anywhere. Misspelled words are underlined in the message box."
+  },
+  "emoji": {
+    "open": "Insert an emoji",
+    "title": "Emoji",
+    "airtime": "An emoji costs 4 or more bytes of the message, so it takes more airtime than a letter."
   }
 }

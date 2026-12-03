@@ -6,7 +6,10 @@
 // the note under the box says how many bytes went in and which tags had no value.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import EmojiPicker from "./EmojiPicker.vue";
 import MacroPicker from "./MacroPicker.vue";
+import { spellcheck } from "../chatPrefs";
+import { currentLocale } from "../i18n";
 import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock } from "../store";
 
 const { t } = useI18n();
@@ -80,6 +83,7 @@ async function submit() {
     <div class="compose-row">
     <div class="tools">
       <MacroPicker @insert="insert" />
+      <EmojiPicker @pick="(e) => insert(e, [])" />
       <button
         type="button"
         class="attach quiet icon-btn"
@@ -96,6 +100,8 @@ async function submit() {
       v-model="chat.draft"
       class="composer"
       rows="1"
+      :spellcheck="spellcheck"
+      :lang="currentLocale()"
       :disabled="!chat.open"
       :placeholder="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.openFirst')"
       :aria-label="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.aria')"

@@ -12,7 +12,7 @@ test("a received message chimes once; our own messages never", () => {
   const c = new Chimes();
   assert.equal(c.fromEvent(msg()), "message");
   assert.equal(c.fromEvent(msg()), null, "the same message again");
-  assert.equal(c.fromEvent(msg({ id: "a2", direction: "out", state: "delivered" })), null);
+  assert.equal(c.fromEvent(msg({ id: "a2", direction: "out", state: "queued" })), null, "our own message is not a received one");
 });
 
 test("a station heard chimes for each new hearing, not for its S/N arriving", () => {
@@ -22,6 +22,16 @@ test("a station heard chimes for each new hearing, not for its S/N arriving", ()
   assert.equal(c.fromEvent({ type: "heardUpdated", station: station({ lastHeardUtc: "2026-12-01T12:05:00Z", source: "beacon" }) }), "heard");
   assert.equal(c.fromEvent({ type: "heard", station: station({ callsign: "SIM1", source: "session" }) }), null, "a session is not a hearing");
   assert.equal(c.fromEvent({ type: "heard", station: station({ callsign: "FAV", lastHeardUtc: null, source: null }) }), null, "a favourite never heard");
+});
+
+test("our message chimes once when it is delivered, not when it is queued or failed", () => {
+  const c = new Chimes();
+  const m = (state) => ({ type: "messageChanged", message: { id: 5, peer: "ZS6XYZ", direction: "out", state, text: "hi", atUtc: T } });
+  assert.equal(c.fromEvent(m("queued")), null);
+  assert.equal(c.fromEvent(m("awaiting_receipt")), null);
+  assert.equal(c.fromEvent(m("delivered")), "delivered");
+  assert.equal(c.fromEvent(m("delivered")), null, "the same one again");
+  assert.equal(c.fromEvent(m("failed")), null);
 });
 
 test("a broadcast heard chimes once, a received file once when complete", () => {

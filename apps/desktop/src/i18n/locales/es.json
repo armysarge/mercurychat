@@ -1565,7 +1565,8 @@
       "broadcast": "Se oye una difusión",
       "file": "Se recibe un archivo",
       "connected": "Se conecta una sesión",
-      "failed": "Falla una llamada"
+      "failed": "Falla una llamada",
+      "delivered": "Mensaje entregado"
     },
     "test": "Probar sonido",
     "refresh": "Actualizar altavoces",
@@ -1657,5 +1658,15 @@
     "credit": "Contorno: Natural Earth (dominio público)",
     "pinAria": "{call}, locator {grid}",
     "me": "esta estación"
+  },
+  "chatSettings": {
+    "title": "Escribir mensajes",
+    "spellcheck": "Revisar la ortografía al escribir",
+    "spellcheckHint": "Usa el diccionario de este equipo; no se envía nada. Las palabras mal escritas se subrayan en el cuadro del mensaje."
+  },
+  "emoji": {
+    "open": "Insertar un emoji",
+    "title": "Emojis",
+    "airtime": "Un emoji ocupa 4 o más bytes del mensaje, así que usa más tiempo de aire que una letra."
   }
 }
