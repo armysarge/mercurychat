@@ -546,6 +546,20 @@
   "url": "https://github.com/mmastrac/linktime"
  },
  {
+  "name": "curve25519-dalek",
+  "version": "4.1.3",
+  "licence": "BSD-3-Clause",
+  "kind": "rust",
+  "url": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek"
+ },
+ {
+  "name": "curve25519-dalek-derive",
+  "version": "0.1.1",
+  "licence": "MIT/Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/dalek-cryptography/curve25519-dalek"
+ },
+ {
   "name": "darling",
   "version": "0.24.1",
   "licence": "MIT",
@@ -803,6 +817,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/image-rs/fdeflate"
+ },
+ {
+  "name": "fiat-crypto",
+  "version": "0.2.9",
+  "licence": "MIT OR Apache-2.0 OR BSD-1-Clause",
+  "kind": "rust",
+  "url": "https://github.com/mit-plv/fiat-crypto"
  },
  {
   "name": "field-offset",
@@ -2192,6 +2213,13 @@
  },
  {
   "name": "rand_core",
+  "version": "0.6.4",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rust-random/rand"
+ },
+ {
+  "name": "rand_core",
   "version": "0.9.5",
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
@@ -2609,6 +2637,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/rapidfuzz/strsim-rs"
+ },
+ {
+  "name": "subtle",
+  "version": "2.6.1",
+  "licence": "BSD-3-Clause",
+  "kind": "rust",
+  "url": "https://github.com/dalek-cryptography/subtle"
  },
  {
   "name": "swift-rs",
@@ -3568,6 +3603,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/AltF02/x11-rs.git"
+ },
+ {
+  "name": "x25519-dalek",
+  "version": "2.0.1",
+  "licence": "BSD-3-Clause",
+  "kind": "rust",
+  "url": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek"
  },
  {
   "name": "yoke",

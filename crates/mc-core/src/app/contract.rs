@@ -93,7 +93,7 @@ pub struct AppSnapshot {
     /// Desktop notification preferences (app settings, not per profile).
     pub notify_prefs: NotifyPrefs,
     /// The notice about encryption.
-    pub encryption: super::encryption::EncryptionState,
+    pub encryption: Box<super::encryption::EncryptionState>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as MercuryChat reads it through rigctld (M3b).
@@ -262,6 +262,32 @@ pub enum AppCommand {
     },
     /// Record that the legal notice about encryption was read, for the active profile.
     AcknowledgeEncryptionNotice,
+    /// Make the active station's key pair (never over an existing one).
+    CreateStationKey,
+    /// Delete the active station's private key and turn its switch off.
+    DeleteStationKey,
+    /// Save the active station's public key where the operator chose.
+    ExportPublicKey {
+        path: String,
+    },
+    /// Read a public key file before trusting it: nothing is stored.
+    ReadPublicKey {
+        path: String,
+    },
+    /// Trust a station's public key, for every profile. A different key already
+    /// held for the callsign is replaced only when `replace` says so.
+    AddTrustedStation {
+        path: String,
+        callsign: String,
+        replace: bool,
+    },
+    RemoveTrustedStation {
+        callsign: String,
+    },
+    /// The active profile's encryption switch.
+    SetEncryptionOn {
+        on: bool,
+    },
     /// Keep the desktop notification preferences (quiet hours `HH:MM`, both or neither).
     SetNotifyPrefs {
         prefs: Box<NotifyPrefs>,
@@ -513,6 +539,13 @@ impl Eq for AppCommand {}
 #[ts(export)]
 pub enum CommandOk {
     Snapshot(AppSnapshot),
+    /// A public key file: the callsign its name gives (empty if it gives none),
+    /// its fingerprint, and that of the key already held for the callsign.
+    PeerKey {
+        callsign: String,
+        fingerprint: String,
+        existing: Option<String>,
+    },
     MapStations {
         stations: Vec<super::map::MapStation>,
     },

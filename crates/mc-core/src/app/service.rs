@@ -20,7 +20,7 @@ use super::logbook::{self, Qso, Start, FINALISE_SETTING};
 
 /// "Listen before transmit": Mercury's busy detector (owner, 24 Nov), on unless set to "false".
 pub const BUSY_DETECT_SETTING: &str = "channel.busy_detect";
-use super::encryption::{self, EncryptionState};
+use super::encryption::OLD_KEY_PREFIX;
 use super::modem::{self, ModemCmd, ModemHandle, ModemOptions, ModemReport, ReportKind};
 use super::notify::{NotifyPrefs, NOTIFY_SETTING};
 use super::telemetry::{Telemetry, Tuning};
@@ -38,6 +38,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 mod audio;
+mod encryption;
 mod files;
 mod freq;
 mod info;
@@ -208,9 +209,8 @@ impl AppHandle {
 
 /// Delete the passphrase keys earlier builds stored.
 fn remove_old_keys(store: &mut Store) {
-    let removed = store.settings_with_prefix(encryption::OLD_KEY_PREFIX).and_then(|old| {
-        old.iter()
-            .try_for_each(|(profile, ..)| store.delete_setting(&format!("{}{profile}", encryption::OLD_KEY_PREFIX)))
+    let removed = store.settings_with_prefix(OLD_KEY_PREFIX).and_then(|old| {
+        old.iter().try_for_each(|(profile, ..)| store.delete_setting(&format!("{}{profile}", OLD_KEY_PREFIX)))
     });
     if let Err(e) = removed {
         tracing::warn!("could not remove an old encryption key: {e}");
@@ -557,9 +557,7 @@ impl App {
                 }
                 self.emit(AppEvent::ProfilesChanged);
                 BeaconPrefs::forget(&mut self.store, &id);
-                if let Err(e) = self.store.delete_setting(&encryption::ack_setting(&id)) {
-                    tracing::warn!("could not remove an encryption setting: {e}");
-                }
+                self.forget_encryption(&id);
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
                     tracing::warn!("could not remove a macro marker: {e}");
                 }
@@ -856,12 +854,16 @@ impl App {
                 self.store.set_setting(UI_LANGUAGE_SETTING, &language).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
-            AppCommand::AcknowledgeEncryptionNotice => {
-                let id = self.encryption_profile()?;
-                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-                self.store.set_setting(&encryption::ack_setting(&id), &now).map_err(storage)?;
-                Ok(CommandOk::Done)
+            AppCommand::CreateStationKey => self.create_station_key(),
+            AppCommand::DeleteStationKey => self.delete_station_key(),
+            AppCommand::ExportPublicKey { path } => self.export_public_key(&path),
+            AppCommand::ReadPublicKey { path } => self.read_public_key(&path),
+            AppCommand::AddTrustedStation { path, callsign, replace } => {
+                self.add_trusted_station(&path, &callsign, replace)
             }
+            AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
+            AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
+            AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;
                 let json = serde_json::to_string(&*prefs).map_err(|e| AppError::Internal { message: e.to_string() })?;
@@ -2008,19 +2010,6 @@ impl App {
         matches!(self.store.setting(FINALISE_SETTING), Ok(Some(v)) if v == "true")
     }
 
-    /// The selected profile, which acknowledges the encryption notice.
-    fn encryption_profile(&self) -> Result<String, AppError> {
-        self.store
-            .setting(ACTIVE_PROFILE)
-            .map_err(storage)?
-            .ok_or_else(|| AppError::Validation { errors: chat::field("profile", "select a station first") })
-    }
-
-    fn encryption_state(&self) -> EncryptionState {
-        let Ok(Some(id)) = self.store.setting(ACTIVE_PROFILE) else { return EncryptionState::default() };
-        EncryptionState { acknowledged: matches!(self.store.setting(&encryption::ack_setting(&id)), Ok(Some(_))) }
-    }
-
     fn ui_language(&self) -> String {
         // A stored value outside the list (an older or edited database) reads as the default.
         match self.store.setting(UI_LANGUAGE_SETTING) {
@@ -2064,7 +2053,7 @@ impl App {
             busy_detect: self.busy_detect(),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
-            encryption: self.encryption_state(),
+            encryption: Box::new(self.encryption_state()),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),
