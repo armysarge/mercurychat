@@ -41,9 +41,11 @@ async function acknowledge() {
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </section>
     <p v-if="unavailable" class="muted unavailable">{{ t(`encryption.unavailable.${unavailable}`) }}</p>
+    <p v-if="unavailable === 'ownModem' && acknowledged" class="muted small">{{ t("encryption.switch.where") }}</p>
     <template v-else-if="acknowledged">
       <StationKey :key="profile?.id" />
       <TrustedStations :key="profile?.id" />
+      <p class="muted small">{{ t("encryption.switch.where") }}</p>
     </template>
   </section>
 </template>

@@ -1331,7 +1331,7 @@
       "needAudio": "An audio interface between the radio and this computer, or a radio with USB audio",
       "needMercury": "The Mercury modem: built into MercuryChat, or your own",
       "needMercuryBuiltIn": "The Mercury modem: Mercury {version} is built in, or use your own",
-      "legal": "Transmit only as your licence allows. Messages go out in the clear: encrypting on amateur frequencies is illegal in most countries, and you alone are responsible for what you transmit."
+      "legal": "Transmit only as your licence allows. Messages go out in the clear unless you turn encryption on with a station whose key you hold; CQ, beacons and broadcasts always go in the clear. Encrypting on amateur frequencies is illegal in most countries, and you alone are responsible for what you transmit."
     },
     "station": {
       "title": "Your station",
@@ -1633,6 +1633,37 @@
       "exists": "That callsign is already trusted with another key. Choose the file again.",
       "busy": "End the call or session before changing the switch.",
       "notHeld": "There is no unencrypted link waiting for you."
+    },
+    "switch": {
+      "aria": "Encryption",
+      "on": "Encryption on",
+      "off": "Encryption off",
+      "onTitle": "Chats and files are encrypted with trusted stations. Turn off to send in the clear.",
+      "offTitle": "Everything is sent in the clear. Turn on to encrypt chats and files with trusted stations.",
+      "busy": "End the call or session to change encryption.",
+      "where": "The encryption switch is in the window header."
+    },
+    "link": {
+      "encrypted": "Encrypted",
+      "showFingerprint": "Show the other station's key fingerprint",
+      "fingerprintOf": "Key of {peer}:",
+      "noFingerprint": "No key of {peer} is held in MercuryChat.",
+      "inClear": "sent in the clear",
+      "allInClear": "CQ, beacons and broadcasts are sent in the clear.",
+      "state": {
+        "unknown": "Checking encryption…",
+        "encrypted": "Encrypted",
+        "heldClear": "Not encrypted: held",
+        "releasedClear": "Not encrypted: sent in the clear"
+      }
+    },
+    "hold": {
+      "text": "The link with {peer} is not encrypted. Your messages, files and station details are held.",
+      "send": "Send unencrypted"
+    },
+    "composer": {
+      "unknown": "Checking encryption… what you send waits.",
+      "heldClear": "Held: nothing is sent until you choose above."
     }
   },
   "psk": {

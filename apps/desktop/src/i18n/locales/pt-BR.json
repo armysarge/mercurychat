@@ -1332,7 +1332,7 @@
       "needAudio": "Uma interface de áudio entre o rádio e este computador, ou um rádio com áudio USB",
       "needMercury": "O modem Mercury: incluído no MercuryChat, ou o seu",
       "needMercuryBuiltIn": "O modem Mercury: o Mercury {version} vem incluído, ou use o seu",
-      "legal": "Transmita apenas como sua licença permite. As mensagens saem sem criptografia: criptografar em frequências de radioamador é ilegal na maioria dos países, e só você é responsável pelo que transmite."
+      "legal": "Transmita somente como sua licença permite. As mensagens vão em claro, a menos que você ligue a criptografia com uma estação cuja chave você tenha; CQ, balizas e difusões sempre vão em claro. Criptografar em frequências de radioamador é ilegal na maioria dos países, e só você é responsável pelo que transmite."
     },
     "station": {
       "title": "Sua estação",
@@ -1634,6 +1634,37 @@
       "exists": "Esse indicativo já é confiável com outra chave. Escolha o arquivo novamente.",
       "busy": "Encerre a chamada ou a sessão antes de mudar a chave liga/desliga.",
       "notHeld": "Não há enlace sem criptografia aguardando você."
+    },
+    "switch": {
+      "aria": "Criptografia",
+      "on": "Criptografia ligada",
+      "off": "Criptografia desligada",
+      "onTitle": "Conversas e arquivos são criptografados com estações confiáveis. Desligue para enviar em claro.",
+      "offTitle": "Tudo é enviado em claro. Ligue para criptografar conversas e arquivos com estações confiáveis.",
+      "busy": "Encerre a chamada ou a sessão para mudar a criptografia.",
+      "where": "A chave de criptografia fica no cabeçalho da janela."
+    },
+    "link": {
+      "encrypted": "Criptografado",
+      "showFingerprint": "Mostrar a impressão digital da chave da outra estação",
+      "fingerprintOf": "Chave de {peer}:",
+      "noFingerprint": "O MercuryChat não tem nenhuma chave de {peer}.",
+      "inClear": "enviado em claro",
+      "allInClear": "CQ, balizas e difusões são enviados em claro.",
+      "state": {
+        "unknown": "Verificando a criptografia…",
+        "encrypted": "Criptografado",
+        "heldClear": "Sem criptografia: retido",
+        "releasedClear": "Sem criptografia: enviado em claro"
+      }
+    },
+    "hold": {
+      "text": "O enlace com {peer} não está criptografado. Suas mensagens, arquivos e dados da estação estão retidos.",
+      "send": "Enviar sem criptografia"
+    },
+    "composer": {
+      "unknown": "Verificando a criptografia… o que você enviar aguarda.",
+      "heldClear": "Retido: nada é enviado até você escolher acima."
     }
   },
   "psk": {

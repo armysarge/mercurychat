@@ -10,7 +10,7 @@ import EmojiPicker from "./EmojiPicker.vue";
 import MacroPicker from "./MacroPicker.vue";
 import { spellcheck } from "../chatPrefs";
 import { currentLocale } from "../i18n";
-import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock } from "../store";
+import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session } from "../store";
 
 const { t } = useI18n();
 const box = ref<HTMLTextAreaElement | null>(null);
@@ -60,6 +60,12 @@ async function insert(text: string, missing: string[], asEmail = false) {
   }
 }
 const sendable = computed(() => !!chat.open && !!chat.draft.trim() && bytes.value <= MAX_BYTES);
+/** What is sent now waits while the link's encryption is unknown or held. */
+const waiting = computed(() => {
+  const s = session.value;
+  if (!s || s.peer !== chat.open) return null;
+  return s.security === "unknown" || s.security === "heldClear" ? s.security : null;
+});
 
 watch(
   () => chat.draft,
@@ -112,6 +118,7 @@ async function submit() {
       {{ t("composer.send") }}
     </button>
     </div>
+    <p v-if="waiting" class="warn small holding" role="status">{{ t(`encryption.composer.${waiting}`) }}</p>
     <div class="row below">
       <span :class="['mono', 'small', bytes > MAX_BYTES ? 'err' : 'muted']" aria-live="off">{{ t("composer.bytes", { used: bytes, max: MAX_BYTES }) }}</span>
       <span class="muted small hint">{{ t("composer.hint") }}</span>

@@ -1332,7 +1332,7 @@
       "needAudio": "Una interfaz de audio entre la radio y este ordenador, o una radio con audio USB",
       "needMercury": "El módem Mercury: incluido en MercuryChat, o el tuyo",
       "needMercuryBuiltIn": "El módem Mercury: Mercury {version} viene incluido, o usa el tuyo",
-      "legal": "Transmite solo según lo que permita tu licencia. Los mensajes salen sin cifrar: cifrar en frecuencias de aficionado es ilegal en la mayoría de los países, y solo tú eres responsable de lo que transmites."
+      "legal": "Transmita solo como lo permita su licencia. Los mensajes salen sin cifrar salvo que active el cifrado con una estación cuya clave tenga; los CQ, las balizas y las difusiones siempre salen sin cifrar. Cifrar en frecuencias de aficionado es ilegal en la mayoría de los países, y usted es el único responsable de lo que transmite."
     },
     "station": {
       "title": "Tu estación",
@@ -1634,6 +1634,37 @@
       "exists": "Ese indicativo ya es de confianza con otra clave. Elija el archivo de nuevo.",
       "busy": "Termine la llamada o la sesión antes de cambiar el interruptor.",
       "notHeld": "No hay ningún enlace sin cifrar esperando."
+    },
+    "switch": {
+      "aria": "Cifrado",
+      "on": "Cifrado activado",
+      "off": "Cifrado desactivado",
+      "onTitle": "Los chats y archivos se cifran con estaciones de confianza. Desactívelo para enviar sin cifrar.",
+      "offTitle": "Todo se envía sin cifrar. Actívelo para cifrar chats y archivos con estaciones de confianza.",
+      "busy": "Termine la llamada o la sesión para cambiar el cifrado.",
+      "where": "El interruptor de cifrado está en la cabecera de la ventana."
+    },
+    "link": {
+      "encrypted": "Cifrado",
+      "showFingerprint": "Mostrar la huella de la clave de la otra estación",
+      "fingerprintOf": "Clave de {peer}:",
+      "noFingerprint": "MercuryChat no tiene ninguna clave de {peer}.",
+      "inClear": "se envía sin cifrar",
+      "allInClear": "Los CQ, las balizas y las difusiones se envían sin cifrar.",
+      "state": {
+        "unknown": "Comprobando el cifrado…",
+        "encrypted": "Cifrado",
+        "heldClear": "Sin cifrar: retenido",
+        "releasedClear": "Sin cifrar: se envía en claro"
+      }
+    },
+    "hold": {
+      "text": "El enlace con {peer} no está cifrado. Sus mensajes, archivos y datos de estación quedan retenidos.",
+      "send": "Enviar sin cifrar"
+    },
+    "composer": {
+      "unknown": "Comprobando el cifrado… lo que envíe espera.",
+      "heldClear": "Retenido: no se envía nada hasta que elija arriba."
     }
   },
   "psk": {

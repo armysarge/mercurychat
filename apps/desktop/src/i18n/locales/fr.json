@@ -1332,7 +1332,7 @@
       "needAudio": "Une interface audio entre la radio et cet ordinateur, ou une radio avec audio USB",
       "needMercury": "Le modem Mercury : intégré à MercuryChat, ou le vôtre",
       "needMercuryBuiltIn": "Le modem Mercury : Mercury {version} est intégré, ou utilisez le vôtre",
-      "legal": "N'émettez que dans les limites de votre licence. Les messages partent en clair : chiffrer sur les fréquences amateur est illégal dans la plupart des pays, et vous seul êtes responsable de ce que vous émettez."
+      "legal": "N'émettez que dans le cadre de votre licence. Les messages partent en clair sauf si vous activez le chiffrement avec une station dont vous détenez la clé ; les CQ, balises et diffusions partent toujours en clair. Chiffrer sur les fréquences amateur est illégal dans la plupart des pays, et vous êtes seul responsable de ce que vous émettez."
     },
     "station": {
       "title": "Votre station",
@@ -1634,6 +1634,37 @@
       "exists": "Cet indicatif est déjà de confiance avec une autre clé. Choisissez de nouveau le fichier.",
       "busy": "Terminez l'appel ou la session avant de changer l'interrupteur.",
       "notHeld": "Aucune liaison non chiffrée n'attend votre décision."
+    },
+    "switch": {
+      "aria": "Chiffrement",
+      "on": "Chiffrement activé",
+      "off": "Chiffrement désactivé",
+      "onTitle": "Les discussions et fichiers sont chiffrés avec les stations de confiance. Désactivez pour émettre en clair.",
+      "offTitle": "Tout est émis en clair. Activez pour chiffrer discussions et fichiers avec les stations de confiance.",
+      "busy": "Terminez l'appel ou la session pour changer le chiffrement.",
+      "where": "L'interrupteur de chiffrement est dans l'en-tête de la fenêtre."
+    },
+    "link": {
+      "encrypted": "Chiffré",
+      "showFingerprint": "Afficher l'empreinte de la clé de l'autre station",
+      "fingerprintOf": "Clé de {peer} :",
+      "noFingerprint": "MercuryChat ne détient aucune clé de {peer}.",
+      "inClear": "émis en clair",
+      "allInClear": "Les CQ, balises et diffusions sont émis en clair.",
+      "state": {
+        "unknown": "Vérification du chiffrement…",
+        "encrypted": "Chiffré",
+        "heldClear": "Non chiffré : retenu",
+        "releasedClear": "Non chiffré : émis en clair"
+      }
+    },
+    "hold": {
+      "text": "La liaison avec {peer} n'est pas chiffrée. Vos messages, fichiers et informations de station sont retenus.",
+      "send": "Envoyer sans chiffrement"
+    },
+    "composer": {
+      "unknown": "Vérification du chiffrement… vos envois attendent.",
+      "heldClear": "Retenu : rien ne part avant votre choix ci-dessus."
     }
   },
   "psk": {

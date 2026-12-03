@@ -642,6 +642,16 @@ export async function acknowledgeEncryptionNotice() {
   await refreshEncryption();
 }
 
+export async function setEncryptionOn(on: boolean) {
+  await call({ type: "setEncryptionOn", on });
+  await refreshEncryption();
+}
+
+/** Release a link that came up unencrypted, for this session only. */
+export async function sendUnencrypted() {
+  await call({ type: "sendUnencrypted" });
+}
+
 export async function createStationKey() {
   await call({ type: "createStationKey" });
   await refreshEncryption();

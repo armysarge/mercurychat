@@ -260,6 +260,9 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "notifySettings.kind.": () => constOf("components/NotificationSettings.vue", "KINDS"),
     // Settings → Encryption: why there is nothing to set up (EncryptionSettings.vue).
     "encryption.unavailable.": () => ["noStation", "ownModem", "noEncryption"],
+    // The live link's encryption (LinkSecurity.vue, SessionPanel.vue, Composer.vue).
+    "encryption.link.state.": () => unionOf("LinkState.ts").filter((k) => k !== "plain"),
+    "encryption.composer.": () => ["unknown", "heldClear"],
     // PSK Reporter: why reports cannot go (the core's PskView.whyNot).
     "psk.whyNot.": () => ["noStation", "noLocator", "simulator"],
     // The Map: the day ranges (Map.vue RANGES) and where a pin came from (the core's MapStation.source).

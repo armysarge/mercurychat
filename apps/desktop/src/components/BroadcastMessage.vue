@@ -12,6 +12,7 @@ const text = ref("");
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeProfile, discovery, discoveryError, modemState, sendBroadcastMessage } from "../store";
+import InClear from "./InClear.vue";
 
 const emit = defineEmits<{ sent: [] }>();
 const { t } = useI18n();
@@ -45,6 +46,7 @@ async function send() {
       {{ t("broadcast.message") }}
       <input v-model="text" class="broadcast-text" maxlength="80" autocomplete="off" :placeholder="t('broadcast.placeholder')" :disabled="!usable" />
     </label>
+    <InClear />
     <div class="send-row">
       <span :class="['small', bytes > MAX ? 'err' : 'muted']">{{ t("broadcast.bytes", { n: bytes, max: MAX }) }}</span>
       <button type="submit" class="primary broadcast-send" :disabled="!canSend">{{ t("broadcast.send") }}</button>

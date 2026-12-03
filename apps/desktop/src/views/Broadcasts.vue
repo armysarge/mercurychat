@@ -6,6 +6,7 @@
 // beacon as a new one, through the same commands and rules as their buttons.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import InClear from "../components/InClear.vue";
 import LatestBroadcasts from "../components/LatestBroadcasts.vue";
 import { sentBroadcasts, type SentBroadcast } from "../broadcastList";
 import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendBroadcastMessage, sendCq } from "../store";
@@ -32,6 +33,7 @@ const hm = (utc: string) => utc.slice(11, 16);
   <section class="broadcasts" :aria-label="t('broadcasts.title')">
     <h1>{{ t("broadcasts.title") }}</h1>
     <p class="muted small">{{ t("broadcasts.note") }}</p>
+    <InClear />
     <div class="cols">
       <section class="card" aria-labelledby="h-sent">
         <h2 id="h-sent" class="label">{{ t("broadcasts.sent") }}</h2>

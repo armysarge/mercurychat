@@ -19,6 +19,8 @@ import Files from "./views/Files.vue";
 import Logbook from "./views/Logbook.vue";
 import Broadcasts from "./views/Broadcasts.vue";
 import BroadcastMenu from "./components/BroadcastMenu.vue";
+import EncryptionSwitch from "./components/EncryptionSwitch.vue";
+import HoldDialog from "./components/HoldDialog.vue";
 import Operate from "./views/Operate.vue";
 import Settings from "./views/Settings.vue";
 import Welcome from "./views/Welcome.vue";
@@ -231,6 +233,7 @@ const switchTitleKey = computed(() =>
 /** The full status for the header's tooltip: the state, its detail and what it means. */
 const stateTitle = computed(() => [...new Set([modemLabel.value, where.value, detail.value, modeWord.value].filter((x): x is string => !!x))].join(" · "));
 const rxError = ref("");
+const encryptionError = ref("");
 
 /** Ask the core to switch; the switch itself only follows the snapshot, so a refused command leaves it as it was. */
 async function toggleReceiveOnly(e: Event) {
@@ -376,6 +379,7 @@ onUnmounted(() => {
           <span class="track" aria-hidden="true"></span>
         </label>
       </span>
+      <EncryptionSwitch v-if="!inWizard && !setup" @failed="encryptionError = $event" />
       <BroadcastMenu v-if="!inWizard && !setup" />
       <span class="grow" data-tauri-drag-region></span>
       <span v-if="beaconIn && !setup" class="beacon-in small" :title="t('header.beaconInTitle')" data-tauri-drag-region>
@@ -400,6 +404,11 @@ onUnmounted(() => {
       {{ t("banner.receiveOnlyFailed", { reason: rxError }) }}
       <button class="quiet" @click="rxError = ''">{{ t("banner.dismiss") }}</button>
     </p>
+    <p v-if="encryptionError" class="banner err" role="alert">
+      {{ encryptionError }}
+      <button class="quiet" @click="encryptionError = ''">{{ t("banner.dismiss") }}</button>
+    </p>
+    <HoldDialog v-if="!setup" />
     <div v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />
