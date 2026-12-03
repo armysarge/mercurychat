@@ -18,3 +18,4 @@ mod session;
 mod settings;
 mod telemetry;
 mod tune;
+mod zz_app_keys;
