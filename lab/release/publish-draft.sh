@@ -43,8 +43,8 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp "$dir/$exe" "$dir"/linux-amd64/*.deb "$dir"/arch/*.pkg.tar.zst "$dir"/source/* \
-   "$dir/THIRD-PARTY.md" "$dir/LICENSE" \
-   "$dir/BUILD-windows-x64.txt" "$dir/BUILD-linux-amd64.txt" "$stage/"
+   "$dir/THIRD-PARTY.md" "$dir/LICENSE" "$stage/"
+# The BUILD-*.txt files stay in the workflow artifact (the notes below read them); they are not release assets.
 # GitHub rewrites any character outside letters, digits, dot, dash and underscore in an
 # asset's name (the "~" of a Debian beta version becomes "."), so the files get those names
 # here, before the checksums are made: SHA256SUMS must name what can be downloaded.

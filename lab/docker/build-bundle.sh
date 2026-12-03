@@ -52,7 +52,6 @@ commit=$(git -C /m rev-parse HEAD)
 [ $latest = 0 ] || [ "$commit" = "$mercury_ref" ] || { echo "FAIL checked out $commit, not $mercury_ref" >&2; exit 1; }
 mversion=$(git -C /m describe --tags --always 2>/dev/null || echo "$commit")
 applied=""
-kept=""
 skipped=""
 for p in $MERCURY_PATCHES; do
   # Merged upstream and in this Mercury already: not applied, not shipped.
@@ -68,18 +67,17 @@ for p in $MERCURY_PATCHES; do
   fi
   git -C /m apply --whitespace=nowarn "/patches/$p"
   applied="$applied $p@$(sha256sum "/patches/$p" | cut -c1-12)"
-  kept="$kept $p"
 done
 
 # Built-in radio control stops a transmission after 60 s: the Mercury about to
 # be built must not come near that (pinned and latest alike).
 bash /scripts/check-mercury-limits.sh /m || exit 3
 
-# The exact source built (M5 Task 12, GPL): Mercury as patched, the patches,
-# and the Hamlib tarball, beside the programs in /out/source.
+# The exact source built (M5 Task 12, GPL): Mercury as patched (the patches
+# are already in the tree, so they are not shipped as separate files; BUILD.txt
+# names them with their hashes) and the Hamlib tarball, beside the programs in /out/source.
 rm -rf /out/source && mkdir -p /out/source
 tar -C / --exclude=m/.git -czf "/out/source/mercury-$mversion-source.tar.gz" m
-for p in $kept; do cp "/patches/$p" /out/source/; done
 cp "$tarball" /out/source/
 ( cd /out/source && sha256sum ./* > SHA256SUMS )
 
