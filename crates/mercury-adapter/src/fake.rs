@@ -44,11 +44,31 @@ struct Station {
     /// The tuning carrier's level while it is on.
     tune: Option<String>,
     busy_detect: bool,
+    /// `[crypto] mode = optional` (off by default, as Mercury's).
+    crypto: bool,
+    /// The client sent `ENCRYPT OFF`; forgotten when it leaves.
+    encrypt_off: bool,
+    /// `peers_dir`: per peer callsign, whether the key held for it is its own.
+    trusts: std::collections::HashMap<String, bool>,
 }
 
 impl Station {
     fn listen_mode(&self) -> u8 {
         self.mode.unwrap_or(1)
+    }
+
+    /// Whether the sessions this station's client makes and answers can be
+    /// encrypted.
+    fn encryption_ready(&self) -> bool {
+        self.crypto && !self.encrypt_off
+    }
+
+    fn encryption_status(&self) -> &'static str {
+        if self.encryption_ready() {
+            "ENCRYPTION READY"
+        } else {
+            "ENCRYPTION DISABLED"
+        }
     }
 }
 
@@ -187,6 +207,21 @@ impl FakeNet {
         let mut s = self.shared.lock().unwrap();
         s.session = Some(("?".into(), "?".into()));
         send_line(&s, to, line);
+    }
+
+    /// Run station `i` with `[crypto] mode = optional` (true) or `off`.
+    pub fn set_crypto(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].crypto = on;
+    }
+
+    /// What station `i` holds in `peers_dir` for `peer`: its real key
+    /// (`Some(true)`), another key (`Some(false)`), or none (`None`).
+    pub fn set_trusts(&self, i: usize, peer: &str, ok: Option<bool>) {
+        let mut s = self.shared.lock().unwrap();
+        match ok {
+            Some(ok) => s.st[i].trusts.insert(peer.to_string(), ok),
+            None => s.st[i].trusts.remove(peer),
+        };
     }
 
     /// Calls to an unreachable station stay pending instead of failing.
@@ -458,6 +493,30 @@ async fn control_conn(net: Arc<FakeNet>, i: usize, sock: TcpStream, mut rx: mpsc
     writer.abort();
     let mut s = net.shared.lock().unwrap();
     s.st[i].ctrl_tx = None;
+    s.st[i].encrypt_off = false;
+}
+
+/// What a call from station `i` (callsign `a`) to the other (`b`) can do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SessionKeys {
+    /// Both are ready and hold each other's key: an encrypted link.
+    Both,
+    /// A clear link.
+    Clear,
+    /// Both hold a key for the other, and one is not the other's: no link.
+    Wrong,
+}
+
+fn session_keys(st: &[Station; 2], i: usize, a: &str, b: &str) -> SessionKeys {
+    let (caller, callee) = (&st[i], &st[1 - i]);
+    if !caller.encryption_ready() || !callee.encryption_ready() {
+        return SessionKeys::Clear;
+    }
+    match (caller.trusts.get(b), callee.trusts.get(a)) {
+        (Some(true), Some(true)) => SessionKeys::Both,
+        (Some(_), Some(_)) => SessionKeys::Wrong,
+        _ => SessionKeys::Clear,
+    }
 }
 
 async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
@@ -469,6 +528,15 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             s.st[i].mycall = Some((*c).to_string());
             send_line(&s, i, "OK");
             send_line(&s, i, &format!("REGISTERED {c}"));
+            if s.st[i].crypto {
+                send_line(&s, i, s.st[i].encryption_status());
+            }
+        }
+        // TNC.md ENCRYPT: OK, then what is now in effect, also with crypto off.
+        ["ENCRYPT", v @ ("ON" | "OFF")] => {
+            s.st[i].encrypt_off = *v == "OFF";
+            send_line(&s, i, "OK");
+            send_line(&s, i, s.st[i].encryption_status());
         }
         ["LISTEN", v] => {
             if (*v != "OFF" && s.st[i].listen_wrong) || (*v == "OFF" && s.st[i].listen_off_wrong) {
@@ -522,12 +590,22 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             tokio::spawn(async move {
                 tokio::time::sleep(delay).await;
                 let mut s = net2.shared.lock().unwrap();
-                if reachable && s.session.is_none() {
+                let keys = session_keys(&s.st, i, &a, &b);
+                if reachable && s.session.is_none() && keys == SessionKeys::Wrong {
+                    // The handshake fails: the call ends without a link.
+                    send_line(&s, j, "PENDING");
+                    send_line(&s, j, "CANCELPENDING");
+                    send_line(&s, i, "DISCONNECTED");
+                } else if reachable && s.session.is_none() {
                     s.session = Some((a.clone(), b.clone()));
                     // Like Mercury: the callee hears the CALL (PENDING) before the link is up.
                     send_line(&s, j, "PENDING");
                     for k in 0..2 {
                         send_line(&s, k, &format!("CONNECTED {a} {b} 2300"));
+                        if s.st[k].crypto {
+                            let secure = keys == SessionKeys::Both;
+                            send_line(&s, k, if secure { "ENCRYPTED LINK" } else { "UNENCRYPTED LINK" });
+                        }
                     }
                 } else if !s.unanswered_calls {
                     send_line(&s, i, "DISCONNECTED");

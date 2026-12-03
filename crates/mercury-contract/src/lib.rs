@@ -72,12 +72,16 @@ pub enum Trust {
 /// Puts A's trust of B back when it goes out of scope, a failed contract included.
 pub struct TrustGuard {
     restore: Option<(std::path::PathBuf, Vec<u8>)>,
+    fake: Option<(Arc<FakeNet>, String)>,
 }
 
 impl Drop for TrustGuard {
     fn drop(&mut self) {
         if let Some((path, key)) = self.restore.take() {
             std::fs::write(path, key).expect("restore the peer key");
+        }
+        if let Some((net, peer)) = self.fake.take() {
+            net.set_trusts(0, &peer, Some(true));
         }
     }
 }
@@ -137,6 +141,11 @@ impl Target {
         match Target::kind() {
             TargetKind::Fake => {
                 let net = FakeNet::start().await;
+                // As the lab's pair: both `mode = optional`, trusting each other.
+                for (i, peer) in [(0, "N0CTB"), (1, "N0CTA")] {
+                    net.set_crypto(i, true);
+                    net.set_trusts(i, peer, Some(true));
+                }
                 let (wa, wb) = (fake_ws().await, fake_ws().await);
                 let st = |base: u16, bcast: u16, ws: &FakeWs, call: &str| Station {
                     ep: Endpoint::base("127.0.0.1", base),
@@ -180,7 +189,17 @@ impl Target {
     /// Mercury this rewrites A's `peers_dir` while Mercury runs.
     pub fn trust(&self, how: Trust) -> TrustGuard {
         match self.kind {
-            TargetKind::Fake => panic!("the fake has no keys yet"),
+            TargetKind::Fake => {
+                let net = self.fake.clone().expect("a fake target");
+                let peer = self.b.call.to_string();
+                let held = match how {
+                    Trust::Right => Some(true),
+                    Trust::Missing => None,
+                    Trust::Wrong => Some(false),
+                };
+                net.set_trusts(0, &peer, held);
+                TrustGuard { restore: None, fake: Some((net, peer)) }
+            }
             TargetKind::Real => {
                 let dir = std::path::PathBuf::from(env("MC_CRYPTO_DIR")).join("a");
                 let path = dir.join(format!("{}.pub", self.b.call));
@@ -194,7 +213,7 @@ impl Target {
                         std::fs::copy(own, &path).expect("write a wrong peer key");
                     }
                 }
-                TrustGuard { restore: Some((path, right)) }
+                TrustGuard { restore: Some((path, right)), fake: None }
             }
         }
     }

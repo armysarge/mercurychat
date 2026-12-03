@@ -41,7 +41,7 @@ async fn encrypt(t: &Target, x: &mut Attachment, on: bool) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn encrypted_link_when_both_hold_keys() {
-    contract("encrypted_link_when_both_hold_keys", Tag::RealOnly, |t| async move {
+    contract("encrypted_link_when_both_hold_keys", Tag::Both, |t| async move {
         let (mut a, mut b) = link(&t).await;
         assert!(security(&t, &mut a, "the link line on A").await);
         assert!(security(&t, &mut b, "the link line on B").await);
@@ -52,7 +52,7 @@ async fn encrypted_link_when_both_hold_keys() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn clear_link_after_encrypt_off() {
-    contract("clear_link_after_encrypt_off", Tag::RealOnly, |t| async move {
+    contract("clear_link_after_encrypt_off", Tag::Both, |t| async move {
         let mut a = attach(&t.a, &t).await;
         let mut b = attach(&t.b, &t).await;
         encrypt(&t, &mut a, false).await;
@@ -72,7 +72,7 @@ async fn clear_link_after_encrypt_off() {
 /// for each call, so MercuryChat need not restart it to add a station.
 #[tokio::test(flavor = "multi_thread")]
 async fn clear_link_without_peer_key() {
-    contract("clear_link_without_peer_key", Tag::RealOnly, |t| async move {
+    contract("clear_link_without_peer_key", Tag::Both, |t| async move {
         let mut a = attach(&t.a, &t).await;
         let mut b = attach(&t.b, &t).await;
         let missing = t.trust(Trust::Missing);
@@ -89,7 +89,7 @@ async fn clear_link_without_peer_key() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn wrong_peer_key_fails_the_call() {
-    contract("wrong_peer_key_fails_the_call", Tag::RealOnly, |t| async move {
+    contract("wrong_peer_key_fails_the_call", Tag::Both, |t| async move {
         let mut a = attach(&t.a, &t).await;
         let b = attach(&t.b, &t).await;
         let _wrong = t.trust(Trust::Wrong);
@@ -97,6 +97,33 @@ async fn wrong_peer_key_fails_the_call() {
         let end = |e: &ControlEvent| matches!(e, ControlEvent::Connected { .. } | ControlEvent::Disconnected);
         assert_eq!(next_event(&mut a, t.arq_timeout(), "the end of the call", end).await, ControlEvent::Disconnected);
         assert_eq!(a.client.command(&Command::Abort).await, Ok(Ack::Ok));
+    })
+    .await;
+}
+
+/// A station with `[crypto] mode = off` (the fake's default): `ENCRYPT ON`
+/// changes nothing and no link line follows CONNECTED.
+#[tokio::test(flavor = "multi_thread")]
+async fn crypto_off_station_sends_no_link_line() {
+    contract("crypto_off_station_sends_no_link_line", Tag::FakeOnly, |t| async move {
+        let net = t.fake().expect("fake only");
+        net.set_crypto(0, false);
+        let mut a = attach(&t.a, &t).await;
+        let mut b = attach(&t.b, &t).await;
+        assert_eq!(a.client.command(&Command::Encrypt(true)).await, Ok(Ack::Ok));
+        let status = |e: &ControlEvent| matches!(e, ControlEvent::Encryption { .. });
+        assert_eq!(
+            next_event(&mut a, t.reply(), "the status", status).await,
+            ControlEvent::Encryption { ready: false }
+        );
+        call(&t, &mut a, &mut b).await;
+        assert!(!security(&t, &mut b, "the link line on B").await);
+        assert_eq!(a.client.command(&Command::Disconnect).await, Ok(Ack::Ok));
+        let next = |e: &ControlEvent| matches!(e, ControlEvent::LinkSecurity { .. } | ControlEvent::Disconnected);
+        assert_eq!(
+            next_event(&mut a, t.arq_timeout(), "DISCONNECTED with no link line", next).await,
+            ControlEvent::Disconnected
+        );
     })
     .await;
 }
