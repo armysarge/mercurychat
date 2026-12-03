@@ -77,6 +77,9 @@ pub enum Command {
     /// Mercury's tuning carrier (TNC.md "TUNE"): a 1 kHz tone at a level in
     /// dBFS, its query, or off. Mercury stops it by itself after 60 s.
     Tune(TuneArg),
+    /// `ENCRYPT ON|OFF` (1.9.27): for the sessions this client makes and
+    /// answers, until it reconnects.
+    Encrypt(bool),
 }
 
 /// The argument of `TUNE`.
@@ -112,6 +115,7 @@ impl Command {
             Command::CqFrame { source, bw } => format!("CQFRAME {source} {}", bw.token()),
             Command::Mode(m) => format!("MODE {m}"),
             Command::BusyDetect(b) => format!("BUSYDETECT {}", on(*b)),
+            Command::Encrypt(b) => format!("ENCRYPT {}", on(*b)),
             Command::Monitor(b) => format!("MONITOR {}", on(*b)),
             Command::Tune(TuneArg::Level(db)) => format!("TUNE {db}"),
             Command::Tune(TuneArg::Query) => "TUNE ?".into(),
@@ -145,5 +149,7 @@ mod tests {
         assert_eq!(Command::MyCall(a).wire(), "MYCALL AAAA\r");
         assert_eq!(Command::Mode(1).wire(), "MODE 1\r");
         assert_eq!(Command::BusyDetect(true).wire(), "BUSYDETECT ON\r");
+        assert_eq!(Command::Encrypt(true).wire(), "ENCRYPT ON\r");
+        assert_eq!(Command::Encrypt(false).wire(), "ENCRYPT OFF\r");
     }
 }
