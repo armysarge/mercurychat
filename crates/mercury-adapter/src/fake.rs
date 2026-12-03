@@ -86,10 +86,24 @@ pub struct FakeNet {
     connect_delay: Duration,
 }
 
+/// A listener on a free ephemeral loopback port. Windows sometimes refuses a bind for a moment
+/// (the port was just released, or is held by another test's socket), so a refusal is retried.
+async fn bind_any() -> TcpListener {
+    let mut last = None;
+    for _ in 0..100 {
+        match TcpListener::bind(("127.0.0.1", 0)).await {
+            Ok(l) => return l,
+            Err(e) => last = Some(e),
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("no free loopback port after 100 tries: {:?}", last);
+}
+
 /// Reserve a free even/odd port pair base..base+1 on loopback.
 async fn bind_pair() -> (TcpListener, TcpListener, u16) {
     loop {
-        let l = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let l = bind_any().await;
         let p = l.local_addr().unwrap().port();
         if p == u16::MAX {
             continue;
@@ -103,7 +117,7 @@ async fn bind_pair() -> (TcpListener, TcpListener, u16) {
 impl FakeNet {
     pub async fn start() -> Arc<FakeNet> {
         let (ac, ad, a_base) = bind_pair().await;
-        let a_bl = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let a_bl = bind_any().await;
         FakeNet::start_with(ac, ad, a_base, a_bl).await
     }
 
@@ -118,7 +132,7 @@ impl FakeNet {
 
     async fn start_with(ac: TcpListener, ad: TcpListener, a_base: u16, a_bl: TcpListener) -> Arc<FakeNet> {
         let (bc, bd, b_base) = bind_pair().await;
-        let b_bl = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let b_bl = bind_any().await;
         let net = Arc::new(FakeNet {
             a_base,
             b_base,
