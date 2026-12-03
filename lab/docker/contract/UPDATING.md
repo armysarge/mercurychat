@@ -56,10 +56,10 @@ chat, new frame kinds), busy and buffer, PTT per transmission, tune, telemetry (
 settings (audio config, PTT config via Hamlib, radio list), and the built-in supervisor (loopback-only ini,
 foreign origin refused, web request refused, null audio ready, quit ends the process).
 
-## Compatibility between Mercury versions (as of 1.9.26)
+## Compatibility between Mercury versions (as of 1.9.27)
 
-Mercury versions talk to each other only within a group: 1.9.25 and 1.9.26 together, 1.9.20 to 1.9.24
-together, older ones apart. The built-in modem is always the same version on both ends of a MercuryChat
+Mercury versions talk to each other only within a group: 1.9.27 alone, 1.9.25 and 1.9.26 together,
+1.9.20 to 1.9.24 together, older ones apart. The built-in modem is always the same version on both ends of a MercuryChat
 pair that installed the same release, but an operator on an older release, or on an own Mercury, may sit
 in another group and then **cannot connect at all**. Say the minimum Mercury in the release notes and
 re-read the group table in each Mercury release.
@@ -70,3 +70,4 @@ re-read the group table in each Mercury release.
 |---|---|---|
 | 1.9.25 | 22 Nov 2026 | the pin; all contracts pass |
 | 1.9.26 | 3 Dec 2026 | all 44 contracts pass on the exact build that ships (bundle of release run 47035889630); no connect, poll or data frame changed; the TNC parser is stricter (whole-word commands, `CONNECT A B VIA C` refused, callsign limits, `DRIVELEVEL` now acts, `GATEWAY` is a no-op); `DISCONNECTED` and `CANCELPENDING` come later in some endings |
+| 1.9.27 | 4 Dec 2026 | all 44 contracts pass with patches 0001 and 0002 (0002 rebased; 0003 is upstream and was removed); connects only to 1.9.27 (new PSK3 rung); `mercury -l` renames mode 16 to DATAN1 and adds 19 PSK3 and 20 PSKC, none of which MercuryChat selects; optional encryption added (off by default; needs libsodium, which the Windows build lacks) |

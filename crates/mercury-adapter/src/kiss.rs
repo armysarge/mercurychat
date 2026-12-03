@@ -25,7 +25,7 @@ pub const MAX_FRAME: usize = 2048;
 pub const WRAP_OVERHEAD: usize = 3;
 
 /// Payload bytes per modem frame for the runtime-selectable listen modes, as
-/// printed by `mercury -l` for the pinned build (Mercury 1.9.25, 33efac4).
+/// printed by `mercury -l` for the pinned build (Mercury 1.9.27, 2433fa0).
 /// Mode index -> (name, frame bytes). Unknown index: broadcast TX disabled.
 pub fn listen_mode_frame(index: u8) -> Option<(&'static str, usize)> {
     Some(match index {

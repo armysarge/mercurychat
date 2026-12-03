@@ -1,4 +1,4 @@
-# `mercury -l` at the pin (33efac4, 1.9.25): mode index, name, payload bytes per modem frame.
+# `mercury -l` at the pin (2433fa0, 1.9.27): mode index, name, payload bytes per modem frame.
 0 DATAC1 510
 1 DATAC3 126
 2 DATAC0 14
@@ -15,6 +15,8 @@
 13 DATAC17W 1170
 14 QAM16C2W 1169
 15 DATAN1 243
-16 QAM16N1 179
+16 DATAN1 179
 17 QAM16N2 242
 18 MFSK2K 98
+19 PSK3 133
+20 PSKC 14
