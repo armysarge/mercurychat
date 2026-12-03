@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased: Mercury 1.9.27
+
+- **The built-in modem is Mercury 1.9.27.** It connects only to Mercury 1.9.27: **a station running 1.9.26 or older cannot connect**, in either direction, so the stations you talk to need 1.9.27 too. Broadcasts, beacons and CQ lists are not affected by that. Mercury 1.9.27 can encrypt, but MercuryChat leaves it off in this version.
+- **Map:** lines join your station to each pin, solid for stations you have worked and dashed for stations you have only heard.
+
 ## Unreleased: writing messages
 
 - **Spell check:** the message box underlines misspelled words in the app’s language, using the computer’s own dictionary (Settings → Appearance → Writing messages; on by default; nothing is sent anywhere).

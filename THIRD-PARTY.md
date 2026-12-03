@@ -10,8 +10,8 @@ Settings → About → Licences shows the same list.
 | Component | Version | Licence | Source |
 | --- | --- | --- | --- |
 | Hamlib | 4.7.2 | LGPL-2.1-or-later AND GPL-2.0-or-later | https://github.com/Hamlib/Hamlib |
-| Mercury | 33efac4e3089 | GPL-3.0 | https://github.com/Rhizomatica/mercury |
-| Mercury FreeDV code | 33efac4e3089 | LGPL-2.1 | https://github.com/Rhizomatica/mercury |
+| Mercury | 2433fa0d2141 | GPL-3.0 | https://github.com/Rhizomatica/mercury |
+| Mercury FreeDV code | 2433fa0d2141 | LGPL-2.1 | https://github.com/Rhizomatica/mercury |
 
 ## The Windows installer
 
