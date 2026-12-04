@@ -9,6 +9,7 @@ import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeProfile, discoveryError, modemState, setBeacon, setBeaconContent, setBeaconInterval, snapshot } from "../store";
 import { countdown } from "./countdown";
+import InClear from "./InClear.vue";
 import Switch from "./Switch.vue";
 
 const { t } = useI18n();
@@ -61,6 +62,7 @@ function onToggle(e: Event) {
         <span v-else class="muted small">{{ t("beacon.off") }}</span>
       </div>
       <div class="stat"><span class="muted">{{ t("beacon.channelLabel") }}</span><span :class="['channel', beacon.channel.type]">{{ t(channelKey) }}</span></div>
+      <InClear />
       <p v-if="discoveryError.beacon" class="err small" role="alert">{{ discoveryError.beacon }}</p>
     </template>
   </section>

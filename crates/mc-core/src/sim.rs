@@ -44,13 +44,28 @@ pub struct SimPeer {
     /// (the fake modem's drain model), so a file takes time as on the air.
     /// `None` is instant.
     pub rate: Option<f64>,
+    /// `MC_SIM_CRYPTO=1`: both fake modems hold each other's key, so a link
+    /// comes up encrypted when our switch is on. `MC_SIM_CRYPTO=mute`: and the
+    /// line saying so never comes (the link stays "checking").
+    pub crypto: Option<SimCrypto>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SimCrypto {
+    Keys,
+    NoLinkLine,
 }
 
 impl SimPeer {
     pub fn from_env() -> SimPeer {
         let on = |k: &str| std::env::var_os(k).is_some_and(|v| v == "1");
         let rate = std::env::var("MC_SIM_RATE").ok().and_then(|v| v.parse::<f64>().ok()).filter(|r| *r > 0.0);
-        SimPeer { minor0: on("MC_SIM_PEER_MINOR0"), offers: on("MC_SIM_PEER_OFFERS"), rate }
+        let crypto = match std::env::var("MC_SIM_CRYPTO").as_deref() {
+            Ok("1") => Some(SimCrypto::Keys),
+            Ok("mute") => Some(SimCrypto::NoLinkLine),
+            _ => None,
+        };
+        SimPeer { minor0: on("MC_SIM_PEER_MINOR0"), offers: on("MC_SIM_PEER_OFFERS"), rate, crypto }
     }
 }
 
@@ -89,6 +104,13 @@ impl SimModem {
         if let Some(r) = sim_peer.rate {
             net.set_drain_rate(0, r);
             net.set_drain_rate(1, r);
+        }
+        if let Some(crypto) = sim_peer.crypto {
+            for (i, other) in [(0, PEER_CALLSIGN), (1, ours.as_str())] {
+                net.set_crypto(i, true);
+                net.set_trusts(i, other, Some(true));
+            }
+            net.set_mute_link_line(0, crypto == SimCrypto::NoLinkLine);
         }
         let peer_call = Callsign::parse(PEER_CALLSIGN).expect("valid simulator callsign");
         let mut cfg = StationConfig::defaults(peer_call, Endpoint::base("127.0.0.1", net.b_base), peer_dir);

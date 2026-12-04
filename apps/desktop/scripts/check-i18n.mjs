@@ -185,6 +185,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
   const reasons = [...new Set([...brs.matchAll(/"(broadcast\.[A-Za-z0-9.]+)"/g)].map((m) => m[1]))];
   if (reasons.length === 0) bad("broadcast.rs: no broadcast.* keys found");
   for (const k of reasons) if (!(k in flat.en)) bad(`en.json: missing ${k}, which broadcast.rs emits`);
+  // The refusals of the encryption commands (api.ts describeError shows them by reason).
+  const ers = readFileSync(join(root, "..", "..", "crates", "mc-core", "src", "app", "service", "encryption.rs"), "utf8");
+  const refusals = [...new Set([...ers.matchAll(/"(encryption\.refused\.[A-Za-z]+)"/g)].map((m) => m[1]))];
+  if (refusals.length === 0) bad("service/encryption.rs: no encryption.refused.* reasons found");
+  for (const k of refusals) if (!(k in flat.en)) bad(`en.json: missing ${k}, which service/encryption.rs emits`);
 }
 
 // ------------------------------------------------------------ plural rules
@@ -253,8 +258,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "broadcast.outcome.": () => taggedOf("BroadcastOutcome.ts").filter((k) => k !== "refused"),
     // Task 12b: notification kinds, and the message and modem states notify.ts names.
     "notifySettings.kind.": () => constOf("components/NotificationSettings.vue", "KINDS"),
-    // E1a: the passphrase strengths come from the core (Strength.ts).
-    "encryption.strength.": () => unionOf("Strength.ts"),
+    // Settings → Encryption: why there is nothing to set up (EncryptionSettings.vue).
+    "encryption.unavailable.": () => ["noStation", "ownModem", "noEncryption"],
+    // The live link's encryption (LinkSecurity.vue, SessionPanel.vue, Composer.vue).
+    "encryption.link.state.": () => unionOf("LinkState.ts").filter((k) => k !== "plain"),
+    "encryption.composer.": () => ["unknown", "heldClear"],
     // PSK Reporter: why reports cannot go (the core's PskView.whyNot).
     "psk.whyNot.": () => ["noStation", "noLocator", "simulator"],
     // The Map: the day ranges (Map.vue RANGES) and where a pin came from (the core's MapStation.source).

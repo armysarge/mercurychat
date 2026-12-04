@@ -330,6 +330,7 @@
     "deleteQuestion": "Supprimer {callsign} ?",
     "deleteInUse": "Il est utilisé : toute session s'arrête aussitôt.",
     "deleteKeeps": "Son historique de messages reste sur cet ordinateur mais n'est plus affiché.",
+    "deleteKey": "Sa clé de chiffrement, s'il y en a une, est également supprimée.",
     "deleteConfirm": "Supprimer {callsign}",
     "deleteAria": "Supprimer {callsign}",
     "delete": "Supprimer",
@@ -1331,7 +1332,7 @@
       "needAudio": "Une interface audio entre la radio et cet ordinateur, ou une radio avec audio USB",
       "needMercury": "Le modem Mercury : intégré à MercuryChat, ou le vôtre",
       "needMercuryBuiltIn": "Le modem Mercury : Mercury {version} est intégré, ou utilisez le vôtre",
-      "legal": "N'émettez que dans les limites de votre licence. Les messages partent en clair : chiffrer sur les fréquences amateur est illégal dans la plupart des pays, et vous seul êtes responsable de ce que vous émettez."
+      "legal": "N'émettez que dans le cadre de votre licence. Les messages partent en clair sauf si vous activez le chiffrement avec une station dont vous détenez la clé ; les CQ, balises et diffusions partent toujours en clair. Chiffrer sur les fréquences amateur est illégal dans la plupart des pays, et vous êtes seul responsable de ce que vous émettez."
     },
     "station": {
       "title": "Votre station",
@@ -1586,35 +1587,86 @@
   },
   "encryption": {
     "title": "Chiffrement",
-    "modalTitle": "Clé de chiffrement",
-    "intro": "Facultatif. Définissez une clé, puis activez le chiffrement dans une conversation : ce que vous envoyez est brouillé avec cette clé, et seule une station ayant la même clé peut le lire. Sans clé, rien n'est chiffré ni déchiffré.",
-    "notYet": "Cette version ne fait que garder la clé. Rien n'est encore chiffré.",
+    "intro": "Facultatif. Le modem Mercury chiffre la messagerie et les fichiers d'une connexion entre deux stations qui détiennent la clé publique l'une de l'autre. Chiffrement désactivé, tout est émis en clair.",
     "noticeTitle": "À lire d'abord",
     "notice": "Dans la plupart des pays, la réglementation radioamateur interdit de chiffrer ce que vous émettez. N'activez le chiffrement que là où votre licence le permet. Vous êtes seul responsable de son usage légal.",
-    "noticeShort": "Chiffrer les signaux radioamateur est illégal dans la plupart des pays. Vous êtes responsable de son usage légal.",
     "acknowledge": "Je comprends le risque juridique",
     "acknowledged": "Vous avez pris connaissance de cet avis.",
-    "keySet": "Une clé est définie.",
-    "keyCheck": "Contrôle de la clé : {check}",
-    "keyCheckHelp": "Lisez-le à l'autre station. Si vos contrôles sont identiques, vous avez la même clé.",
-    "noKey": "Aucune clé : rien n'est chiffré ni déchiffré.",
-    "keyLabel": "Clé (une phrase)",
-    "newKeyLabel": "Nouvelle clé (une phrase)",
-    "show": "Afficher",
-    "hide": "Masquer",
-    "tooShort": "Utilisez au moins {min} caractères.",
-    "advice": "Utilisez au moins {min} caractères. Une phrase de plusieurs mots est idéale.",
-    "strengthNote": "Une longue phrase de plusieurs mots protège la clé ; une phrase courte peut être devinée par quiconque enregistre votre signal.",
-    "strength": {
-      "weak": "Faible",
-      "fair": "Moyenne",
-      "good": "Bonne"
+    "unavailable": {
+      "noStation": "Sélectionnez une station pour configurer sa clé.",
+      "ownModem": "La configuration des clés n'est pas encore disponible pour votre propre Mercury : configurez-les dans les réglages de Mercury. L'interrupteur retient toujours une discussion établie sans chiffrement.",
+      "noEncryption": "Ce modem n'a pas de chiffrement."
     },
-    "sameKey": "Les deux stations doivent utiliser la même clé. Avec des clés différentes, rien ne peut être lu.",
-    "storage": "La clé est conservée dans le fichier de réglages de cette station, sans protection supplémentaire. Quiconque peut lire vos fichiers peut la lire.",
-    "save": "Définir la clé",
-    "saving": "Définition de la clé…",
-    "remove": "Supprimer la clé"
+    "key": {
+      "title": "Clé de {callsign}",
+      "none": "Cette station n'a pas encore de clé.",
+      "create": "Créer ma clé",
+      "fingerprint": "Empreinte :",
+      "share": "Partager ma clé…",
+      "shareHint": "Remettez le fichier enregistré à chaque station avec laquelle vous voulez une liaison chiffrée, et comparez l'empreinte avec elle.",
+      "saved": "Clé publique enregistrée dans {path}",
+      "sharedUnder": "Vous avez partagé cette clé sous {old}. Vos contacts ont de nouveau besoin du fichier sous {callsign}.",
+      "slash": "Les clés sont trouvées par nom de fichier, qui ne peut pas contenir « / » : une station avec « / » dans son indicatif ne peut pas utiliser le chiffrement.",
+      "delete": "Supprimer la clé…",
+      "deleteWarning": "La clé privée est supprimée définitivement. Vos contacts auront besoin du fichier d'une nouvelle clé.",
+      "deleteConfirm": "Supprimer la clé"
+    },
+    "trusted": {
+      "title": "Stations de confiance",
+      "intro": "Leurs clés publiques, partagées par tous vos profils de station.",
+      "empty": "Aucune station de confiance pour l'instant.",
+      "add": "Ajouter une station de confiance…",
+      "callsign": "Indicatif",
+      "compare": "Demandez à l'autre opérateur de vous lire son empreinte, et n'enregistrez que si elle correspond.",
+      "save": "Faire confiance à cette clé",
+      "replace": "Remplacer la clé",
+      "replaceQuestion": "{callsign} est déjà de confiance avec {old}. Ce fichier est {new}.",
+      "remove": "Retirer",
+      "removeAria": "Retirer {callsign}",
+      "removeQuestion": "Retirer {callsign} ? Les liaisons chiffrées avec cette station cessent.",
+      "removeConfirm": "Retirer {callsign}"
+    },
+    "refused": {
+      "notice": "Lisez et acceptez d'abord l'avis sur le chiffrement.",
+      "keyExists": "Cette station a déjà une clé.",
+      "ownModem": "Les clés de votre propre Mercury se configurent dans ses réglages.",
+      "noKey": "Cette station n'a pas de clé utilisable. Supprimez un fichier de clé endommagé, puis créez une nouvelle clé.",
+      "exists": "Cet indicatif est déjà de confiance avec une autre clé. Choisissez de nouveau le fichier.",
+      "busy": "Terminez l'appel ou la session avant de changer l'interrupteur.",
+      "notHeld": "Aucune liaison non chiffrée n'attend votre décision.",
+      "callsign": "Un indicatif avec « / » ne peut pas utiliser le chiffrement : les clés sont trouvées par nom de fichier."
+    },
+    "switch": {
+      "aria": "Chiffrement",
+      "on": "Chiffrement activé",
+      "off": "Chiffrement désactivé",
+      "onTitle": "Les discussions et fichiers sont chiffrés avec les stations de confiance. Désactivez pour émettre en clair.",
+      "offTitle": "Tout est émis en clair. Activez pour chiffrer discussions et fichiers avec les stations de confiance.",
+      "busy": "Terminez l'appel ou la session pour changer le chiffrement.",
+      "where": "L'interrupteur de chiffrement est dans l'en-tête de la fenêtre."
+    },
+    "link": {
+      "encrypted": "Chiffré",
+      "showFingerprint": "Afficher l'empreinte de la clé de l'autre station",
+      "fingerprintOf": "Clé de {peer} :",
+      "noFingerprint": "MercuryChat ne détient aucune clé de {peer}.",
+      "inClear": "émis en clair",
+      "allInClear": "Les CQ, balises et diffusions sont émis en clair.",
+      "state": {
+        "unknown": "Vérification du chiffrement…",
+        "encrypted": "Chiffré",
+        "heldClear": "Non chiffré : retenu",
+        "releasedClear": "Non chiffré : émis en clair"
+      }
+    },
+    "hold": {
+      "text": "La liaison avec {peer} n'est pas chiffrée. Vos messages, fichiers et informations de station sont retenus.",
+      "send": "Envoyer sans chiffrement"
+    },
+    "composer": {
+      "unknown": "Vérification du chiffrement… vos envois attendent.",
+      "heldClear": "Retenu : rien ne part avant votre choix ci-dessus."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

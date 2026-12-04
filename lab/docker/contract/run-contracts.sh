@@ -26,6 +26,21 @@ pactl load-module module-null-sink sink_name=a_to_b rate=$RATE channels=2 >/dev/
 pactl load-module module-null-sink sink_name=b_to_a rate=$RATE channels=2 >/dev/null
 pactl set-default-sink auto_null 2>/dev/null || true
 
+# Session encryption (1.9.27): each station has its own key and the other's
+# public key; both run `[crypto] mode = optional`. Mercury's key files are the
+# 32 raw bytes of an X25519 key: the last 32 bytes of openssl's DER. (A bundle,
+# what a release tests, holds no Mercury key tool.)
+KEYS="$OUT/keys"
+rm -rf "$KEYS"; mkdir -p "$KEYS/a" "$KEYS/b"
+make_key() { # station-letter callsign other-letter
+  openssl genpkey -algorithm x25519 -outform DER -out "$KEYS/$1.der"
+  tail -c 32 "$KEYS/$1.der" > "$KEYS/$1.key"
+  openssl pkey -inform DER -in "$KEYS/$1.der" -pubout -outform DER | tail -c 32 > "$KEYS/$3/$2.pub"
+  rm "$KEYS/$1.der"
+}
+make_key a N0CTA b
+make_key b N0CTB a
+
 write_ini() { # name base bcast
   cat > "$OUT/$1/mercury.ini" <<INI
 [main]
@@ -36,6 +51,10 @@ broadcast_tcp_port = $3
 log_utc = true
 [store]
 enabled = false
+[crypto]
+mode = optional
+key_file = $KEYS/$1.key
+peers_dir = $KEYS/$1
 INI
 }
 write_ini a 8300 8100
@@ -69,6 +88,7 @@ export MC_CONTRACT_TARGET=real
 export MC_A_BASE=8300 MC_B_BASE=8400 MC_A_BCAST=8100 MC_B_BCAST=8200
 export MC_A_WS=ws://127.0.0.1:10000/websocket MC_B_WS=ws://127.0.0.1:10100/websocket
 export MC_A_CALL=N0CTA MC_B_CALL=N0CTB
+export MC_CRYPTO_DIR="$KEYS"
 export MC_A_RIGCTLD=127.0.0.1:4532 MC_A_INI="$OUT/a/mercury.ini"
 export MC_DIVERGENCES=/scripts/divergences.txt
 # The built-in contracts (M5 Task 6) start their own Mercury from MercuryChat's

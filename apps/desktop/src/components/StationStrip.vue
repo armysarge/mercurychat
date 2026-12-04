@@ -193,6 +193,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
           <span v-else-if="stoppedShown && builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
           <span v-if="fault" class="chip ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>
           <span v-if="checkOff" class="chip ptt-check-off" :title="t('strip.pttCheckOffTitle')">{{ t("strip.pttCheckOff") }}</span>
+          <span v-if="snapshot?.encryption.on" class="chip in-clear warn" :title="t('encryption.link.allInClear')">{{ t("encryption.link.inClear") }}</span>
           <span v-if="activeProfile && !idle" class="muted idle-only line" :title="t('strip.idleOnly')">{{ t("strip.idleOnly") }}</span>
           <span v-if="rigUi.error" class="warn rig-error line" role="alert" :title="rigUi.error">{{ rigUi.error }}</span>
           <span v-if="nextQsy" class="mono muted next-qsy line" :title="t('strip.nextQsy', { time: nextQsy.atUtc, name: nextQsy.entryName })">{{ t("strip.nextQsy", { time: nextQsy.atUtc, name: nextQsy.entryName }) }}</span>

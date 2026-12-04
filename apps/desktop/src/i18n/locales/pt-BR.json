@@ -330,6 +330,7 @@
     "deleteQuestion": "Excluir {callsign}?",
     "deleteInUse": "Está em uso: qualquer sessão termina na hora.",
     "deleteKeeps": "O histórico de mensagens continua neste computador, mas deixa de ser exibido.",
+    "deleteKey": "A chave de criptografia dela, se houver, também é excluída.",
     "deleteConfirm": "Excluir {callsign}",
     "deleteAria": "Excluir {callsign}",
     "delete": "Excluir",
@@ -1331,7 +1332,7 @@
       "needAudio": "Uma interface de áudio entre o rádio e este computador, ou um rádio com áudio USB",
       "needMercury": "O modem Mercury: incluído no MercuryChat, ou o seu",
       "needMercuryBuiltIn": "O modem Mercury: o Mercury {version} vem incluído, ou use o seu",
-      "legal": "Transmita apenas como sua licença permite. As mensagens saem sem criptografia: criptografar em frequências de radioamador é ilegal na maioria dos países, e só você é responsável pelo que transmite."
+      "legal": "Transmita somente como sua licença permite. As mensagens vão em claro, a menos que você ligue a criptografia com uma estação cuja chave você tenha; CQ, balizas e difusões sempre vão em claro. Criptografar em frequências de radioamador é ilegal na maioria dos países, e só você é responsável pelo que transmite."
     },
     "station": {
       "title": "Sua estação",
@@ -1586,35 +1587,86 @@
   },
   "encryption": {
     "title": "Criptografia",
-    "modalTitle": "Chave de criptografia",
-    "intro": "Opcional. Defina uma chave e depois ative a criptografia numa conversa: o que você envia é embaralhado com essa chave e só uma estação com a mesma chave consegue ler. Sem chave, nada é criptografado nem descriptografado.",
-    "notYet": "Esta versão só guarda a chave. Ainda nada é criptografado.",
+    "intro": "Opcional. O modem Mercury cifra o chat e os arquivos de uma conexão entre duas estações que têm a chave pública uma da outra. Com a cifragem desligada, tudo é enviado às claras.",
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
-    "noticeShort": "Criptografar sinais de radioamador é ilegal na maioria dos países. Você é responsável por usá-la legalmente.",
     "acknowledge": "Entendo o risco legal",
     "acknowledged": "Você confirmou este aviso.",
-    "keySet": "Há uma chave definida.",
-    "keyCheck": "Verificação da chave: {check}",
-    "keyCheckHelp": "Leia isto para a outra estação. Se as verificações forem iguais, vocês têm a mesma chave.",
-    "noKey": "Nenhuma chave: nada é criptografado nem descriptografado.",
-    "keyLabel": "Chave (uma frase)",
-    "newKeyLabel": "Nova chave (uma frase)",
-    "show": "Mostrar",
-    "hide": "Ocultar",
-    "tooShort": "Use pelo menos {min} caracteres.",
-    "advice": "Use pelo menos {min} caracteres. O melhor é uma frase com várias palavras.",
-    "strengthNote": "Uma frase longa com várias palavras protege a chave; uma curta pode ser adivinhada por quem gravar o seu sinal.",
-    "strength": {
-      "weak": "Fraca",
-      "fair": "Razoável",
-      "good": "Boa"
+    "unavailable": {
+      "noStation": "Selecione uma estação para configurar a chave dela.",
+      "ownModem": "A configuração de chaves ainda não está disponível para o seu próprio Mercury: configure-as nos ajustes do Mercury. A chave liga/desliga continua retendo uma conversa que se estabeleça sem criptografia.",
+      "noEncryption": "Este modem não tem criptografia."
     },
-    "sameKey": "As duas estações devem usar a mesma chave. Com chaves diferentes, nada pode ser lido.",
-    "storage": "A chave fica no arquivo de configurações desta estação, sem proteção extra. Quem puder ler seus arquivos poderá lê-la.",
-    "save": "Definir a chave",
-    "saving": "Definindo a chave…",
-    "remove": "Remover a chave"
+    "key": {
+      "title": "Chave de {callsign}",
+      "none": "Esta estação ainda não tem chave.",
+      "create": "Criar minha chave",
+      "fingerprint": "Impressão digital:",
+      "share": "Compartilhar minha chave…",
+      "shareHint": "Entregue o arquivo salvo a cada estação com a qual quiser um enlace criptografado e compare a impressão digital com ela.",
+      "saved": "Chave pública salva em {path}",
+      "sharedUnder": "Você compartilhou esta chave como {old}. Os contatos precisam do arquivo novamente como {callsign}.",
+      "slash": "As chaves são encontradas pelo nome do arquivo, que não aceita \"/\": uma estação com \"/\" no indicativo não pode usar criptografia.",
+      "delete": "Excluir chave…",
+      "deleteWarning": "A chave privada é removida em definitivo. Os contatos vão precisar do arquivo de uma nova chave.",
+      "deleteConfirm": "Excluir a chave"
+    },
+    "trusted": {
+      "title": "Estações confiáveis",
+      "intro": "As chaves públicas delas, compartilhadas por todos os seus perfis de estação.",
+      "empty": "Nenhuma estação confiável ainda.",
+      "add": "Adicionar uma estação confiável…",
+      "callsign": "Indicativo",
+      "compare": "Peça ao outro operador que leia a impressão digital dele e salve somente se conferir.",
+      "save": "Confiar nesta chave",
+      "replace": "Substituir a chave",
+      "replaceQuestion": "{callsign} já é confiável com {old}. Este arquivo é {new}.",
+      "remove": "Remover",
+      "removeAria": "Remover {callsign}",
+      "removeQuestion": "Remover {callsign}? Os enlaces criptografados com essa estação param.",
+      "removeConfirm": "Remover {callsign}"
+    },
+    "refused": {
+      "notice": "Primeiro leia e aceite o aviso sobre criptografia.",
+      "keyExists": "Esta estação já tem uma chave.",
+      "ownModem": "As chaves do seu próprio Mercury são configuradas nos ajustes dele.",
+      "noKey": "Esta estação não tem uma chave utilizável. Exclua um arquivo de chave danificado e crie uma nova.",
+      "exists": "Esse indicativo já é confiável com outra chave. Escolha o arquivo novamente.",
+      "busy": "Encerre a chamada ou a sessão antes de mudar a chave liga/desliga.",
+      "notHeld": "Não há enlace sem criptografia aguardando você.",
+      "callsign": "Um indicativo com \"/\" não pode usar criptografia: as chaves são encontradas pelo nome do arquivo."
+    },
+    "switch": {
+      "aria": "Criptografia",
+      "on": "Criptografia ligada",
+      "off": "Criptografia desligada",
+      "onTitle": "Conversas e arquivos são criptografados com estações confiáveis. Desligue para enviar em claro.",
+      "offTitle": "Tudo é enviado em claro. Ligue para criptografar conversas e arquivos com estações confiáveis.",
+      "busy": "Encerre a chamada ou a sessão para mudar a criptografia.",
+      "where": "A chave de criptografia fica no cabeçalho da janela."
+    },
+    "link": {
+      "encrypted": "Criptografado",
+      "showFingerprint": "Mostrar a impressão digital da chave da outra estação",
+      "fingerprintOf": "Chave de {peer}:",
+      "noFingerprint": "O MercuryChat não tem nenhuma chave de {peer}.",
+      "inClear": "enviado em claro",
+      "allInClear": "CQ, balizas e difusões são enviados em claro.",
+      "state": {
+        "unknown": "Verificando a criptografia…",
+        "encrypted": "Criptografado",
+        "heldClear": "Sem criptografia: retido",
+        "releasedClear": "Sem criptografia: enviado em claro"
+      }
+    },
+    "hold": {
+      "text": "O enlace com {peer} não está criptografado. Suas mensagens, arquivos e dados da estação estão retidos.",
+      "send": "Enviar sem criptografia"
+    },
+    "composer": {
+      "unknown": "Verificando a criptografia… o que você enviar aguarda.",
+      "heldClear": "Retido: nada é enviado até você escolher acima."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

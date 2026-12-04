@@ -92,8 +92,8 @@ pub struct AppSnapshot {
     pub ui_language: String,
     /// Desktop notification preferences (app settings, not per profile).
     pub notify_prefs: NotifyPrefs,
-    /// The encryption key's presence, check and notice (never the key).
-    pub encryption: super::encryption::EncryptionState,
+    /// The notice about encryption.
+    pub encryption: Box<super::encryption::EncryptionState>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as MercuryChat reads it through rigctld (M3b).
@@ -260,19 +260,35 @@ pub enum AppCommand {
     SetUiLanguage {
         language: String,
     },
-    /// Set the active profile's encryption key from a passphrase (at least 8
-    /// characters). Refused until the legal notice is acknowledged. Replaces any
-    /// key. Nothing is sent over the air by this.
-    SetEncryptionKey {
-        passphrase: crate::crypto::Secret,
-    },
-    /// Forget the active profile's encryption key. The acknowledgement stays.
-    RemoveEncryptionKey,
     /// Record that the legal notice about encryption was read, for the active profile.
     AcknowledgeEncryptionNotice,
-    /// How strong a passphrase is, as the operator types. Stores nothing.
-    EncryptionPassphraseHint {
-        passphrase: crate::crypto::Secret,
+    /// Make the active station's key pair (never over an existing one).
+    CreateStationKey,
+    /// Delete the active station's private key and turn its switch off.
+    DeleteStationKey,
+    /// Save the active station's public key where the operator chose.
+    ExportPublicKey {
+        path: String,
+    },
+    /// Read a public key file before trusting it: nothing is stored.
+    ReadPublicKey {
+        path: String,
+    },
+    /// Trust a station's public key, for every profile. A different key already
+    /// held for the callsign is replaced only when `replace` says so.
+    AddTrustedStation {
+        path: String,
+        callsign: String,
+        replace: bool,
+    },
+    RemoveTrustedStation {
+        callsign: String,
+    },
+    /// Send on this session's unencrypted link though the switch is on.
+    SendUnencrypted,
+    /// The active profile's encryption switch.
+    SetEncryptionOn {
+        on: bool,
     },
     /// Keep the desktop notification preferences (quiet hours `HH:MM`, both or neither).
     SetNotifyPrefs {
@@ -525,7 +541,13 @@ impl Eq for AppCommand {}
 #[ts(export)]
 pub enum CommandOk {
     Snapshot(AppSnapshot),
-    EncryptionHint(super::encryption::EncryptionHint),
+    /// A public key file: the callsign its name gives (empty if it gives none),
+    /// its fingerprint, and that of the key already held for the callsign.
+    PeerKey {
+        callsign: String,
+        fingerprint: String,
+        existing: Option<String>,
+    },
     MapStations {
         stations: Vec<super::map::MapStation>,
     },

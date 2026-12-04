@@ -25,6 +25,8 @@ onMounted(() => (clock = setInterval(() => (now.value = Date.now()), 1000)));
 onUnmounted(() => clearInterval(clock));
 
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
+/** The switch is on: what these buttons send still goes in the clear. */
+const encrypting = computed(() => snapshot.value?.encryption.on ?? false);
 /** Mercury is not connected (not started, failed, or being reconnected): nothing can go on the air. */
 const modemDown = computed(() => ["unavailable", "attaching", "faulted", "recovering"].includes(modemState.value));
 const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
@@ -61,16 +63,19 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13" /></svg>
           <span class="name">{{ t("home.cqTitle") }}</span>
           <span class="sub">{{ discovery.onAir === "cq" ? t("home.onAirNow") : t("home.cqSub") }}</span>
+          <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
         <button type="button" class="action open-broadcast" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'broadcast'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" /></svg>
           <span class="name">{{ t("home.broadcast") }}</span>
           <span class="sub">{{ t("home.broadcastSub") }}</span>
+          <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
         <button type="button" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'beacons'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M9 21h6M10 21l1-9h2l1 9M8 12h8" /></svg>
           <span class="name">{{ t("beacon.title") }}</span>
           <span class="sub">{{ beaconSub }}</span>
+          <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
         <p v-if="discoveryError.cq" class="warn small cq-error" role="alert">{{ discoveryError.cq }}</p>
       </div>
@@ -144,6 +149,8 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 .action:disabled { cursor: not-allowed; opacity: 0.6; }
 .action.send-cq:disabled { background: var(--surface); border-color: var(--border); color: var(--text-2); }
 .action.on .sub { color: var(--success); }
+.action .sub.clear { color: var(--warning); font-weight: 600; }
+.action.send-cq:not(:disabled) .sub.clear { color: inherit; }
 .cq-error { margin: 0; grid-column: 1 / -1; }
 
 .station-state { padding: var(--space) calc(var(--space) * 2); display: grid; align-content: center; }

@@ -1,8 +1,17 @@
 # Planning changes
 
+## Unreleased: encryption
+
+- **Chats and files can be encrypted**, by the Mercury modem itself, between two stations that hold each other's public key. It is off unless you turn it on. In most countries amateur radio rules forbid encrypting what you transmit: MercuryChat says so, asks you to acknowledge it, and lawful use is your responsibility.
+- **Settings → Encryption:** make a key for your station, save the public half as `<CALLSIGN>.pub` and give it to the other operator; add theirs and compare the fingerprint with them. The trusted list is shared by all your station profiles.
+- **The switch** is in the window header, per station profile. An encrypted link shows a lock. If a link comes up **unencrypted** while the switch is on, your messages, files and station details are held until you choose "Send unencrypted" or disconnect. A wrong key makes the call fail.
+- **CQ, beacons and broadcasts keep working and are always sent in the clear**, and say so while the switch is on.
+- **Your own Mercury** needs to be 1.9.27 or newer: an older one is no longer asked to answer or place calls. Its keys are set up in its own settings, not yet in MercuryChat.
+- The passphrase key of earlier builds is gone, and what it stored is deleted.
+
 ## Unreleased: Mercury 1.9.27
 
-- **The built-in modem is Mercury 1.9.27.** It connects only to Mercury 1.9.27: **a station running 1.9.26 or older cannot connect**, in either direction, so the stations you talk to need 1.9.27 too. Broadcasts, beacons and CQ lists are not affected by that. Mercury 1.9.27 can encrypt, but MercuryChat leaves it off in this version.
+- **The built-in modem is Mercury 1.9.27.** It connects only to Mercury 1.9.27: **a station running 1.9.26 or older cannot connect**, in either direction, so the stations you talk to need 1.9.27 too. Broadcasts, beacons and CQ lists are not affected by that.
 - **Map:** lines join your station to each pin, solid for stations you have worked and dashed for stations you have only heard.
 
 ## Unreleased: writing messages
@@ -25,12 +34,6 @@
 - **Settings:** "Use the free set" no longer fails on an empty callsign (the callsign is filled in); "Share with other stations" is two columns; Notifications and Sound sit side by side and wrap on a narrow window; the switches line up on the right; Station information limits show characters, not bytes.
 - **Spectrum and waterfall** show empty panels with the reason when Mercury's spectrum link is down.
 - **Start-up:** the splash window is painted in the theme's colour before the page loads, instead of a white block.
-
-## Unreleased: encryption key (first step)
-
-- **Settings → Encryption:** you can set an encryption key (a passphrase of at least 8 characters, with a strength hint) for a station, after reading and acknowledging a notice that encrypting amateur radio signals is illegal in most countries. The key check (three groups of four characters) is for reading to the other station. The key can be removed at any time.
-- **Nothing is encrypted yet.** This version only stores the key, and says so on screen. Sending encrypted chat and broadcasts comes next. Without a key, nothing is ever encrypted or decrypted, and a key is never turned on for you.
-- **Where the key is kept:** in the station's settings file, without extra protection, and the screen says so. It is not in the diagnostics file, the logs or any error text (a test checks this).
 
 ## Unreleased: pre-beta audit fixes
 

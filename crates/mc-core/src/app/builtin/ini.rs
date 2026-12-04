@@ -1,6 +1,6 @@
 //! The built-in Mercury's private ini (M5 §5.3). MercuryChat owns the keys
 //! that keep the modem private (loopback only, no web origins, no store), the
-//! ports and the PTT; everything else is Mercury's own (it saves the sound
+//! ports, the PTT and the session encryption; everything else is Mercury's own (it saves the sound
 //! card into this file) and is kept as Mercury wrote it.
 
 use super::MercuryPtt;
@@ -56,6 +56,13 @@ fn set(doc: &mut Vec<Section>, section: &str, key: &str, value: &str) {
     lines.insert(at, format!("{key} = {value}"));
 }
 
+/// Take `key` out of `[section]`.
+fn unset(doc: &mut [Section], section: &str, key: &str) {
+    if let Some(s) = doc.iter_mut().find(|s| s.name == section) {
+        s.lines.retain(|l| key_of(l) != Some(key));
+    }
+}
+
 /// A string value as Mercury's cfg_write quotes it.
 fn quoted(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -84,9 +91,25 @@ fn render(doc: &[Section]) -> String {
     out
 }
 
+/// Session encryption for a station with a key (Mercury's `mode = optional`).
+/// Both paths are relative to Mercury's folder, where it is started: Mercury on
+/// Windows cannot open a full path holding letters outside its code page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MercuryCrypto {
+    /// This station's private key file.
+    pub key_file: PathBuf,
+    /// The folder of trusted stations' `<CALLSIGN>.pub` files.
+    pub peers_dir: PathBuf,
+}
+
 /// Write `<dir>/mercury.ini` for a built-in start, keeping the previous copy
 /// as `mercury.ini.bak` and what Mercury saved there (sound card, `[audio]`).
-pub fn write_ini(dir: &Path, ports: &BuiltInPorts, ptt: &MercuryPtt) -> std::io::Result<PathBuf> {
+pub fn write_ini(
+    dir: &Path,
+    ports: &BuiltInPorts,
+    ptt: &MercuryPtt,
+    crypto: Option<&MercuryCrypto>,
+) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
     let path = dir.join("mercury.ini");
     let old = match std::fs::read_to_string(&path) {
@@ -121,6 +144,19 @@ pub fn write_ini(dir: &Path, ports: &BuiltInPorts, ptt: &MercuryPtt) -> std::io:
         }
     }
     set(&mut doc, "store", "enabled", "false");
+    match crypto {
+        Some(c) => {
+            set(&mut doc, "crypto", "mode", "optional");
+            for (key, path) in [("key_file", &c.key_file), ("peers_dir", &c.peers_dir)] {
+                set(&mut doc, "crypto", key, &quoted(&path.to_string_lossy()));
+            }
+        }
+        None => {
+            set(&mut doc, "crypto", "mode", "off");
+            unset(&mut doc, "crypto", "key_file");
+            unset(&mut doc, "crypto", "peers_dir");
+        }
+    }
 
     if let Some(old) = &old {
         std::fs::write(dir.join("mercury.ini.bak"), old)?;

@@ -15,10 +15,10 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN dpkg --add-architecture arm64 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates build-essential git pkg-config file procps \
-      libpulse-dev libasound2-dev libhamlib-dev libssl-dev libiniparser-dev \
+      ca-certificates curl build-essential git pkg-config file procps \
+      libpulse-dev libasound2-dev libhamlib-dev libssl-dev libiniparser-dev libsodium-dev \
       gcc-aarch64-linux-gnu \
-      libpulse-dev:arm64 libasound2-dev:arm64 libhamlib-dev:arm64 libssl-dev:arm64 \
+      libpulse-dev:arm64 libasound2-dev:arm64 libhamlib-dev:arm64 libssl-dev:arm64 libsodium-dev:arm64 \
       gcc-mingw-w64-x86-64 \
       pulseaudio pulseaudio-utils \
  && rm -rf /var/lib/apt/lists/*

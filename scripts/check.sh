@@ -35,11 +35,11 @@ node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/freqStep.test.mjs
 # Settings → Rig: which boxes show, which PTT choices fit (rigForm.ts).
 node --test apps/desktop/scripts/rigForm.test.mjs
-# Settings → Encryption: what the key form allows (encryptionForm.ts).
-node --test apps/desktop/scripts/encryptionForm.test.mjs
 node --test apps/desktop/scripts/heardRun.test.mjs
 # The Map: Maidenhead locators to positions, and the grid lines (map/maidenhead.ts).
 node --test apps/desktop/scripts/maidenhead.test.mjs
+node --test apps/desktop/scripts/trustedForm.test.mjs
+node --test apps/desktop/scripts/linkSecurity.test.mjs
 # Quick messages first in the composer's macro menu (quick.ts).
 node --test apps/desktop/scripts/quick.test.mjs
 node --test apps/desktop/scripts/transfers.test.mjs

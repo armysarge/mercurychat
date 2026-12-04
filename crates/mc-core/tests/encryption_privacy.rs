@@ -1,15 +1,12 @@
-//! E1a: the encryption key and the passphrase it came from never leave the
-//! core by a side road: not in the app's logs (captured here at the most
-//! detailed level), not in a diagnostics file, not in an error text.
+//! The private key stays in its file: not in the snapshot, an event, the app's
+//! logs (captured here at the most detailed level), a diagnostics file or an
+//! error text.
 
 use mc_core::app::{spawn_app, AppCommand, AppOptions, CommandOk};
-use mc_core::crypto::{derive, Secret};
 use mc_core::profile::StationProfile;
 use mc_storage::Store;
 use std::io::Read;
 use std::sync::{Arc, Mutex};
-
-const PHRASE: &str = "an unmistakable passphrase 4711";
 
 /// Everything the tracing macros write, from any thread.
 #[derive(Clone, Default)]
@@ -25,21 +22,24 @@ impl std::io::Write for Captured {
     }
 }
 
-/// The zip's every entry, as text.
-fn zip_text(path: &std::path::Path) -> String {
+/// The zip's every entry, as bytes in one run.
+fn zip_bytes(path: &std::path::Path) -> Vec<u8> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
-    let mut all = String::new();
+    let mut all = Vec::new();
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).unwrap();
-        let mut bytes = Vec::new();
-        entry.read_to_end(&mut bytes).unwrap();
-        all.push_str(&format!("--- {:?}\n{}\n", entry.name(), String::from_utf8_lossy(&bytes)));
+        all.extend_from_slice(entry.name().map(|n| n.to_string()).unwrap().as_bytes());
+        entry.read_to_end(&mut all).unwrap();
     }
     all
 }
 
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn the_key_is_in_no_log_no_diagnostics_file_and_no_error() {
+async fn the_private_key_is_in_no_snapshot_event_log_diagnostics_file_or_error() {
     let captured = Captured::default();
     let sink = captured.clone();
     tracing::subscriber::set_global_default(
@@ -54,48 +54,55 @@ async fn the_key_is_in_no_log_no_diagnostics_file_and_no_error() {
     let dir = tempfile::tempdir().unwrap();
     let logs = dir.path().join("logs");
     std::fs::create_dir_all(&logs).unwrap();
-    let opts = AppOptions { logs_dir: Some(logs), ..AppOptions::default() };
+    let opts =
+        AppOptions { logs_dir: Some(logs), stations_root: Some(dir.path().join("stations")), ..AppOptions::default() };
     let h = spawn_app(Store::open(&dir.path().join("mercurychat.db")).unwrap(), opts);
-    let id = match h.call(AppCommand::SaveProfile { profile: StationProfile::new_existing("ZS6ABC") }).await.unwrap() {
+    let mut events = h.subscribe();
+    let id = match h.call(AppCommand::SaveProfile { profile: StationProfile::new_builtin("ZS6ABC") }).await.unwrap() {
         CommandOk::Profile(p) => p.id,
         other => panic!("{other:?}"),
     };
-    h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+    h.call(AppCommand::SelectProfile { id: Some(id.clone()) }).await.unwrap();
     h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    h.call(AppCommand::CreateStationKey).await.unwrap();
+    let key_file = dir.path().join("stations").join(&id).join("mercury").join("crypto").join("station.key");
+    let private = std::fs::read(&key_file).unwrap();
+    assert_eq!(private.len(), 32);
 
-    let mut texts = Vec::new();
-    // A refused phrase (its error text), a hint, a set, a replace and a remove.
-    let short = h.call(AppCommand::SetEncryptionKey { passphrase: Secret::new("4711abc") }).await.unwrap_err();
-    texts.push(format!("{short:?} {short}"));
-    h.call(AppCommand::EncryptionPassphraseHint { passphrase: Secret::new(PHRASE) }).await.unwrap();
-    h.call(AppCommand::SetEncryptionKey { passphrase: Secret::new(PHRASE) }).await.unwrap();
-    let key = derive(PHRASE).unwrap();
+    let mut outputs: Vec<(&str, Vec<u8>)> = Vec::new();
+    let twice = h.call(AppCommand::CreateStationKey).await.unwrap_err();
+    outputs.push(("an error", format!("{twice:?} {twice}").into_bytes()));
     let snapshot = h.call(AppCommand::Snapshot).await.unwrap();
-    texts.push(format!("{snapshot:?}"));
-
-    // The diagnostics file, with the key set.
+    outputs.push(("the snapshot", format!("{snapshot:?} {}", serde_json::to_string(&snapshot).unwrap()).into_bytes()));
     let zip = dir.path().join("diag.zip");
     h.call(AppCommand::SaveDiagnostics { path: zip.to_string_lossy().into_owned() }).await.unwrap();
-    texts.push(zip_text(&zip));
-
-    h.call(AppCommand::RemoveEncryptionKey).await.unwrap();
+    outputs.push(("the diagnostics file", zip_bytes(&zip)));
+    h.call(AppCommand::DeleteStationKey).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    texts.push(String::from_utf8_lossy(&captured.0.lock().unwrap()).into_owned());
+    let mut seen = String::new();
+    while let Ok(e) = events.try_recv() {
+        seen.push_str(&serde_json::to_string(&e).unwrap());
+    }
+    outputs.push(("the events", seen.into_bytes()));
+    // The capture works from another thread (the actor runs on others): a
+    // marker logged from a spawned task is in it, so silence means silence.
+    tokio::spawn(async { tracing::info!("capture-marker") }).await.unwrap();
+    let log = captured.0.lock().unwrap().clone();
+    assert!(contains(&log, b"capture-marker"), "the log capture saw nothing: the test would prove nothing");
+    outputs.push(("the log", log));
 
-    for (name, secret) in
-        [("the passphrase", PHRASE.to_string()), ("the key", key.to_hex()), ("the key check", key.check())]
-    {
-        for (i, text) in texts.iter().enumerate() {
-            // The check is shown in the snapshot on purpose (to read to the other station).
-            if name == "the key check" && i == 1 {
-                continue;
-            }
-            assert!(!text.contains(&secret), "{name} appears in output {i}");
+    let hex: String = private.iter().map(|b| format!("{b:02x}")).collect();
+    let list = private.iter().map(|b| b.to_string()).collect::<Vec<_>>();
+    let forms: [(&str, Vec<u8>); 5] = [
+        ("raw", private.clone()),
+        ("hex", hex.clone().into_bytes()),
+        ("upper hex", hex.to_uppercase().into_bytes()),
+        ("a number list", list.join(",").into_bytes()),
+        ("a debug list", list.join(", ").into_bytes()),
+    ];
+    for (what, out) in &outputs {
+        for (form, secret) in &forms {
+            assert!(!contains(out, secret), "the private key ({form}) is in {what}");
         }
     }
-    // The capture works from another thread (the actor runs on others): a
-    // marker logged from a spawned task is in it, so silence above means silence.
-    tokio::spawn(async { tracing::info!("capture-marker") }).await.unwrap();
-    let log = String::from_utf8_lossy(&captured.0.lock().unwrap()).into_owned();
-    assert!(log.contains("capture-marker"), "the log capture saw nothing: the test would prove nothing");
 }

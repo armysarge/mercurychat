@@ -49,6 +49,11 @@ test("the notes carry the version, the honest caveats, the news, the modem versi
   assert.match(text, /Hamlib has been told/i);
   assert.match(text, /built-in radio control/i, "the protected alternative is named");
   assert.match(text, /does not update itself|no automatic updates/i, "beta 1 has no updater");
+  assert.match(text, /in the clear unless you turn encryption on/i, "clear by default is declared");
+  assert.match(text, /broadcasts always go out in the clear/i);
+  assert.match(text, /may be illegal where you are/i);
+  assert.match(text, /own Mercury must be 1\.9\.27 or newer/i);
+  assert.match(text, /libsodium/, "what the modem is built with is named");
   assert.match(text, /### encryption key \(first step\)/);
   assert.match(text, /Nothing is encrypted yet/);
   assert.match(text, /Mercury v1\.9\.26/);

@@ -329,6 +329,7 @@
     "deleteQuestion": "Delete {callsign}?",
     "deleteInUse": "It is in use: any session ends at once.",
     "deleteKeeps": "Its message history stays on this computer but is no longer shown.",
+    "deleteKey": "Its encryption key, if it has one, is deleted too.",
     "deleteConfirm": "Delete {callsign}",
     "deleteAria": "Delete {callsign}",
     "delete": "Delete",
@@ -1330,7 +1331,7 @@
       "needAudio": "An audio interface between the radio and this computer, or a radio with USB audio",
       "needMercury": "The Mercury modem: built into MercuryChat, or your own",
       "needMercuryBuiltIn": "The Mercury modem: Mercury {version} is built in, or use your own",
-      "legal": "Transmit only as your licence allows. Messages go out in the clear: encrypting on amateur frequencies is illegal in most countries, and you alone are responsible for what you transmit."
+      "legal": "Transmit only as your licence allows. Messages go out in the clear unless you turn encryption on with a station whose key you hold; CQ, beacons and broadcasts always go in the clear. Encrypting on amateur frequencies is illegal in most countries, and you alone are responsible for what you transmit."
     },
     "station": {
       "title": "Your station",
@@ -1585,35 +1586,86 @@
   },
   "encryption": {
     "title": "Encryption",
-    "modalTitle": "Encryption key",
-    "intro": "Optional. Set a key, then turn encryption on in a conversation: what you send is scrambled with that key, and only a station with the same key can read it. With no key, nothing is encrypted or decrypted.",
-    "notYet": "This version only stores the key. Nothing is encrypted yet.",
+    "intro": "Optional. The Mercury modem encrypts connected chat and files between two stations that hold each other's public key. With encryption off, everything is sent in the clear.",
     "noticeTitle": "Read this first",
     "notice": "In most countries, amateur radio rules forbid encrypting what you transmit. Turn encryption on only where your licence allows it. You alone are responsible for using it lawfully.",
-    "noticeShort": "Encrypting amateur radio signals is illegal in most countries. You are responsible for using it lawfully.",
     "acknowledge": "I understand the legal risk",
     "acknowledged": "You have acknowledged this notice.",
-    "keySet": "A key is set.",
-    "keyCheck": "Key check: {check}",
-    "keyCheckHelp": "Read this to the other station. If your checks match, you have the same key.",
-    "noKey": "No key is set: nothing is encrypted or decrypted.",
-    "keyLabel": "Key (a passphrase)",
-    "newKeyLabel": "New key (a passphrase)",
-    "show": "Show",
-    "hide": "Hide",
-    "tooShort": "Use at least {min} characters.",
-    "advice": "Use at least {min} characters. A phrase of several words is best.",
-    "strengthNote": "A long phrase of several words protects the key; a short one can be guessed by anyone who records your signal.",
-    "strength": {
-      "weak": "Weak",
-      "fair": "Fair",
-      "good": "Good"
+    "unavailable": {
+      "noStation": "Select a station to set up its key.",
+      "ownModem": "Key setup is not available for your own Mercury yet: set its keys in Mercury's settings. The switch still holds a chat that comes up unencrypted.",
+      "noEncryption": "This modem has no encryption."
     },
-    "sameKey": "Both stations must use the same key. With different keys, nothing can be read.",
-    "storage": "The key is kept in this station's settings file, without extra protection. Anyone who can read your files can read it.",
-    "save": "Set the key",
-    "saving": "Setting the key…",
-    "remove": "Remove the key"
+    "key": {
+      "title": "Key of {callsign}",
+      "none": "This station has no key yet.",
+      "create": "Create my key",
+      "fingerprint": "Fingerprint:",
+      "share": "Share my key…",
+      "shareHint": "Give the saved file to each station you want an encrypted link with, and compare the fingerprint with them.",
+      "saved": "Public key saved to {path}",
+      "sharedUnder": "You shared this key as {old}. Contacts need the file again under {callsign}.",
+      "slash": "Keys are found by file name, which cannot hold \"/\": a station with \"/\" in its callsign cannot use encryption.",
+      "delete": "Delete key…",
+      "deleteWarning": "The private key is removed for good. Contacts will need the file of a new key.",
+      "deleteConfirm": "Delete the key"
+    },
+    "trusted": {
+      "title": "Trusted stations",
+      "intro": "Their public keys, shared by all your station profiles.",
+      "empty": "No trusted station yet.",
+      "add": "Add a trusted station…",
+      "callsign": "Callsign",
+      "compare": "Ask the other operator to read you their fingerprint, and save only if it matches.",
+      "save": "Trust this key",
+      "replace": "Replace the key",
+      "replaceQuestion": "{callsign} is already trusted with {old}. This file is {new}.",
+      "remove": "Remove",
+      "removeAria": "Remove {callsign}",
+      "removeQuestion": "Remove {callsign}? Encrypted links with that station stop.",
+      "removeConfirm": "Remove {callsign}"
+    },
+    "refused": {
+      "notice": "Read the notice about encryption and acknowledge it first.",
+      "keyExists": "This station already has a key.",
+      "ownModem": "Keys for your own Mercury are set up in its settings.",
+      "noKey": "This station has no usable key. Delete a damaged key file, then create a new key.",
+      "exists": "That callsign is already trusted with another key. Choose the file again.",
+      "busy": "End the call or session before changing the switch.",
+      "notHeld": "There is no unencrypted link waiting for you.",
+      "callsign": "A callsign with \"/\" cannot use encryption: keys are found by file name."
+    },
+    "switch": {
+      "aria": "Encryption",
+      "on": "Encryption on",
+      "off": "Encryption off",
+      "onTitle": "Chats and files are encrypted with trusted stations. Turn off to send in the clear.",
+      "offTitle": "Everything is sent in the clear. Turn on to encrypt chats and files with trusted stations.",
+      "busy": "End the call or session to change encryption.",
+      "where": "The encryption switch is in the window header."
+    },
+    "link": {
+      "encrypted": "Encrypted",
+      "showFingerprint": "Show the other station's key fingerprint",
+      "fingerprintOf": "Key of {peer}:",
+      "noFingerprint": "No key of {peer} is held in MercuryChat.",
+      "inClear": "sent in the clear",
+      "allInClear": "CQ, beacons and broadcasts are sent in the clear.",
+      "state": {
+        "unknown": "Checking encryption…",
+        "encrypted": "Encrypted",
+        "heldClear": "Not encrypted: held",
+        "releasedClear": "Not encrypted: sent in the clear"
+      }
+    },
+    "hold": {
+      "text": "The link with {peer} is not encrypted. Your messages, files and station details are held.",
+      "send": "Send unencrypted"
+    },
+    "composer": {
+      "unknown": "Checking encryption… what you send waits.",
+      "heldClear": "Held: nothing is sent until you choose above."
+    }
   },
   "psk": {
     "title": "PSK Reporter",

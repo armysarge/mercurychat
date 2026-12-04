@@ -4,8 +4,8 @@
 //   - Rust crates: the normal (not build or dev) dependencies of the
 //     `mercurychat` package, from `cargo metadata` (every platform: it may fetch what the cache lacks);
 //   - the window's npm packages: apps/desktop/package-lock.json, dev ones left out;
-//   - the built-in modem by hand: Mercury (and the FreeDV code in it), Hamlib,
-//     at the versions in BUILD.txt ($MC_BUNDLE_BUILD, a release) or the lab pins;
+//   - the built-in modem by hand: Mercury (and the FreeDV code in it), Hamlib
+//     and libsodium, at the versions in BUILD.txt ($MC_BUNDLE_BUILD, a release) or the lab pins;
 //   - the Windows installer's WebView2 bootstrapper.
 // No tool is installed. --check: exit 1 if either file would change.
 //   node lab/release/third-party.mjs [--check]
@@ -59,20 +59,24 @@ function npmPackages() {
 function bundled() {
   let mercury = "";
   let hamlib = "";
+  let sodium = "";
   const build = process.env.MC_BUNDLE_BUILD;
   if (build && existsSync(build)) {
     const get = (k) => (readFileSync(build, "utf8").match(new RegExp(`^${k}=(.*)$`, "m"))?.[1] ?? "").trim().replace(/^v/, "");
     mercury = get("mercury_version") || get("mercury_commit").slice(0, 12);
     hamlib = get("hamlib_version");
+    sodium = get("libsodium_version");
   } else {
     const pin = (f, k) => (readFileSync(join(root, "lab", f), "utf8").match(new RegExp(`^${k}=(.*)$`, "m"))?.[1] ?? "").trim();
     mercury = pin("mercury-pin.env", "MERCURY_COMMIT").slice(0, 12);
     hamlib = pin("hamlib-pin.env", "HAMLIB_VERSION");
+    sodium = pin("libsodium-pin.env", "LIBSODIUM_VERSION");
   }
   return [
     { name: "Mercury", version: mercury, licence: "GPL-3.0", kind: "modem", url: "https://github.com/Rhizomatica/mercury" },
     { name: "Mercury FreeDV code", version: mercury, licence: "LGPL-2.1", kind: "modem", url: "https://github.com/Rhizomatica/mercury" },
     { name: "Hamlib", version: hamlib, licence: "LGPL-2.1-or-later AND GPL-2.0-or-later", kind: "modem", url: "https://github.com/Hamlib/Hamlib" },
+    { name: "libsodium", version: sodium, licence: "ISC", kind: "modem", url: "https://github.com/jedisct1/libsodium" },
     {
       name: "Microsoft Edge WebView2 bootstrapper",
       version: "evergreen",

@@ -36,8 +36,14 @@ fn station() -> Station {
 }
 
 async fn start(dir: &Path, audio_null: bool) -> Supervisor {
-    let cfg =
-        BuiltInStart { mercury: mercury(), dir: dir.to_path_buf(), ports: PORTS, ptt: MercuryPtt::None, audio_null };
+    let cfg = BuiltInStart {
+        mercury: mercury(),
+        dir: dir.to_path_buf(),
+        ports: PORTS,
+        ptt: MercuryPtt::None,
+        crypto: None,
+        audio_null,
+    };
     match Supervisor::start(cfg).await {
         Ok(s) => s,
         Err(e) => panic!("the built-in Mercury did not start: {e:?}"),

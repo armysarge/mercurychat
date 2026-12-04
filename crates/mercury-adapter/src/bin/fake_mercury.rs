@@ -10,6 +10,8 @@
 //!   with `<text>` as the error.
 //! - `--expect-rigctld <port>`: log whether a rigctld answers on that port at
 //!   start (`fake-mercury: rigctld answered` / `... not answering`).
+//! - `--unanswered-calls`: a call nobody answers stays pending, as Mercury
+//!   keeps retrying.
 //!
 //! The UI WebSocket greets with device lists and a healthy status, as Mercury.
 
@@ -71,6 +73,7 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    net.set_unanswered_calls(args.iter().any(|a| a == "--unanswered-calls"));
     ws.set_status(Some(r#"{"type":"status","audio_ok":true,"audio_error":""}"#));
     let lists: Vec<String> = vec![
         r#"{"type":"capture_dev_list","selected":"in1","list":[{"name":"Line In","id":"in1"},{"name":"USB CODEC","id":"in2"}]}"#.into(),

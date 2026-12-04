@@ -20,7 +20,7 @@ use super::logbook::{self, Qso, Start, FINALISE_SETTING};
 
 /// "Listen before transmit": Mercury's busy detector (owner, 24 Nov), on unless set to "false".
 pub const BUSY_DETECT_SETTING: &str = "channel.busy_detect";
-use super::encryption::{self, EncryptionHint, EncryptionState};
+use super::encryption::OLD_KEY_PREFIX;
 use super::modem::{self, ModemCmd, ModemHandle, ModemOptions, ModemReport, ReportKind};
 use super::notify::{NotifyPrefs, NOTIFY_SETTING};
 use super::telemetry::{Telemetry, Tuning};
@@ -38,6 +38,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 mod audio;
+mod encryption;
 mod files;
 mod freq;
 mod info;
@@ -145,13 +146,6 @@ type Reply<T> = oneshot::Sender<Result<T, AppError>>;
 
 enum Request {
     Command(Box<AppCommand>, Reply<CommandOk>),
-    /// A key hashed off the actor, ready to store. Not an `AppCommand`: the UI
-    /// cannot send it, so it cannot hand the core a key it did not derive.
-    KeyDerived {
-        profile: String,
-        key_hex: String,
-        reply: Reply<CommandOk>,
-    },
     Since(u64, Reply<Since>),
     #[cfg(any(test, feature = "test-hooks"))]
     Beacon(Vec<u8>, Reply<CommandOk>),
@@ -213,12 +207,20 @@ impl AppHandle {
     }
 }
 
+/// Delete the passphrase keys earlier builds stored.
+fn remove_old_keys(store: &mut Store) {
+    let removed = store.settings_with_prefix(OLD_KEY_PREFIX).and_then(|old| {
+        old.iter().try_for_each(|(profile, ..)| store.delete_setting(&format!("{}{profile}", OLD_KEY_PREFIX)))
+    });
+    if let Err(e) = removed {
+        tracing::warn!("could not remove an old encryption key: {e}");
+    }
+}
+
 /// Start the actor on the current tokio runtime.
-pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
+pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
+    remove_old_keys(&mut store);
     let (tx, mut rx) = mpsc::channel(opts.command_queue.max(1));
-    // The key-hashing task answers through the actor's own queue; a weak sender
-    // keeps it from holding the actor open once every handle is dropped.
-    let key_tx = tx.downgrade();
     let (events, _) = broadcast::channel(opts.event_ring.max(1));
     let (reports, mut report_rx) = mpsc::channel(256);
     let stations_root = opts.stations_root.clone().or_else(|| opts.sim_root.as_ref().map(|r| r.join("stations")));
@@ -228,6 +230,7 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
         events: events.clone(),
         modem: ModemState::Unavailable,
         modem_detail: None,
+        call_unseen: false,
         builtin_detail: None,
         builtin_audio: None,
         rigctld_why: None,
@@ -249,6 +252,7 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
             files: Default::default(),
             busy_detect: true,
             builtin: None,
+            encrypt: false,
         },
         reports,
         task: None,
@@ -315,10 +319,6 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
                                     app.builtin_info(reply);
                                     continue;
                                 }
-                                AppCommand::SetEncryptionKey { passphrase } => {
-                                    app.begin_set_key(passphrase, key_tx.clone(), reply);
-                                    continue;
-                                }
                                 AppCommand::DiagnosticsPreview => {
                                     app.diagnostics(None, reply);
                                     continue;
@@ -369,9 +369,6 @@ pub fn spawn_app(store: Store, opts: AppOptions) -> AppHandle {
                             if let Some(target) = app.pending.take() {
                                 app.switch_modem(target);
                             }
-                        }
-                        Request::KeyDerived { profile, key_hex, reply } => {
-                            let _ = reply.send(app.store_derived_key(&profile, &key_hex));
                         }
                         Request::Since(seq, reply) => {
                             let _ = reply.send(Ok(app.log.since(seq)));
@@ -429,6 +426,9 @@ struct App {
     events: broadcast::Sender<EventEnvelope>,
     modem: ModemState,
     modem_detail: Option<String>,
+    /// A call has been answered with `Calling` and the modem task has not
+    /// reported taking it: an idle state it reports meanwhile is out of date.
+    call_unseen: bool,
     /// The built-in modem's own state (M5), as last reported.
     builtin_detail: Option<ModemDetail>,
     /// The running built-in Mercury's "sound card chosen" flag, shared with its task.
@@ -562,11 +562,7 @@ impl App {
                 }
                 self.emit(AppEvent::ProfilesChanged);
                 BeaconPrefs::forget(&mut self.store, &id);
-                for name in [encryption::key_setting(&id), encryption::ack_setting(&id)] {
-                    if let Err(e) = self.store.delete_setting(&name) {
-                        tracing::warn!("could not remove an encryption setting: {e}");
-                    }
-                }
+                self.forget_encryption(&id);
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
                     tracing::warn!("could not remove a macro marker: {e}");
                 }
@@ -623,6 +619,7 @@ impl App {
                 }
                 // Answered at once: a second call is refused from here on.
                 self.set_modem(ModemState::Calling, Some(peer.as_str().to_string()));
+                self.call_unseen = true;
                 Ok(CommandOk::Done)
             }
             AppCommand::CancelCall => {
@@ -863,22 +860,17 @@ impl App {
                 self.store.set_setting(UI_LANGUAGE_SETTING, &language).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
-            AppCommand::SetEncryptionKey { .. } => Err(AppError::Internal { message: "hashed off the actor".into() }),
-            AppCommand::RemoveEncryptionKey => {
-                let id = self.encryption_profile()?;
-                self.store.delete_setting(&encryption::key_setting(&id)).map_err(storage)?;
-                Ok(CommandOk::Done)
+            AppCommand::CreateStationKey => self.create_station_key(),
+            AppCommand::DeleteStationKey => self.delete_station_key(),
+            AppCommand::ExportPublicKey { path } => self.export_public_key(&path),
+            AppCommand::ReadPublicKey { path } => self.read_public_key(&path),
+            AppCommand::AddTrustedStation { path, callsign, replace } => {
+                self.add_trusted_station(&path, &callsign, replace)
             }
-            AppCommand::AcknowledgeEncryptionNotice => {
-                let id = self.encryption_profile()?;
-                let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-                self.store.set_setting(&encryption::ack_setting(&id), &now).map_err(storage)?;
-                Ok(CommandOk::Done)
-            }
-            AppCommand::EncryptionPassphraseHint { passphrase } => Ok(CommandOk::EncryptionHint(EncryptionHint {
-                strength: crate::crypto::strength(passphrase.expose()),
-                min: crate::crypto::MIN_PASSPHRASE_CHARS as u32,
-            })),
+            AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
+            AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
+            AppCommand::SendUnencrypted => self.send_unencrypted(),
+            AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;
                 let json = serde_json::to_string(&*prefs).map_err(|e| AppError::Internal { message: e.to_string() })?;
@@ -1649,12 +1641,26 @@ impl App {
         self.show_receive_only(self.receive_only_shown.0);
     }
 
+    /// A modem state from the task. Ready or Listening decided before the task
+    /// had seen a call must not replace `Calling`; it only says what Mercury
+    /// does about incoming calls.
+    fn reported_state(&mut self, state: ModemState, detail: Option<String>) {
+        if self.call_unseen && matches!(state, ModemState::Ready | ModemState::Listening) {
+            self.mercury_listening = state == ModemState::Listening;
+            self.held_call_returns_to(state);
+            return;
+        }
+        self.call_unseen = false;
+        self.set_modem(state, detail);
+    }
+
     /// Stop whatever modem task runs, then start the selected one. Never
     /// waits for the modem: it reports back through `on_report`.
     fn switch_modem(&mut self, target: Option<StationProfile>) {
         // The old task is told to stop; the new one waits for it to let go
         // (ModemOptions::slot).
         self.task = None;
+        self.call_unseen = false;
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
         self.broadcast_abort = None;
@@ -1699,6 +1705,7 @@ impl App {
         }
         let mut opts = self.modem_opts.clone();
         opts.busy_detect = self.busy_detect();
+        opts.encrypt = self.encryption_on(&p.id);
         if let ModemTarget::BuiltIn { ports } = &p.modem {
             let (Some(bundle), Some(stations)) = (self.bundle.clone(), self.modem_opts.stations_root.clone()) else {
                 let why = "the built-in modem is not part of this build".to_string();
@@ -1716,6 +1723,7 @@ impl App {
                 bundle,
                 dir: stations.join(&p.id).join("mercury"),
                 ptt: crate::app::builtin_mercury_ptt(&rig, ports.rigctld),
+                crypto: self.mercury_crypto(&p),
                 audio_chosen: chosen.clone(),
                 rigctld,
                 rigctld_why: why.clone(),
@@ -1778,7 +1786,8 @@ impl App {
             return;
         }
         match report.kind {
-            ReportKind::State { state, detail } => self.set_modem(state, detail),
+            ReportKind::State { state, detail } => self.reported_state(state, detail),
+            ReportKind::CallTaken => self.call_unseen = false,
             ReportKind::Session(session) => {
                 let now = tokio::time::Instant::now();
                 // A new session id is a new session: one draft each.
@@ -1835,6 +1844,12 @@ impl App {
             ReportKind::BuiltIn(detail) => self.set_builtin(detail),
             ReportKind::Tune(result) => self.tune_report(result),
             ReportKind::Peer(m) => self.on_peer(m),
+            ReportKind::Security(security) => {
+                if let Some(mut s) = self.session.clone() {
+                    s.security = security;
+                    self.set_session(Some(s));
+                }
+            }
             ReportKind::File(ev) => self.on_file(ev),
             ReportKind::SimRig(addr) => self.rig_sim(addr),
             ReportKind::Telemetry(msg) => {
@@ -2025,85 +2040,6 @@ impl App {
         matches!(self.store.setting(FINALISE_SETTING), Ok(Some(v)) if v == "true")
     }
 
-    /// The selected profile, which owns the encryption key and its notice.
-    fn encryption_profile(&self) -> Result<String, AppError> {
-        self.store
-            .setting(ACTIVE_PROFILE)
-            .map_err(storage)?
-            .ok_or_else(|| AppError::Validation { errors: chat::field("profile", "select a station first") })
-    }
-
-    /// First half of setting a key: the checks that are quick, then the slow
-    /// hashing on its own task so the actor is never held for seconds (a few on
-    /// a Raspberry Pi) while a radio is being keyed. The second half is
-    /// `store_derived_key`, back on the actor.
-    fn begin_set_key(
-        &mut self,
-        passphrase: crate::crypto::Secret,
-        tx: mpsc::WeakSender<Request>,
-        reply: Reply<CommandOk>,
-    ) {
-        let checked = self.encryption_profile().and_then(|id| {
-            if self.store.setting(&encryption::ack_setting(&id)).map_err(storage)?.is_none() {
-                return Err(AppError::Validation {
-                    errors: chat::field("ack", "read the notice about encryption and acknowledge it first"),
-                });
-            }
-            let min = crate::crypto::MIN_PASSPHRASE_CHARS;
-            if crate::crypto::normalise(passphrase.expose()).chars().count() < min {
-                return Err(AppError::Validation {
-                    errors: chat::field("passphrase", format!("use at least {min} characters")),
-                });
-            }
-            Ok(id)
-        });
-        let profile = match checked {
-            Ok(id) => id,
-            Err(e) => {
-                let _ = reply.send(Err(e));
-                return;
-            }
-        };
-        tokio::spawn(async move {
-            let derived = tokio::task::spawn_blocking(move || crate::crypto::derive(passphrase.expose())).await;
-            let key_hex = match derived {
-                Ok(Ok(key)) => key.to_hex(),
-                Ok(Err(e)) => return drop(reply.send(Err(AppError::Internal { message: format!("{e:?}") }))),
-                Err(e) => return drop(reply.send(Err(AppError::Internal { message: e.to_string() }))),
-            };
-            let Some(tx) = tx.upgrade() else { return drop(reply.send(Err(stopped()))) };
-            if let Err(mpsc::error::SendError(Request::KeyDerived { reply, .. })) =
-                tx.send(Request::KeyDerived { profile, key_hex, reply }).await
-            {
-                let _ = reply.send(Err(stopped()));
-            }
-        });
-    }
-
-    fn store_derived_key(&mut self, profile: &str, key_hex: &str) -> Result<CommandOk, AppError> {
-        // The profile may have been deleted while the key was being hashed.
-        if !self.store.profiles().map_err(storage)?.iter().any(|p| p.id == profile) {
-            return Err(AppError::Validation { errors: chat::field("profile", "that station no longer exists") });
-        }
-        self.store.set_setting(&encryption::key_setting(profile), key_hex).map_err(storage)?;
-        Ok(CommandOk::Done)
-    }
-
-    fn encryption_state(&self) -> EncryptionState {
-        let Ok(Some(id)) = self.store.setting(ACTIVE_PROFILE) else { return EncryptionState::default() };
-        let key = self
-            .store
-            .setting(&encryption::key_setting(&id))
-            .ok()
-            .flatten()
-            .and_then(|hex| crate::crypto::Key::from_hex(&hex));
-        EncryptionState {
-            has_key: key.is_some(),
-            key_check: key.as_ref().map(|k| k.check()),
-            acknowledged: matches!(self.store.setting(&encryption::ack_setting(&id)), Ok(Some(_))),
-        }
-    }
-
     fn ui_language(&self) -> String {
         // A stored value outside the list (an older or edited database) reads as the default.
         match self.store.setting(UI_LANGUAGE_SETTING) {
@@ -2147,7 +2083,7 @@ impl App {
             busy_detect: self.busy_detect(),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
-            encryption: self.encryption_state(),
+            encryption: Box::new(self.encryption_state()),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),

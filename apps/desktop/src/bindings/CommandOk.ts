@@ -9,7 +9,6 @@ import type { BuiltInView } from "./BuiltInView";
 import type { ChatMessage } from "./ChatMessage";
 import type { Conversation } from "./Conversation";
 import type { DiagEntryView } from "./DiagEntryView";
-import type { EncryptionHint } from "./EncryptionHint";
 import type { EndpointCheck } from "./EndpointCheck";
 import type { FileSettings } from "./FileSettings";
 import type { FrequencyEntry } from "./FrequencyEntry";
@@ -28,7 +27,7 @@ import type { StationProfile } from "./StationProfile";
 import type { TransferView } from "./TransferView";
 import type { WizardState } from "./WizardState";
 
-export type CommandOk = { "type": "snapshot" } & AppSnapshot | { "type": "encryptionHint" } & EncryptionHint | { "type": "mapStations", stations: Array<MapStation>, } | { "type": "profile" } & StationProfile | { "type": "message" } & ChatMessage | { "type": "conversations", conversations: Array<Conversation>, } | { "type": "history", messages: Array<ChatMessage>, } | { "type": "heard", stations: Array<HeardStation>, } | { "type": "heardBroadcasts", broadcasts: Array<HeardBroadcast>, } | { "type": "activity", entries: Array<ActivityEntry>, } | { "type": "frequencies", entries: Array<FrequencyEntry>, } | { "type": "restored", added: number, } | { "type": "rigTest", steps: Array<RigTestStep>, } | { "type": "rigSettings", config: RigConfig, region: number, schedule: Schedule, } | { "type": "hamlibModels", models: Array<HamlibModelView>, found: boolean, } | { "type": "catRadios", radios: Array<string>, } | { "type": "catImported", added: Array<string>, 
+export type CommandOk = { "type": "snapshot" } & AppSnapshot | { "type": "peerKey", callsign: string, fingerprint: string, existing: string | null, } | { "type": "mapStations", stations: Array<MapStation>, } | { "type": "profile" } & StationProfile | { "type": "message" } & ChatMessage | { "type": "conversations", conversations: Array<Conversation>, } | { "type": "history", messages: Array<ChatMessage>, } | { "type": "heard", stations: Array<HeardStation>, } | { "type": "heardBroadcasts", broadcasts: Array<HeardBroadcast>, } | { "type": "activity", entries: Array<ActivityEntry>, } | { "type": "frequencies", entries: Array<FrequencyEntry>, } | { "type": "restored", added: number, } | { "type": "rigTest", steps: Array<RigTestStep>, } | { "type": "rigSettings", config: RigConfig, region: number, schedule: Schedule, } | { "type": "hamlibModels", models: Array<HamlibModelView>, found: boolean, } | { "type": "catRadios", radios: Array<string>, } | { "type": "catImported", added: Array<string>, 
 /**
  * "name: why" for each radio that could not be read.
  */

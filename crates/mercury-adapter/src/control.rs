@@ -88,6 +88,16 @@ pub enum ControlEvent {
     Version(String),
     /// `TUNE <level>`: the answer to `TUNE ?` (M3b).
     Tune(String),
+    /// `ENCRYPTED LINK` / `UNENCRYPTED LINK`: after every CONNECTED when
+    /// Mercury's `[crypto]` mode is on (1.9.27).
+    LinkSecurity {
+        encrypted: bool,
+    },
+    /// `ENCRYPTION READY` / `ENCRYPTION DISABLED`: whether the sessions this
+    /// client makes and answers can be encrypted.
+    Encryption {
+        ready: bool,
+    },
     Unknown(String),
 }
 
@@ -112,6 +122,10 @@ pub fn parse_event(line: &str) -> ControlEvent {
         ("SN", [v]) => ControlEvent::Sn((*v).to_string()),
         ("BITRATE", _) if !rest.is_empty() => ControlEvent::Bitrate(rest.join(" ")),
         ("IAMALIVE", []) => ControlEvent::IAmAlive,
+        ("ENCRYPTED", ["LINK"]) => ControlEvent::LinkSecurity { encrypted: true },
+        ("UNENCRYPTED", ["LINK"]) => ControlEvent::LinkSecurity { encrypted: false },
+        ("ENCRYPTION", ["READY"]) => ControlEvent::Encryption { ready: true },
+        ("ENCRYPTION", ["DISABLED"]) => ControlEvent::Encryption { ready: false },
         ("BUSY", ["ON"]) => ControlEvent::Busy(true),
         ("BUSY", ["OFF"]) => ControlEvent::Busy(false),
         ("CQFRAME", [s, bw]) => ControlEvent::CqFrame { source: (*s).to_string(), bandwidth: (*bw).to_string() },
@@ -140,6 +154,15 @@ mod tests {
     fn too_long_line() {
         let mut p = LineParser::new();
         assert_eq!(p.push(&vec![b'A'; MAX_LINE + 1]), Err(LineTooLong));
+    }
+
+    #[test]
+    fn encryption_lines() {
+        assert_eq!(parse_event("ENCRYPTED LINK"), ControlEvent::LinkSecurity { encrypted: true });
+        assert_eq!(parse_event("UNENCRYPTED LINK"), ControlEvent::LinkSecurity { encrypted: false });
+        assert_eq!(parse_event("ENCRYPTION READY"), ControlEvent::Encryption { ready: true });
+        assert_eq!(parse_event("ENCRYPTION DISABLED"), ControlEvent::Encryption { ready: false });
+        assert_eq!(parse_event("ENCRYPTED LINKS"), ControlEvent::Unknown("ENCRYPTED LINKS".into()));
     }
 
     #[test]

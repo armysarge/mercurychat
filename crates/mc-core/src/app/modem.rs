@@ -11,7 +11,7 @@
 use super::broadcast::{broadcast_gate, BroadcastKind, GateRefusal};
 use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
-use super::events::{ModemDetail, ModemState, SessionDirection, SessionInfo};
+use super::events::{LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
 use crate::profile::{ModemTarget, StationProfile};
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
 use crate::station::{ConnectInfo, Observation, Station, StationConfig, StationError, StationRequest};
@@ -57,6 +57,8 @@ pub struct ModemOptions {
     pub busy_detect: bool,
     /// A built-in profile's Mercury (M5 §5.4); set per task by the actor.
     pub builtin: Option<BuiltInRun>,
+    /// The profile's encryption switch; set per task by the actor.
+    pub encrypt: bool,
 }
 
 /// What the station takes from the profile's file settings (M4).
@@ -125,6 +127,10 @@ pub enum ModemCmd {
     File(SessionCommand),
     /// New file settings: the station takes them now, a session from its next.
     FileSettings(FileOptions),
+    /// The encryption switch changed (it is in the shared flag): tell Mercury.
+    EncryptionChanged,
+    /// Release the running session's held, unencrypted link.
+    SendUnencrypted,
     Shutdown,
 }
 
@@ -191,6 +197,11 @@ pub enum ReportKind {
     Peer(PeerMsg),
     /// A file transfer event from the session (M4).
     File(SessionEvent),
+    /// The running session's link state changed.
+    Security(LinkState),
+    /// A call the actor sent has reached the task: the states it reports from
+    /// here on were decided knowing about it.
+    CallTaken,
     /// The simulator's fake rigctld listens here (M3b).
     SimRig(std::net::SocketAddr),
     /// Where to send commands for this modem's telemetry client (M3b: the
@@ -225,9 +236,17 @@ pub struct ModemHandle {
     /// task decides about LISTEN ON (attach, recovery, after a call or link),
     /// so a change is never lost however busy the modem is.
     receive_only: Arc<AtomicBool>,
+    /// The encryption switch, shared with the task: sent to Mercury on every
+    /// attach, before it listens or calls.
+    encrypt: Arc<AtomicBool>,
 }
 
 impl ModemHandle {
+    pub fn set_encryption(&self, on: bool) {
+        self.encrypt.store(on, Ordering::SeqCst);
+        let _ = self.cmds.try_send(ModemCmd::EncryptionChanged);
+    }
+
     /// Queue a command; false if the task has ended or is backed up.
     pub fn send(&self, cmd: ModemCmd) -> bool {
         self.cmds.try_send(cmd).is_ok()
@@ -256,8 +275,10 @@ pub fn spawn(
 ) -> ModemHandle {
     let (tx, rx) = mpsc::channel(64);
     let receive_only = Arc::new(AtomicBool::new(profile.receive_only));
-    tokio::spawn(run(profile, opts, rx, Reporter { generation, tx: reports }, receive_only.clone()));
-    ModemHandle { generation, cmds: tx, receive_only }
+    let encrypt = Arc::new(AtomicBool::new(opts.encrypt));
+    let switches = Switches { receive_only: receive_only.clone(), encrypt: encrypt.clone() };
+    tokio::spawn(run(profile, opts, rx, Reporter { generation, tx: reports }, switches));
+    ModemHandle { generation, cmds: tx, receive_only, encrypt }
 }
 
 /// How long a new task waits for its stopped predecessors to let go of the
@@ -272,6 +293,23 @@ const RECEIPT_DRAIN: Duration = Duration::from_secs(120);
 /// After a hand-over, how long an attach that finds Mercury still occupied
 /// (by the predecessor's just-closed sockets) is retried.
 const HANDOVER_ATTACH: Duration = Duration::from_secs(5);
+
+/// The operator's choices a modem task reads whenever it acts on them.
+#[derive(Clone)]
+struct Switches {
+    receive_only: Arc<AtomicBool>,
+    encrypt: Arc<AtomicBool>,
+}
+
+/// Tell Mercury the encryption switch. An `Err` is why this modem may neither
+/// listen nor call: its sessions might not be what the operator asked for.
+async fn apply_encryption(st: &mut Station, switches: &Switches) -> Result<(), String> {
+    let on = switches.encrypt.load(Ordering::SeqCst);
+    st.set_encryption(on).await.map_err(|e| {
+        let sent = if on { "ENCRYPT ON" } else { "ENCRYPT OFF" };
+        format!("Mercury did not accept {sent} ({e})")
+    })
+}
 
 /// What cut a long modem wait short.
 enum Cut {
@@ -289,6 +327,9 @@ async fn cut_short(cmds: &mut mpsc::Receiver<ModemCmd>, abortable: bool, r: &Rep
             Some(ModemCmd::Shutdown) | None => return Cut::Stop,
             Some(ModemCmd::Abort) if abortable => return Cut::Abort,
             Some(other) => {
+                if matches!(other, ModemCmd::Call(_)) {
+                    r.send(ReportKind::CallTaken).await;
+                }
                 if !refuse_broadcast(r, &other, why).await {
                     tracing::debug!(?other, "ignored while the modem is busy")
                 }
@@ -508,7 +549,7 @@ async fn run(
     opts: ModemOptions,
     mut cmds: mpsc::Receiver<ModemCmd>,
     r: Reporter,
-    receive_only: Arc<AtomicBool>,
+    switches: Switches,
 ) {
     // A task this one replaces may still hold the modem (recovering, ending a
     // link): wait for it first, or its locks look like another instance. The
@@ -544,7 +585,7 @@ async fn run(
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
             let t = Target { host, control_port, data_port, broadcast_port, telemetry_url };
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, receive_only).await
+            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
         }
         // M5 §5.4: MercuryChat's own Mercury (after its rigctld), then attached
         // as any Mercury on 127.0.0.1. The keeper stops it before the slot goes.
@@ -561,13 +602,12 @@ async fn run(
                 telemetry_url: Some(format!("ws://127.0.0.1:{}/websocket", ports.ui)),
             };
             // Mercury may still see the start check's connection for a moment.
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, HANDOVER_ATTACH, receive_only).await;
+            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, HANDOVER_ATTACH, switches).await;
             keeper.stop().await;
         }
         ModemTarget::Simulator => {
             let on_air = opts.sim_peer_broadcasts;
-            simulator(&station_dir, call, receive_only, cmds, r, &mut forwarders, on_air, opts.sim_rig, &opts.files)
-                .await
+            simulator(&station_dir, call, switches, cmds, r, &mut forwarders, on_air, opts.sim_rig, &opts.files).await
         }
     }
 }
@@ -594,7 +634,7 @@ async fn attach(
     call: Callsign,
     forwarders: &mut Forwarders,
     patience: Duration,
-    receive_only: Arc<AtomicBool>,
+    switches: Switches,
 ) {
     let Target { host, control_port, data_port, broadcast_port, telemetry_url } = t;
     let _lock = match &opts.locks_dir {
@@ -649,9 +689,11 @@ async fn attach(
     let mut station = station;
     probe_tune(&mut station, r).await;
     tracing::debug!("attach: tune probed");
+    // Mercury hears the switch before Ready, so before it listens or calls.
+    let refused = apply_encryption(&mut station, &switches).await.err();
     r.send(ReportKind::ListenMode(station.listen_mode())).await;
     r.state(ModemState::Ready, None).await;
-    serve(&mut station, cmds, r, receive_only, &mut broadcast).await;
+    serve(&mut station, cmds, r, switches, refused, &mut broadcast).await;
 }
 
 /// How long a built-in start waits for its rigctld to answer.
@@ -722,6 +764,7 @@ async fn start_builtin(
         dir: b.dir.clone(),
         ports,
         ptt: b.ptt.clone(),
+        crypto: b.crypto.clone(),
         audio_null: !b.audio_chosen.load(Ordering::SeqCst),
     };
     let sup = tokio::select! {
@@ -820,7 +863,7 @@ async fn keep(
 async fn simulator(
     station_dir: &Path,
     call: Callsign,
-    receive_only: Arc<AtomicBool>,
+    switches: Switches,
     mut cmds: mpsc::Receiver<ModemCmd>,
     r: Reporter,
     forwarders: &mut Forwarders,
@@ -876,20 +919,21 @@ async fn simulator(
         r.send(ReportKind::SimRig(rig.addr)).await;
     }
     probe_tune(&mut sim.station, &r).await;
+    let refused = apply_encryption(&mut sim.station, &switches).await.err();
     r.send(ReportKind::ListenMode(sim.station.listen_mode())).await;
     r.state(ModemState::Ready, Some("simulator".into())).await;
     forwarders.observe(&mut sim.station, &r);
     if on_air {
         sim.start_peer_broadcasts();
     }
-    serve(&mut sim.station, cmds, &r, receive_only, &mut broadcast).await;
+    serve(&mut sim.station, cmds, &r, switches, refused, &mut broadcast).await;
 }
 
 #[cfg(not(feature = "sim"))]
 async fn simulator(
     _dir: &Path,
     _call: Callsign,
-    _receive_only: Arc<AtomicBool>,
+    _switches: Switches,
     _cmds: mpsc::Receiver<ModemCmd>,
     r: Reporter,
     _forwarders: &mut Forwarders,
@@ -943,12 +987,13 @@ async fn arm(st: &mut Station, r: &Reporter, listening: &mut bool) {
 async fn reconcile(
     st: &mut Station,
     receive_only: &AtomicBool,
+    blocked: bool,
     on: &mut bool,
     dirty: &mut bool,
 ) -> Result<Option<String>, String> {
     // Back at idle: late bytes of the link that just ended must not start the next.
     st.discard_stale_data(Duration::from_millis(30)).await;
-    let want = !receive_only.load(Ordering::SeqCst);
+    let want = !blocked && !receive_only.load(Ordering::SeqCst);
     if want == *on && !*dirty {
         return Ok(None);
     }
@@ -964,6 +1009,32 @@ async fn reconcile(
         }
         Err(e) => Err(format!("LISTEN OFF: {e}")),
     }
+}
+
+/// Bring Mercury's encryption setting in line with the switch while idle.
+/// Listening stops for it, so the wait for Mercury's answer meets no call; the
+/// `reconcile` that follows starts it again. `refused` keeps why this modem
+/// may not listen or call. An `Err` is a LISTEN OFF that failed: a fault.
+async fn sync_encryption(
+    st: &mut Station,
+    switches: &Switches,
+    listening: &mut bool,
+    refused: &mut Option<String>,
+) -> Result<(), String> {
+    if st.encryption() == Some(switches.encrypt.load(Ordering::SeqCst)) {
+        return Ok(());
+    }
+    if *listening {
+        st.set_listen(false).await.map_err(|e| format!("LISTEN OFF: {e}"))?;
+        *listening = false;
+    }
+    *refused = apply_encryption(st, switches).await.err();
+    Ok(())
+}
+
+/// What an idle modem says when it may not listen.
+fn not_answering(refused: &Option<String>) -> Option<String> {
+    refused.as_ref().map(|why| format!("not answering calls: {why}"))
 }
 
 /// How long a call may ring before it is given up (docs/04 section 3).
@@ -1036,14 +1107,19 @@ async fn serve(
     st: &mut Station,
     mut cmds: mpsc::Receiver<ModemCmd>,
     r: &Reporter,
-    receive_only: Arc<AtomicBool>,
+    switches: Switches,
+    // Why Mercury's encryption setting could not be made what the switch says.
+    mut refused: Option<String>,
     broadcast: &mut Broadcast,
 ) {
+    let receive_only = switches.receive_only.clone();
     let mut listening = false;
     // A LISTEN ON sent mid-link whose answer was not seen.
     let mut dirty = false;
     // Answering calls is the default (D18); Receive only turns it off.
-    if !receive_only.load(Ordering::SeqCst) {
+    if refused.is_some() {
+        r.state(ModemState::Ready, not_answering(&refused)).await;
+    } else if !receive_only.load(Ordering::SeqCst) {
         arm(st, r, &mut listening).await;
     }
     let idle = |listening: bool| if listening { ModemState::Listening } else { ModemState::Ready };
@@ -1054,15 +1130,25 @@ async fn serve(
         };
         let after = match step {
             Idle::Cmd(None | Some(ModemCmd::Shutdown)) => return,
-            Idle::Cmd(Some(ModemCmd::ListenChanged)) => {
-                match reconcile(st, &receive_only, &mut listening, &mut dirty).await {
-                    Ok(detail) => r.state(idle(listening), detail).await,
+            Idle::Cmd(Some(ModemCmd::ListenChanged | ModemCmd::EncryptionChanged)) => {
+                if let Err(e) = sync_encryption(st, &switches, &mut listening, &mut refused).await {
+                    return r.fault(e).await;
+                }
+                match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
+                    Ok(detail) => r.state(idle(listening), detail.or_else(|| not_answering(&refused))).await,
                     Err(e) => return r.fault(e).await,
                 }
                 continue;
             }
+            Idle::Cmd(Some(ModemCmd::Call(peer))) if refused.is_some() => {
+                let why = refused.clone().unwrap_or_default();
+                r.send(ReportKind::CallTaken).await;
+                r.call_failed(peer.as_str(), why).await;
+                After::Idle(None)
+            }
             Idle::Cmd(Some(ModemCmd::Call(peer))) => {
                 // The actor has already reported Calling.
+                r.send(ReportKind::CallTaken).await;
                 let res = tokio::select! {
                     res = st.call(&peer, CALL_TIMEOUT) => Calling::Answered(res),
                     c = call_interrupted(&mut cmds, r) => c,
@@ -1084,7 +1170,7 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Ok(info)) => {
-                        link(st, &mut cmds, r, info, SessionDirection::Outgoing, &receive_only, &mut dirty).await
+                        link(st, &mut cmds, r, info, SessionDirection::Outgoing, &switches, &mut dirty).await
                     }
                     Calling::Answered(Err(StationError::ControlLost | StationError::Detached)) => After::Recover,
                     Calling::Answered(Err(StationError::BadPeer(p))) => {
@@ -1094,13 +1180,18 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Err(e)) => {
-                        let reason = match e {
+                        let keys = st.encryption() == Some(true)
+                            && matches!(e, StationError::CallFailed | StationError::Timeout(_));
+                        let mut reason = match e {
                             StationError::CallFailed => format!("{} did not answer", peer.as_str()),
                             StationError::Timeout(_) => {
                                 format!("{} did not answer within {} s", peer.as_str(), CALL_TIMEOUT.as_secs())
                             }
                             other => other.to_string(),
                         };
+                        if keys {
+                            reason.push_str("; encryption is on, so the keys may not match");
+                        }
                         r.call_failed(peer.as_str(), reason).await;
                         After::Idle(None)
                     }
@@ -1173,7 +1264,7 @@ async fn serve(
                 continue;
             }
             Idle::Incoming(Ok(info)) => {
-                link(st, &mut cmds, r, info, SessionDirection::Incoming, &receive_only, &mut dirty).await
+                link(st, &mut cmds, r, info, SessionDirection::Incoming, &switches, &mut dirty).await
             }
             Idle::Incoming(Err(StationError::Timeout(_))) => continue,
             Idle::Incoming(Err(StationError::BadPeer(p))) => {
@@ -1193,10 +1284,16 @@ async fn serve(
         };
         match after {
             After::Stop => return,
-            After::Idle(detail) => match reconcile(st, &receive_only, &mut listening, &mut dirty).await {
-                Ok(extra) => r.state(idle(listening), extra.or(detail)).await,
-                Err(e) => return r.fault(e).await,
-            },
+            After::Idle(detail) => {
+                // The switch may have changed as a link was coming up.
+                if let Err(e) = sync_encryption(st, &switches, &mut listening, &mut refused).await {
+                    return r.fault(e).await;
+                }
+                match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
+                    Ok(extra) => r.state(idle(listening), extra.or(detail).or_else(|| not_answering(&refused))).await,
+                    Err(e) => return r.fault(e).await,
+                }
+            }
             After::Recover => {
                 // A recovered modem is not listening until told to be (below).
                 listening = false;
@@ -1217,9 +1314,11 @@ async fn serve(
                     _ = cut_short(&mut cmds, false, r, RECOVERING) => return,
                 }
                 r.send(ReportKind::ListenMode(st.listen_mode())).await;
-                r.state(ModemState::Ready, None).await;
+                // Mercury forgets ENCRYPT with the client: tell it again first.
+                refused = apply_encryption(st, &switches).await.err();
+                r.state(ModemState::Ready, not_answering(&refused)).await;
                 // Receive only may have been chosen while recovering.
-                if !receive_only.load(Ordering::SeqCst) {
+                if refused.is_none() && !receive_only.load(Ordering::SeqCst) {
                     arm(st, r, &mut listening).await;
                 }
             }
@@ -1252,6 +1351,8 @@ struct Link {
     chats: mpsc::Sender<SessionCommand>,
     submitted: HashSet<[u8; 16]>,
     negotiated: bool,
+    /// The session's link state, as it reports it.
+    security: LinkState,
 }
 
 impl Link {
@@ -1262,8 +1363,14 @@ impl Link {
 
     /// Whether a message handed to this session has no receipt yet.
     fn unconfirmed(&self) -> bool {
+        // A message waiting on a held link is not coming back with a receipt.
+        let held = self.security.holds();
         self.submitted.iter().any(|id| {
-            self.row(id).is_some_and(|m| matches!(m.state.as_str(), "queued" | "submitting" | "awaiting_receipt"))
+            self.row(id).is_some_and(|m| match m.state.as_str() {
+                "queued" => !held,
+                "submitting" | "awaiting_receipt" => true,
+                _ => false,
+            })
         })
     }
 
@@ -1289,7 +1396,9 @@ impl Link {
             return;
         }
         self.submitted.insert(id);
-        m.state = "submitting".into();
+        if !self.security.holds() {
+            m.state = "submitting".into();
+        }
         r.message(m).await;
     }
 
@@ -1328,6 +1437,7 @@ impl Link {
                     files: caps.iter().any(|c| c == mch_protocol::CAP_FILE),
                     peer_max_file: max_file,
                     caps,
+                    security: self.security,
                 }))
                 .await;
                 // The outbox for this peer goes out in order, after HELLO.
@@ -1348,6 +1458,12 @@ impl Link {
             }
             SessionEvent::ChatReceived { id, duplicate: false, .. } => self.report(r, &id.0).await,
             SessionEvent::Peer(m) => r.send(ReportKind::Peer(m)).await,
+            SessionEvent::Security(s) => {
+                self.security = s;
+                if self.negotiated {
+                    r.send(ReportKind::Security(s)).await;
+                }
+            }
             ev @ (SessionEvent::FileOffered { .. }
             | SessionEvent::FileSending { .. }
             | SessionEvent::FileProgress { .. }
@@ -1372,9 +1488,12 @@ async fn link(
     r: &Reporter,
     info: ConnectInfo,
     direction: SessionDirection,
-    receive_only: &AtomicBool,
+    switches: &Switches,
     dirty: &mut bool,
 ) -> After {
+    let receive_only = &switches.receive_only;
+    // Switched on since Mercury was told: this link is not known to be sealed.
+    st.hold_next_link = switches.encrypt.load(Ordering::SeqCst) && st.encryption() != Some(true);
     r.state(ModemState::Negotiating, Some(info.peer.clone())).await;
     let records = match Store::open(&st.cfg.data_dir.join("station.db")) {
         Ok(s) => Some(s),
@@ -1395,6 +1514,7 @@ async fn link(
         chats: chat_tx,
         submitted: HashSet::new(),
         negotiated: false,
+        security: LinkState::Plain,
     };
     let mut aborted = false;
     let mut stop = false;
@@ -1469,6 +1589,11 @@ async fn link(
                     Some(ModemCmd::Peer(m)) => {
                         if ending || aborted || link.chats.try_send(SessionCommand::Peer(m)).is_err() {
                             tracing::warn!("a peer message was dropped: the session is ending or not taking it");
+                        }
+                    }
+                    Some(ModemCmd::SendUnencrypted) => {
+                        if ending || aborted || link.chats.try_send(SessionCommand::SendUnencrypted).is_err() {
+                            tracing::warn!("the release was dropped: the session is ending or not taking it");
                         }
                     }
                     Some(ModemCmd::Submit { peer, id }) => {

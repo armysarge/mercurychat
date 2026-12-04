@@ -43,6 +43,8 @@ pub struct BuiltInRun {
     /// `stations/<id>/mercury`.
     pub dir: PathBuf,
     pub ptt: MercuryPtt,
+    /// Session encryption, when the station has a key.
+    pub crypto: Option<ini::MercuryCrypto>,
     /// A sound card has been chosen (M5 §5.5); shared with the actor, which
     /// sets it when Mercury accepts one.
     pub audio_chosen: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -61,6 +63,8 @@ pub struct BuiltInStart {
     pub dir: PathBuf,
     pub ports: BuiltInPorts,
     pub ptt: MercuryPtt,
+    /// Session encryption, when the station has a key.
+    pub crypto: Option<ini::MercuryCrypto>,
     /// No sound card chosen yet: start with Mercury's `null` audio (M5 §5.5).
     pub audio_null: bool,
 }
@@ -138,7 +142,7 @@ async fn answers(port: u16) -> bool {
 impl Supervisor {
     pub async fn start(cfg: BuiltInStart) -> Result<Supervisor, StartError> {
         ports::check_mercury_free(&cfg.ports).map_err(StartError::PortTaken)?;
-        let ini = ini::write_ini(&cfg.dir, &cfg.ports, &cfg.ptt)
+        let ini = ini::write_ini(&cfg.dir, &cfg.ports, &cfg.ptt, cfg.crypto.as_ref())
             .map_err(|e| StartError::Spawn(format!("cannot write mercury.ini: {e}")))?;
         let log = cfg.dir.join("mercury.log");
         let p = &cfg.ports;

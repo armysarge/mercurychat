@@ -78,6 +78,7 @@ function where() {
         <div class="stat"><span class="muted">{{ t("session.direction") }}</span><span>{{ t(session.direction === "outgoing" ? "direction.outgoing" : "direction.incoming") }}</span></div>
         <div class="stat"><span class="muted">{{ t("session.application") }}</span><span>{{ session.peerApp ?? t("session.unknownApp") }} · MCH/1</span></div>
         <div class="stat"><span class="muted">{{ t("session.since") }}</span><span class="mono">{{ since(session.sinceUtc) }}</span></div>
+        <div v-if="session.security !== 'plain'" class="stat security"><span class="muted">{{ t("encryption.title") }}</span><span :class="session.security === 'encrypted' ? 'ok' : 'warn'">{{ t(`encryption.link.state.${session.security}`) }}</span></div>
         <SessionMenu />
         <div class="send-file-row">
           <button

@@ -5,7 +5,7 @@
 //! recovery the station re-attaches with bounded backoff, quarantines a
 //! possibly surviving RF session with ABORT, and never re-calls or resends.
 
-use crate::session::{ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent};
+use crate::session::{LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent};
 use mc_storage::Store;
 use mercury_adapter::{
     monitor::{parse_broadcast, parse_cq, MonitorBroadcast, MonitorCq},
@@ -226,6 +226,13 @@ pub struct Station {
     pub observations_dropped: u64,
     observer: Option<mpsc::Sender<Observation>>,
     listen_mode: Option<u8>,
+    /// The encryption switch last sent with `ENCRYPT` (`None`: never sent).
+    encrypt: Option<bool>,
+    /// With the switch on: false once Mercury said it cannot encrypt.
+    can_encrypt: bool,
+    /// The next session is held as clear whatever Mercury says: the switch was
+    /// turned on after Mercury was last told.
+    pub hold_next_link: bool,
     pub stale_bytes_discarded: u64,
     pub stale_tx_purged: u64,
     _lock: crate::lock::LockFile,
@@ -246,6 +253,9 @@ impl Station {
         }
         store.transfers_interrupt_unfinished()?;
         Ok(Station {
+            encrypt: None,
+            can_encrypt: true,
+            hold_next_link: false,
             cfg,
             store,
             att: None,
@@ -494,6 +504,55 @@ impl Station {
         self.cmd(Command::Listen(on)).await
     }
 
+    /// `ENCRYPT ON|OFF`: for the sessions made and answered until the next
+    /// attach. Mercury follows its `OK` with the status; with the switch on, a
+    /// modem that can only say `ENCRYPTION DISABLED` has `[crypto]` off and its
+    /// links are in the clear. Send it only while not listening: the wait for
+    /// the status would otherwise take an incoming CONNECTED.
+    pub async fn set_encryption(&mut self, on: bool) -> Result<(), StationError> {
+        self.encrypt = Some(on);
+        self.can_encrypt = true;
+        self.cmd(Command::Encrypt(on)).await?;
+        if !on {
+            return Ok(());
+        }
+        // An earlier status can still be on its way: one READY settles it. A
+        // modem that says nothing is left unknown, which holds the link.
+        let mut wait = Duration::from_secs(5);
+        let status = |e: &ControlEvent| matches!(e, ControlEvent::Encryption { .. });
+        loop {
+            match self.wait_for("the encryption status", wait, status).await {
+                Ok(ControlEvent::Encryption { ready: true }) => {
+                    self.can_encrypt = true;
+                    return Ok(());
+                }
+                Ok(_) => {
+                    self.can_encrypt = false;
+                    wait = Duration::from_secs(1);
+                }
+                Err(StationError::Timeout(_)) => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// The switch as Mercury was last told it (`None`: never).
+    pub fn encryption(&self) -> Option<bool> {
+        self.encrypt
+    }
+
+    /// Where a link starts, before Mercury says what it is.
+    fn link_state(&self) -> LinkState {
+        if self.hold_next_link {
+            return LinkState::HeldClear;
+        }
+        match self.encrypt {
+            Some(true) if self.can_encrypt => LinkState::Unknown,
+            Some(true) => LinkState::HeldClear,
+            _ => LinkState::Plain,
+        }
+    }
+
     fn connect_info(&self, ev: ControlEvent) -> Result<ConnectInfo, StationError> {
         let ControlEvent::Connected { source, dest, bandwidth } = ev else { unreachable!() };
         let local = self.cfg.callsign.as_str();
@@ -631,6 +690,7 @@ impl Station {
     ) -> SessionEnd {
         let generation = self.generation();
         let scfg = SessionConfig {
+            link: self.link_state(),
             local_call: self.cfg.callsign.as_str().into(),
             peer_call: info.peer.clone(),
             generation,
@@ -673,6 +733,7 @@ impl Station {
                             }
                             AdapterEvent::Control(ControlEvent::Buffer(n)) => { let _ = sig_tx.send(ModemSignal::Buffer(*n)).await; }
                             AdapterEvent::Control(ControlEvent::Disconnected) => { let _ = sig_tx.send(ModemSignal::Disconnected).await; break }
+                            AdapterEvent::Control(ControlEvent::LinkSecurity { encrypted }) => { let _ = sig_tx.send(ModemSignal::LinkSecurity(*encrypted)).await; }
                             AdapterEvent::ControlClosed | AdapterEvent::ControlFault(_) => { let _ = sig_tx.send(ModemSignal::ControlLost).await; break }
                             _ => {}
                         }

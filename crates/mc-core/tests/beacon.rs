@@ -350,6 +350,21 @@ mod service {
         (t - chrono::Utc::now()).num_milliseconds() as f64 / 60_000.0
     }
 
+    /// Ready is reported before Mercury has answered LISTEN ON: a call made in
+    /// between must not be shown as listening when that answer arrives.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_late_listening_report_does_not_hide_a_call() {
+        let net = FakeNet::start().await;
+        net.set_unanswered_calls(true);
+        net.set_listen_delay(Duration::from_millis(300));
+        let dir = tempfile::tempdir().unwrap();
+        let (h, mut rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
+        done(&h, AppCommand::Call { peer: "ZS6PEER".into() }).await;
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        done(&h, AppCommand::CancelCall).await;
+        state(&mut rx, ModemState::Listening).await;
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn beacons_off_by_default() {
         let net = FakeNet::start().await;
