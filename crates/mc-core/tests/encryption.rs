@@ -299,3 +299,45 @@ async fn a_portable_callsign_gets_no_key() {
     assert!(matches!(&err, AppError::Refused { reason: "encryption.refused.callsign", .. }), "{err:?}");
     assert!(!out.exists());
 }
+
+/// Where a profile's modem holds its copy of a trusted station's key.
+fn peer_copy(dir: &Path, id: &str, call: &str) -> std::path::PathBuf {
+    dir.join("stations").join(id).join("mercury").join("crypto").join("peers").join(format!("{call}.pub"))
+}
+
+/// Mercury trusts whatever is in its folder: removing a station must empty
+/// every profile's folder of it, not only the selected one's.
+#[tokio::test(flavor = "multi_thread")]
+async fn removing_a_trusted_station_takes_its_key_from_every_modem_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, first) = builtin(dir.path(), "ZS6ABC").await;
+    add_trusted(&h, &pub_file(dir.path(), "peer.pub", 1), "ZS6XYZ", false).await.unwrap();
+    assert!(peer_copy(dir.path(), &first, "ZS6XYZ").exists());
+    add(&h, StationProfile::new_builtin("ZS6DEF")).await;
+    h.call(AppCommand::RemoveTrustedStation { callsign: "ZS6XYZ".into() }).await.unwrap();
+    assert!(!peer_copy(dir.path(), &first, "ZS6XYZ").exists(), "the other profile's modem still trusts it");
+}
+
+/// A copy that cannot be removed is still trusted: say so and keep the station
+/// listed, so removing it can be tried again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_the_modem_folder_keeps_is_not_reported_as_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, id) = builtin(dir.path(), "ZS6ABC").await;
+    let old = pub_file(dir.path(), "peer.pub", 1);
+    add_trusted(&h, &old, "ZS6XYZ", false).await.unwrap();
+    // A folder with something in it cannot be removed as a file, on any OS.
+    let copy = peer_copy(dir.path(), &id, "ZS6XYZ");
+    std::fs::remove_file(&copy).unwrap();
+    std::fs::create_dir_all(copy.join("stuck")).unwrap();
+
+    h.call(AppCommand::RemoveTrustedStation { callsign: "ZS6XYZ".into() }).await.unwrap_err();
+    assert_eq!(snapshot(&h).await.encryption.trusted.len(), 1, "it was dropped from the list");
+    let new = pub_file(dir.path(), "new.pub", 2);
+    add_trusted(&h, &new, "ZS6XYZ", true).await.unwrap_err();
+    assert_eq!(snapshot(&h).await.encryption.trusted[0].fingerprint, keys::fingerprint(&[1; 32]), "replaced anyway");
+
+    std::fs::remove_dir_all(&copy).unwrap();
+    h.call(AppCommand::RemoveTrustedStation { callsign: "ZS6XYZ".into() }).await.unwrap();
+    assert!(snapshot(&h).await.encryption.trusted.is_empty());
+}

@@ -37,6 +37,10 @@ fn failed(what: &str, e: std::io::Error) -> AppError {
     AppError::Conflict { message: format!("could not {what}: {e}") }
 }
 
+fn revoke(root: &Path, call: &str) -> Result<(), AppError> {
+    encryption::revoke_peer(root, call).map_err(|e| failed(&format!("take {call}'s key away from the modem"), e))
+}
+
 /// Keys are set up in the app only for a modem the app configures.
 fn keys_here(p: &StationProfile) -> bool {
     matches!(p.modem, ModemTarget::BuiltIn { .. } | ModemTarget::Simulator)
@@ -277,6 +281,7 @@ impl App {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(failed("read the trusted list", e)),
             _ => {}
         }
+        revoke(&root, &call)?;
         std::fs::create_dir_all(encryption::trusted_dir(&root))
             .and_then(|()| std::fs::write(&file, key))
             .map_err(|e| failed("save the trusted station", e))?;
@@ -286,7 +291,13 @@ impl App {
 
     pub(super) fn remove_trusted_station(&mut self, call: &str) -> Result<CommandOk, AppError> {
         let call = callsign(call)?;
-        match std::fs::remove_file(encryption::trusted_file(&self.data_folder()?, &call)) {
+        let root = self.data_folder()?;
+        let file = encryption::trusted_file(&root, &call);
+        if !file.exists() {
+            return Err(AppError::NotFound { id: call });
+        }
+        revoke(&root, &call)?;
+        match std::fs::remove_file(file) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(AppError::NotFound { id: call }),
             Err(e) => Err(failed("remove the trusted station", e)),
             Ok(()) => {

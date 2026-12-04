@@ -94,6 +94,26 @@ pub fn sync_peers(stations: &Path, profile_id: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Take a station's key out of every profile's `peers_dir`. Mercury trusts what
+/// is there, so this comes before the trusted list changes: if a copy stays,
+/// the list still names the station and the operator can try again.
+pub fn revoke_peer(stations: &Path, file_callsign: &str) -> io::Result<()> {
+    let profiles = match std::fs::read_dir(stations) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        other => other?,
+    };
+    let mut failed = Ok(());
+    for profile in profiles {
+        let peers = profile?.path().join("mercury").join("crypto").join("peers");
+        match std::fs::remove_file(peers.join(format!("{file_callsign}.pub"))) {
+            // A file among the station folders has no folder under it.
+            Err(e) if !matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => failed = Err(e),
+            _ => {}
+        }
+    }
+    failed
+}
+
 /// The trusted stations' public keys, one `<CALLSIGN>.pub` each.
 pub fn trusted_dir(stations: &Path) -> PathBuf {
     stations.join("trusted")
