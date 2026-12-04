@@ -199,6 +199,9 @@ pub enum ReportKind {
     File(SessionEvent),
     /// The running session's link state changed.
     Security(LinkState),
+    /// A call the actor sent has reached the task: the states it reports from
+    /// here on were decided knowing about it.
+    CallTaken,
     /// The simulator's fake rigctld listens here (M3b).
     SimRig(std::net::SocketAddr),
     /// Where to send commands for this modem's telemetry client (M3b: the
@@ -324,6 +327,9 @@ async fn cut_short(cmds: &mut mpsc::Receiver<ModemCmd>, abortable: bool, r: &Rep
             Some(ModemCmd::Shutdown) | None => return Cut::Stop,
             Some(ModemCmd::Abort) if abortable => return Cut::Abort,
             Some(other) => {
+                if matches!(other, ModemCmd::Call(_)) {
+                    r.send(ReportKind::CallTaken).await;
+                }
                 if !refuse_broadcast(r, &other, why).await {
                     tracing::debug!(?other, "ignored while the modem is busy")
                 }
@@ -1136,11 +1142,13 @@ async fn serve(
             }
             Idle::Cmd(Some(ModemCmd::Call(peer))) if refused.is_some() => {
                 let why = refused.clone().unwrap_or_default();
+                r.send(ReportKind::CallTaken).await;
                 r.call_failed(peer.as_str(), why).await;
                 After::Idle(None)
             }
             Idle::Cmd(Some(ModemCmd::Call(peer))) => {
                 // The actor has already reported Calling.
+                r.send(ReportKind::CallTaken).await;
                 let res = tokio::select! {
                     res = st.call(&peer, CALL_TIMEOUT) => Calling::Answered(res),
                     c = call_interrupted(&mut cmds, r) => c,

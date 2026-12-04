@@ -230,6 +230,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         events: events.clone(),
         modem: ModemState::Unavailable,
         modem_detail: None,
+        call_unseen: false,
         builtin_detail: None,
         builtin_audio: None,
         rigctld_why: None,
@@ -425,6 +426,9 @@ struct App {
     events: broadcast::Sender<EventEnvelope>,
     modem: ModemState,
     modem_detail: Option<String>,
+    /// A call has been answered with `Calling` and the modem task has not
+    /// reported taking it: an idle state it reports meanwhile is out of date.
+    call_unseen: bool,
     /// The built-in modem's own state (M5), as last reported.
     builtin_detail: Option<ModemDetail>,
     /// The running built-in Mercury's "sound card chosen" flag, shared with its task.
@@ -615,6 +619,7 @@ impl App {
                 }
                 // Answered at once: a second call is refused from here on.
                 self.set_modem(ModemState::Calling, Some(peer.as_str().to_string()));
+                self.call_unseen = true;
                 Ok(CommandOk::Done)
             }
             AppCommand::CancelCall => {
@@ -1636,12 +1641,26 @@ impl App {
         self.show_receive_only(self.receive_only_shown.0);
     }
 
+    /// A modem state from the task. Ready or Listening decided before the task
+    /// had seen a call must not replace `Calling`; it only says what Mercury
+    /// does about incoming calls.
+    fn reported_state(&mut self, state: ModemState, detail: Option<String>) {
+        if self.call_unseen && matches!(state, ModemState::Ready | ModemState::Listening) {
+            self.mercury_listening = state == ModemState::Listening;
+            self.held_call_returns_to(state);
+            return;
+        }
+        self.call_unseen = false;
+        self.set_modem(state, detail);
+    }
+
     /// Stop whatever modem task runs, then start the selected one. Never
     /// waits for the modem: it reports back through `on_report`.
     fn switch_modem(&mut self, target: Option<StationProfile>) {
         // The old task is told to stop; the new one waits for it to let go
         // (ModemOptions::slot).
         self.task = None;
+        self.call_unseen = false;
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
         self.broadcast_abort = None;
@@ -1767,7 +1786,8 @@ impl App {
             return;
         }
         match report.kind {
-            ReportKind::State { state, detail } => self.set_modem(state, detail),
+            ReportKind::State { state, detail } => self.reported_state(state, detail),
+            ReportKind::CallTaken => self.call_unseen = false,
             ReportKind::Session(session) => {
                 let now = tokio::time::Instant::now();
                 // A new session id is a new session: one draft each.

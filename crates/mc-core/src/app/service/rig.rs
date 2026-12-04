@@ -923,9 +923,17 @@ impl App {
         true
     }
 
+    /// The idle state a held call goes back to if it is not made.
+    pub(super) fn held_call_returns_to(&mut self, state: ModemState) {
+        if let Some(h) = &mut self.rig.held_call {
+            h.before = state;
+        }
+    }
+
     /// Cancel a held call (CancelCall or Abort before it went out).
     pub(super) fn cancel_held_call(&mut self) -> bool {
         let Some(h) = self.rig.held_call.take() else { return false };
+        self.call_unseen = false;
         self.set_modem(h.before, None);
         true
     }
@@ -939,6 +947,7 @@ impl App {
             return; // the state moved on (a fault, a new selection)
         }
         if let Some(why) = failed {
+            self.call_unseen = false;
             self.set_modem(h.before, None);
             let reason = format!("the rig did not confirm the change ({why}); call again");
             let line = self.discovery.note("rig", format!("call to {} not made: {reason}", h.peer.as_str()));
@@ -947,6 +956,7 @@ impl App {
             return;
         }
         if self.command_modem(ModemCmd::Call(h.peer.clone())).is_err() {
+            self.call_unseen = false;
             self.set_modem(h.before, None);
             self.emit(AppEvent::CallFailed {
                 peer: h.peer.as_str().to_string(),

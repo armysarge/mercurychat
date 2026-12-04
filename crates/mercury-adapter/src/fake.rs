@@ -85,6 +85,8 @@ struct Shared {
     hold_from: [bool; 2],
     /// A CONNECT nobody answers stays pending (Mercury keeps retrying).
     unanswered_calls: bool,
+    /// How long `LISTEN ON` takes to be answered.
+    listen_delay: Duration,
     /// DISCONNECT is acknowledged but the link stays up until `drop_link`.
     hold_disconnect: bool,
     held: Vec<(usize, Vec<u8>)>,
@@ -241,6 +243,11 @@ impl FakeNet {
     /// Calls to an unreachable station stay pending instead of failing.
     pub fn set_unanswered_calls(&self, on: bool) {
         self.shared.lock().unwrap().unanswered_calls = on;
+    }
+
+    /// `LISTEN ON` is answered only after `delay`.
+    pub fn set_listen_delay(&self, delay: Duration) {
+        self.shared.lock().unwrap().listen_delay = delay;
     }
 
     /// A DISCONNECT is answered OK but does not end the link (until `drop_link`).
@@ -535,6 +542,13 @@ fn session_keys(st: &[Station; 2], i: usize, a: &str, b: &str) -> SessionKeys {
 
 async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
     let words: Vec<&str> = line.split_whitespace().collect();
+    if words.as_slice() == ["LISTEN", "ON"] {
+        let delay = net.shared.lock().unwrap().listen_delay;
+        // Not even a zero sleep: tests with a paused clock would wait on it.
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+    }
     let mut s = net.shared.lock().unwrap();
     s.log.push(format!("{}> {line}", ["A", "B"][i]));
     match words.as_slice() {
