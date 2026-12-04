@@ -273,3 +273,29 @@ async fn the_callsign_a_key_was_shared_under_is_remembered() {
     h.call(AppCommand::DeleteStationKey).await.unwrap();
     assert_eq!(snapshot(&h).await.encryption.shared_as, None);
 }
+
+/// Mercury finds a peer's key by file name, which cannot hold "/": a key for
+/// such a callsign could never be used, so none is made or shared.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_portable_callsign_gets_no_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, id) = builtin(dir.path(), "ZS6ABC").await;
+    let mut portable = StationProfile::new_builtin("ZS6ABC/P");
+    portable.id = id.clone();
+    h.call(AppCommand::SaveProfile { profile: portable.clone() }).await.unwrap();
+    h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    let err = h.call(AppCommand::CreateStationKey).await.unwrap_err();
+    assert!(matches!(&err, AppError::Refused { reason: "encryption.refused.callsign", .. }), "{err:?}");
+    assert!(!snapshot(&h).await.encryption.has_key);
+
+    // A key made before the callsign became portable stays, but is not shared.
+    let mut home = portable.clone();
+    home.callsign = "ZS6ABC".into();
+    h.call(AppCommand::SaveProfile { profile: home }).await.unwrap();
+    create_key(&h).await;
+    h.call(AppCommand::SaveProfile { profile: portable }).await.unwrap();
+    let out = dir.path().join("ZS6ABC-P.pub");
+    let err = h.call(AppCommand::ExportPublicKey { path: out.to_string_lossy().into_owned() }).await.unwrap_err();
+    assert!(matches!(&err, AppError::Refused { reason: "encryption.refused.callsign", .. }), "{err:?}");
+    assert!(!out.exists());
+}

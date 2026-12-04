@@ -1606,7 +1606,7 @@
       "shareHint": "Remettez le fichier enregistré à chaque station avec laquelle vous voulez une liaison chiffrée, et comparez l'empreinte avec elle.",
       "saved": "Clé publique enregistrée dans {path}",
       "sharedUnder": "Vous avez partagé cette clé sous {old}. Vos contacts ont de nouveau besoin du fichier sous {callsign}.",
-      "slash": "Les clés sont trouvées par nom de fichier, qui ne peut pas contenir « / » : les autres stations ne peuvent pas faire confiance à cet indicatif.",
+      "slash": "Les clés sont trouvées par nom de fichier, qui ne peut pas contenir « / » : une station avec « / » dans son indicatif ne peut pas utiliser le chiffrement.",
       "delete": "Supprimer la clé…",
       "deleteWarning": "La clé privée est supprimée définitivement. Vos contacts auront besoin du fichier d'une nouvelle clé.",
       "deleteConfirm": "Supprimer la clé"
@@ -1633,7 +1633,8 @@
       "noKey": "Cette station n'a pas de clé utilisable. Supprimez un fichier de clé endommagé, puis créez une nouvelle clé.",
       "exists": "Cet indicatif est déjà de confiance avec une autre clé. Choisissez de nouveau le fichier.",
       "busy": "Terminez l'appel ou la session avant de changer l'interrupteur.",
-      "notHeld": "Aucune liaison non chiffrée n'attend votre décision."
+      "notHeld": "Aucune liaison non chiffrée n'attend votre décision.",
+      "callsign": "Un indicatif avec « / » ne peut pas utiliser le chiffrement : les clés sont trouvées par nom de fichier."
     },
     "switch": {
       "aria": "Chiffrement",

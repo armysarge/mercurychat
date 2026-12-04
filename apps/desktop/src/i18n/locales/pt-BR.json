@@ -1606,7 +1606,7 @@
       "shareHint": "Entregue o arquivo salvo a cada estação com a qual quiser um enlace criptografado e compare a impressão digital com ela.",
       "saved": "Chave pública salva em {path}",
       "sharedUnder": "Você compartilhou esta chave como {old}. Os contatos precisam do arquivo novamente como {callsign}.",
-      "slash": "As chaves são encontradas pelo nome do arquivo, que não aceita \"/\": outras estações não podem confiar neste indicativo.",
+      "slash": "As chaves são encontradas pelo nome do arquivo, que não aceita \"/\": uma estação com \"/\" no indicativo não pode usar criptografia.",
       "delete": "Excluir chave…",
       "deleteWarning": "A chave privada é removida em definitivo. Os contatos vão precisar do arquivo de uma nova chave.",
       "deleteConfirm": "Excluir a chave"
@@ -1633,7 +1633,8 @@
       "noKey": "Esta estação não tem uma chave utilizável. Exclua um arquivo de chave danificado e crie uma nova.",
       "exists": "Esse indicativo já é confiável com outra chave. Escolha o arquivo novamente.",
       "busy": "Encerre a chamada ou a sessão antes de mudar a chave liga/desliga.",
-      "notHeld": "Não há enlace sem criptografia aguardando você."
+      "notHeld": "Não há enlace sem criptografia aguardando você.",
+      "callsign": "Um indicativo com \"/\" não pode usar criptografia: as chaves são encontradas pelo nome do arquivo."
     },
     "switch": {
       "aria": "Criptografia",

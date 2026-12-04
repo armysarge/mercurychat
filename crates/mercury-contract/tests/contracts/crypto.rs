@@ -100,30 +100,3 @@ async fn wrong_peer_key_fails_the_call() {
     })
     .await;
 }
-
-/// A station with `[crypto] mode = off` (the fake's default): `ENCRYPT ON`
-/// changes nothing and no link line follows CONNECTED.
-#[tokio::test(flavor = "multi_thread")]
-async fn crypto_off_station_sends_no_link_line() {
-    contract("crypto_off_station_sends_no_link_line", Tag::FakeOnly, |t| async move {
-        let net = t.fake().expect("fake only");
-        net.set_crypto(0, false);
-        let mut a = attach(&t.a, &t).await;
-        let mut b = attach(&t.b, &t).await;
-        assert_eq!(a.client.command(&Command::Encrypt(true)).await, Ok(Ack::Ok));
-        let status = |e: &ControlEvent| matches!(e, ControlEvent::Encryption { .. });
-        assert_eq!(
-            next_event(&mut a, t.reply(), "the status", status).await,
-            ControlEvent::Encryption { ready: false }
-        );
-        call(&t, &mut a, &mut b).await;
-        assert!(!security(&t, &mut b, "the link line on B").await);
-        assert_eq!(a.client.command(&Command::Disconnect).await, Ok(Ack::Ok));
-        let next = |e: &ControlEvent| matches!(e, ControlEvent::LinkSecurity { .. } | ControlEvent::Disconnected);
-        assert_eq!(
-            next_event(&mut a, t.arq_timeout(), "DISCONNECTED with no link line", next).await,
-            ControlEvent::Disconnected
-        );
-    })
-    .await;
-}

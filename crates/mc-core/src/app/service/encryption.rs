@@ -17,6 +17,18 @@ fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::Refused { reason, message: message.into() }
 }
 
+/// Mercury finds a peer's key by file name, so a callsign no file can be named
+/// after (one with "/") has no use for a key.
+fn require_key_callsign(p: &StationProfile) -> Result<(), AppError> {
+    match keys::file_callsign(&p.callsign) {
+        Ok(_) => Ok(()),
+        Err(_) => Err(refused(
+            "encryption.refused.callsign",
+            format!("{} cannot use encryption: Mercury finds keys by file name", p.callsign),
+        )),
+    }
+}
+
 fn invalid(field: &str, message: impl Into<String>) -> AppError {
     AppError::Validation { errors: chat::field(field, message.into()) }
 }
@@ -136,6 +148,7 @@ impl App {
     pub(super) fn create_station_key(&mut self) -> Result<CommandOk, AppError> {
         let (p, file) = self.own_key_file()?;
         self.require_notice(&p.id)?;
+        require_key_callsign(&p)?;
         self.require_idle_for_key(&p)?;
         let (private, _) = keys::generate();
         match encryption::write_private_key(&file, &private) {
@@ -164,11 +177,12 @@ impl App {
 
     pub(super) fn export_public_key(&mut self, path: &str) -> Result<CommandOk, AppError> {
         let public = self.own_public_key()?;
+        let p = self.encryption_profile()?;
+        require_key_callsign(&p)?;
         if !Path::new(path).is_absolute() {
             return Err(invalid("path", "choose where to save the file"));
         }
         std::fs::write(path, public).map_err(|e| failed("save the public key", e))?;
-        let p = self.encryption_profile()?;
         self.store.set_setting(&encryption::shared_setting(&p.id), &p.callsign).map_err(storage)?;
         Ok(CommandOk::Done)
     }

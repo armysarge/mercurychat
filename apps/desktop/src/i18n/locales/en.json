@@ -1605,7 +1605,7 @@
       "shareHint": "Give the saved file to each station you want an encrypted link with, and compare the fingerprint with them.",
       "saved": "Public key saved to {path}",
       "sharedUnder": "You shared this key as {old}. Contacts need the file again under {callsign}.",
-      "slash": "Keys are found by file name, which cannot hold \"/\": other stations cannot trust this callsign.",
+      "slash": "Keys are found by file name, which cannot hold \"/\": a station with \"/\" in its callsign cannot use encryption.",
       "delete": "Delete key…",
       "deleteWarning": "The private key is removed for good. Contacts will need the file of a new key.",
       "deleteConfirm": "Delete the key"
@@ -1632,7 +1632,8 @@
       "noKey": "This station has no usable key. Delete a damaged key file, then create a new key.",
       "exists": "That callsign is already trusted with another key. Choose the file again.",
       "busy": "End the call or session before changing the switch.",
-      "notHeld": "There is no unencrypted link waiting for you."
+      "notHeld": "There is no unencrypted link waiting for you.",
+      "callsign": "A callsign with \"/\" cannot use encryption: keys are found by file name."
     },
     "switch": {
       "aria": "Encryption",

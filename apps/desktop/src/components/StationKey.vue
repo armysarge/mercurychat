@@ -12,6 +12,8 @@ const { t } = useI18n();
 const state = computed(() => snapshot.value?.encryption);
 const profile = computed(() => snapshot.value?.profiles.find((p) => p.id === snapshot.value?.activeProfileId));
 const callsign = computed(() => profile.value?.callsign ?? "");
+/** No key file can be named after a callsign with "/". */
+const portable = computed(() => callsign.value.includes("/"));
 const confirming = ref(false);
 const busy = ref(false);
 const note = ref("");
@@ -55,10 +57,10 @@ const remove = () => {
       <p v-if="sharedUnderAnother(state.sharedAs, callsign)" class="warn small again" role="status">
         {{ t("encryption.key.sharedUnder", { old: state.sharedAs, callsign }) }}
       </p>
-      <p v-if="callsign.includes('/')" class="warn small">{{ t("encryption.key.slash") }}</p>
-      <p class="muted small">{{ t("encryption.key.shareHint") }}</p>
+      <p v-if="portable" class="warn small slash">{{ t("encryption.key.slash") }}</p>
+      <p v-else class="muted small">{{ t("encryption.key.shareHint") }}</p>
       <div v-if="!confirming" class="row">
-        <button type="button" class="primary share-key" :disabled="busy" @click="share">{{ t("encryption.key.share") }}</button>
+        <button v-if="!portable" type="button" class="primary share-key" :disabled="busy" @click="share">{{ t("encryption.key.share") }}</button>
         <button type="button" class="quiet delete-key" :disabled="busy" @click="confirming = true">{{ t("encryption.key.delete") }}</button>
       </div>
       <div v-else class="stack">
@@ -69,6 +71,7 @@ const remove = () => {
         </div>
       </div>
     </template>
+    <p v-else-if="portable" class="warn small slash">{{ t("encryption.key.slash") }}</p>
     <template v-else>
       <p class="muted small">{{ t("encryption.key.none") }}</p>
       <div><button type="button" class="primary create-key" :disabled="busy" @click="create">{{ t("encryption.key.create") }}</button></div>
