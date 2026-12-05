@@ -37,7 +37,7 @@ MercuryChat is an early alpha. Nothing is released yet and it has not been teste
 
 ## Before 1.0
 
-- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Still to come: setting up keys for your own Mercury, which needs commands Mercury does not have yet. Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
 - **Signed messages**, built so that field testing covers them.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -78,3 +78,4 @@ Each would need a place in the order above before work starts.
 - **UI modes:** Simple, Advanced and EmComm layouts.
 - **Link check (ping):** test that a station can be reached before starting a QSO.
 - **More languages:** at least 10 in total.
+- **Encryption keys for your own Mercury, set up from MercuryChat:** waits until Mercury can do all of it by command, whether it runs on this computer or another one. So far its development branch can show the station's public key and list, add and remove trusted stations, with adding and removing only from the same computer. Creating the station key and choosing the encryption mode are still done in Mercury ([Rhizomatica/mercury#732](https://github.com/Rhizomatica/mercury/issues/732)).
