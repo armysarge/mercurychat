@@ -1,6 +1,6 @@
 {
   "app": {
-    "alpha": "early alpha",
+    "alpha": "beta",
     "loading": "Loading…",
     "utcAria": "UTC time",
     "startFailed": "MercuryChat cannot start",

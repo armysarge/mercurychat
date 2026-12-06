@@ -1,6 +1,6 @@
 # MercuryChat roadmap
 
-MercuryChat is an early alpha. Nothing is released yet and it has not been tested on air. The dates below are targets, not promises.
+MercuryChat is in beta. It has not been tested on air. The dates below are targets, not promises.
 
 | Release | Target |
 | --- | --- |
