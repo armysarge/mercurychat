@@ -1,6 +1,6 @@
 # <img align="absmiddle" src="apps/desktop/public/mercurychat.svg" width="60" height="60" alt="MercuryChat logo" /> MercuryChat
 
-Open-source HF radio messaging for Windows and Linux, powered by the Mercury HF modem.
+Open-source radio messaging for Windows and Linux, powered by the Mercury HF modem.
 
 Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/releases).
 
