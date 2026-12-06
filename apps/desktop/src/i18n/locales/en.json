@@ -1631,6 +1631,7 @@
       "ownModem": "Keys for your own Mercury are set up in its settings.",
       "noKey": "This station has no usable key. Delete a damaged key file, then create a new key.",
       "exists": "That callsign is already trusted with another key. Choose the file again.",
+      "changed": "That key file has changed since you checked it. Choose it again and compare the fingerprint.",
       "busy": "End the call or session before changing the switch.",
       "notHeld": "There is no unencrypted link waiting for you.",
       "callsign": "A callsign with \"/\" cannot use encryption: keys are found by file name."

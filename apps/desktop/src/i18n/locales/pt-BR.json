@@ -1632,6 +1632,7 @@
       "ownModem": "As chaves do seu próprio Mercury são configuradas nos ajustes dele.",
       "noKey": "Esta estação não tem uma chave utilizável. Exclua um arquivo de chave danificado e crie uma nova.",
       "exists": "Esse indicativo já é confiável com outra chave. Escolha o arquivo novamente.",
+      "changed": "Esse arquivo de chave mudou desde que você o verificou. Escolha-o novamente e compare a impressão digital.",
       "busy": "Encerre a chamada ou a sessão antes de mudar a chave liga/desliga.",
       "notHeld": "Não há enlace sem criptografia aguardando você.",
       "callsign": "Um indicativo com \"/\" não pode usar criptografia: as chaves são encontradas pelo nome do arquivo."

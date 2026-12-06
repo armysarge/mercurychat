@@ -1632,6 +1632,7 @@
       "ownModem": "Les clés de votre propre Mercury se configurent dans ses réglages.",
       "noKey": "Cette station n'a pas de clé utilisable. Supprimez un fichier de clé endommagé, puis créez une nouvelle clé.",
       "exists": "Cet indicatif est déjà de confiance avec une autre clé. Choisissez de nouveau le fichier.",
+      "changed": "Ce fichier de clé a changé depuis votre vérification. Choisissez-le de nouveau et comparez l’empreinte.",
       "busy": "Terminez l'appel ou la session avant de changer l'interrupteur.",
       "notHeld": "Aucune liaison non chiffrée n'attend votre décision.",
       "callsign": "Un indicatif avec « / » ne peut pas utiliser le chiffrement : les clés sont trouvées par nom de fichier."
