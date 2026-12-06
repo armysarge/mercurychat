@@ -78,4 +78,6 @@ Each would need a place in the order above before work starts.
 - **UI modes:** Simple, Advanced and EmComm layouts.
 - **Link check (ping):** test that a station can be reached before starting a QSO.
 - **More languages:** at least 10 in total.
+- **VHF and UHF, including FM:** use MercuryChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
+- **Winlink:** send and receive Winlink email from MercuryChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.
 - **Encryption keys for your own Mercury, set up from MercuryChat:** waits until Mercury can do all of it by command, whether it runs on this computer or another one. So far its development branch can show the station's public key and list, add and remove trusted stations, with adding and removing only from the same computer. Creating the station key and choosing the encryption mode are still done in Mercury ([Rhizomatica/mercury#732](https://github.com/Rhizomatica/mercury/issues/732)).
