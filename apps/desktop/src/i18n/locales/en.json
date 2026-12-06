@@ -283,6 +283,8 @@
     "simulatorTitle": "Simulator",
     "simulatorBody": "A simulated Mercury in this app, with a station SIM1 that answers and echoes. No radio, no audio.",
     "callsign": "Your callsign",
+    "callsignNoCallOrCq": "With a “/” in it, Mercury can answer calls for this callsign but cannot place calls or send a CQ.",
+    "callsignNoCall": "Mercury can answer calls for a 15-character callsign but cannot place calls: a call carries 14 at most.",
     "useSimulator": "Use simulator",
     "simulatorUnavailable": "Simulator: not available in this build",
     "existingTitle": "External Mercury",

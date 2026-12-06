@@ -20,7 +20,7 @@ use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::{BroadcastAbort, BroadcastPort};
 use mercury_adapter::kiss::KissFrame;
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
-use mercury_adapter::{Callsign, Command, Endpoint, TuneArg};
+use mercury_adapter::{Callsign, Command, CommandError, Endpoint, TuneArg};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -213,19 +213,34 @@ pub enum ReportKind {
 
 /// What a failed CQFRAME means, truthfully (03 section 6): a modem that never
 /// took the command, or refused it, did not send it; one that gave no answer
-/// may have.
-fn cq_failure(e: &StationError) -> ReportKind {
+/// may have. `from`: the station's callsign, which Mercury may not be able to
+/// put in a CQ.
+fn cq_failure(e: &StationError, from: &Callsign) -> ReportKind {
     let kind = BroadcastKind::Cq;
     match e {
         StationError::ControlLost | StationError::Detached => {
             ReportKind::BroadcastRefused { kind, reason: GateRefusal::Detached.message() }
         }
-        StationError::Timeout(_) => ReportKind::BroadcastUnconfirmed {
+        StationError::Timeout(_) | StationError::Command(CommandError::Timeout) => ReportKind::BroadcastUnconfirmed {
             kind,
             note: "CQ not confirmed: no answer from the modem; it may have been sent".into(),
         },
+        StationError::Wrong(_) if !from.can_cq() => ReportKind::BroadcastRefused {
+            kind,
+            reason: format!(
+                "not sent: Mercury cannot send a CQ from {from}: a CQ carries only letters, digits and '-', at most 15 characters"
+            ),
+        },
         other => ReportKind::BroadcastRefused { kind, reason: format!("not sent: the modem refused CQ ({other})") },
     }
+}
+
+/// Why a call was refused, when it is this station's callsign: Mercury puts
+/// it in every CALL, and answers WRONG to CONNECT if it cannot.
+fn cannot_call(from: &Callsign) -> String {
+    format!(
+        "Mercury cannot place calls from {from}: a call carries only letters, digits and '-', at most 14 characters. Answering calls still works."
+    )
 }
 
 /// The actor's end of one modem task. Dropping it stops the task.
@@ -1067,6 +1082,9 @@ const NO_HELLO: &str = "the station answered but is not running MercuryChat (no 
 enum Idle {
     Cmd(Option<ModemCmd>),
     Incoming(Result<ConnectInfo, StationError>),
+    /// A command went unanswered: Mercury's state is unknown, and the client
+    /// refuses every command until the modem is attached again.
+    Reattach,
 }
 
 /// What became of a call being placed.
@@ -1124,17 +1142,30 @@ async fn serve(
     }
     let idle = |listening: bool| if listening { ModemState::Listening } else { ModemState::Ready };
     loop {
-        let step = tokio::select! {
-            c = cmds.recv() => Idle::Cmd(c),
-            res = st.wait_incoming(Duration::from_secs(3600)) => Idle::Incoming(res),
+        let step = if st.needs_reattach() {
+            Idle::Reattach
+        } else {
+            tokio::select! {
+                c = cmds.recv() => Idle::Cmd(c),
+                res = st.wait_incoming(Duration::from_secs(3600)) => Idle::Incoming(res),
+            }
         };
         let after = match step {
+            Idle::Reattach => {
+                tracing::warn!("a command went unanswered: attaching to the modem again");
+                After::Recover
+            }
             Idle::Cmd(None | Some(ModemCmd::Shutdown)) => return,
             Idle::Cmd(Some(ModemCmd::ListenChanged | ModemCmd::EncryptionChanged)) => {
+                // Unanswered: attached again at the top of the loop, not a fault.
                 if let Err(e) = sync_encryption(st, &switches, &mut listening, &mut refused).await {
+                    if st.needs_reattach() {
+                        continue;
+                    }
                     return r.fault(e).await;
                 }
                 match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
+                    _ if st.needs_reattach() => {}
                     Ok(detail) => r.state(idle(listening), detail.or_else(|| not_answering(&refused))).await,
                     Err(e) => return r.fault(e).await,
                 }
@@ -1187,6 +1218,10 @@ async fn serve(
                             StationError::Timeout(_) => {
                                 format!("{} did not answer within {} s", peer.as_str(), CALL_TIMEOUT.as_secs())
                             }
+                            StationError::Command(CommandError::Timeout | CommandError::NeedsReconcile) => {
+                                "the modem did not answer the call command; attaching to it again".into()
+                            }
+                            StationError::Wrong(_) if !st.cfg.callsign.can_call() => cannot_call(&st.cfg.callsign),
                             other => other.to_string(),
                         };
                         if keys {
@@ -1207,7 +1242,7 @@ async fn serve(
                     if lost {
                         tracing::warn!("modem control lost sending CQ: {e}");
                     }
-                    r.send(cq_failure(&e)).await;
+                    r.send(cq_failure(&e, &st.cfg.callsign)).await;
                     if lost {
                         After::Recover
                     } else {
@@ -1282,14 +1317,24 @@ async fn serve(
                 After::Recover
             }
         };
+        // Never reconcile through a client that refuses every command.
+        let after = match after {
+            After::Idle(_) if st.needs_reattach() => After::Recover,
+            other => other,
+        };
         match after {
             After::Stop => return,
             After::Idle(detail) => {
                 // The switch may have changed as a link was coming up.
+                // Unanswered: attached again at the top of the loop, not a fault.
                 if let Err(e) = sync_encryption(st, &switches, &mut listening, &mut refused).await {
+                    if st.needs_reattach() {
+                        continue;
+                    }
                     return r.fault(e).await;
                 }
                 match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
+                    _ if st.needs_reattach() => {}
                     Ok(extra) => r.state(idle(listening), extra.or(detail).or_else(|| not_answering(&refused))).await,
                     Err(e) => return r.fault(e).await,
                 }
@@ -1695,27 +1740,65 @@ async fn link(
 mod tests {
     use super::*;
 
+    fn call(s: &str) -> Callsign {
+        Callsign::parse(s).unwrap()
+    }
+
     #[test]
     fn a_cq_that_timed_out_may_have_gone_out_so_it_is_not_refused() {
-        match cq_failure(&StationError::Timeout("OK")) {
-            ReportKind::BroadcastUnconfirmed { kind, note } => {
-                assert_eq!(kind, BroadcastKind::Cq);
-                assert!(note.contains("may have been sent"), "{note}");
+        // `Station::cq` times out as the client's Timeout (its `cmd`).
+        for e in [StationError::Command(CommandError::Timeout), StationError::Timeout("OK")] {
+            match cq_failure(&e, &call("ZS6ABC")) {
+                ReportKind::BroadcastUnconfirmed { kind, note } => {
+                    assert_eq!(kind, BroadcastKind::Cq);
+                    assert!(note.contains("may have been sent"), "{note}");
+                }
+                other => panic!("{e:?}: a CQ with no answer is not Refused: {other:?}"),
             }
-            other => panic!("a CQ with no answer is not Refused: {other:?}"),
         }
     }
 
     #[test]
     fn a_cq_the_modem_never_took_or_refused_is_refused() {
-        for e in [StationError::Detached, StationError::ControlLost, StationError::Wrong("CQFRAME".into())] {
-            match cq_failure(&e) {
+        for e in [
+            StationError::Detached,
+            StationError::ControlLost,
+            StationError::Wrong("CQFRAME".into()),
+            // Never written: an earlier command went unanswered.
+            StationError::Command(CommandError::NeedsReconcile),
+        ] {
+            match cq_failure(&e, &call("ZS6ABC")) {
                 ReportKind::BroadcastRefused { kind, reason } => {
                     assert_eq!(kind, BroadcastKind::Cq);
                     assert!(reason.starts_with("not sent: "), "{reason}");
+                    assert!(!reason.contains("cannot send a CQ from"), "{reason}");
                 }
                 other => panic!("{e:?}: {other:?}"),
             }
         }
+    }
+
+    /// Mercury answers CQFRAME with WRONG for a source it cannot code (a '/'):
+    /// the operator is told why, not "the modem refused CQ".
+    #[test]
+    fn a_cq_refused_for_the_callsign_says_so() {
+        match cq_failure(&StationError::Wrong("CQFRAME ZS6ABC/P 2300".into()), &call("ZS6ABC/P")) {
+            ReportKind::BroadcastRefused { reason, .. } => {
+                assert!(reason.starts_with("not sent: Mercury cannot send a CQ from ZS6ABC/P"), "{reason}");
+            }
+            other => panic!("{other:?}"),
+        }
+        // 15 characters fit a CQ: a WRONG then is not the callsign's doing.
+        match cq_failure(&StationError::Wrong("CQFRAME".into()), &call("ABCDEFGHIJKLMNO")) {
+            ReportKind::BroadcastRefused { reason, .. } => assert!(reason.contains("the modem refused CQ"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_call_refused_for_the_callsign_says_answering_still_works() {
+        let why = cannot_call(&call("ZS6ABC/P"));
+        assert!(why.starts_with("Mercury cannot place calls from ZS6ABC/P"), "{why}");
+        assert!(why.contains("Answering calls still works"), "{why}");
     }
 }

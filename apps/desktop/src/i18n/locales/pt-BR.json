@@ -284,6 +284,8 @@
     "simulatorTitle": "Simulador",
     "simulatorBody": "Um Mercury simulado dentro deste aplicativo, com uma estação SIM1 que responde e devolve suas mensagens. Sem rádio e sem áudio.",
     "callsign": "Seu indicativo",
+    "callsignNoCallOrCq": "Com uma “/”, o Mercury pode atender chamadas para este indicativo, mas não pode fazer chamadas nem enviar CQ.",
+    "callsignNoCall": "O Mercury pode atender chamadas para um indicativo de 15 caracteres, mas não pode fazer chamadas: uma chamada leva no máximo 14.",
     "useSimulator": "Usar o simulador",
     "simulatorUnavailable": "Simulador: indisponível nesta versão",
     "existingTitle": "Mercury externo",

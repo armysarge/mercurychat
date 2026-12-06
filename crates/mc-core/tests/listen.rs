@@ -5,7 +5,8 @@
 //! command log shows exactly what reached the modem.
 
 use mc_core::app::{
-    spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, CommandOk, EventEnvelope, ModemState,
+    spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, BroadcastKind, BroadcastOutcome, CommandOk,
+    EventEnvelope, ModemState,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_core::station::{Station, StationConfig};
@@ -118,6 +119,39 @@ async fn recovery_resumes_listening() {
     assert!(net.listening(0));
 }
 
+/// A command Mercury takes and never answers leaves Mercury's state unknown,
+/// and the client refuses every later command until it is attached again.
+/// The modem re-attaches at once (before, it stayed up refusing calls and CQs
+/// until the connection happened to close). The CQ may have gone out, so it
+/// is not reported as refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unanswered_command_re_attaches_the_modem() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
+    let mut rx = select(&h, existing(net.a_base)).await;
+    until(&mut rx, ModemState::Listening).await;
+    net.set_unanswered(0, Some("CQFRAME"));
+    assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
+    let (mut cq, mut recovering) = (None, false);
+    loop {
+        let ev = tokio::time::timeout(Duration::from_secs(60), rx.recv()).await.expect("events").unwrap();
+        match ev.event {
+            AppEvent::Broadcast { kind: BroadcastKind::Cq, outcome } => cq = Some(outcome),
+            AppEvent::ModemState { state: ModemState::Recovering, .. } => {
+                recovering = true;
+                net.set_unanswered(0, None);
+            }
+            AppEvent::ModemState { state: ModemState::Listening, .. } if recovering => break,
+            AppEvent::ModemState { state: ModemState::Faulted, detail } => panic!("faulted: {detail:?}"),
+            _ => {}
+        }
+    }
+    assert_eq!(listen_ons(&net), 2, "attached again, and answering calls");
+    let cq = cq.expect("the CQ's outcome");
+    assert!(!matches!(cq, BroadcastOutcome::Refused { .. }), "it may have gone out: {cq:?}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn receive_only_profile_never_sends_listen_on() {
     let dir = tempfile::tempdir().unwrap();
@@ -218,6 +252,28 @@ async fn receive_only_mid_session_waits_for_the_session_to_end() {
     assert_eq!((s.modem, s.listening, s.session), (ModemState::Ready, false, None));
     assert!(s.receive_only && !s.receive_only_pending);
     peer_task.abort();
+}
+
+/// A DISCONNECT Mercury never answers would leave the link up, the client
+/// refusing every later command (ABORT too). The sockets are dropped instead,
+/// and the recovery's ABORT ends the link on both sides.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unanswered_hang_up_still_ends_the_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
+    let mut rx = select(&h, existing(net.a_base)).await;
+    until(&mut rx, ModemState::Listening).await;
+    let peer_task = connected(&net, dir.path(), &h, &mut rx).await;
+
+    net.set_unanswered(0, Some("DISCONNECT"));
+    h.call(AppCommand::Disconnect).await.unwrap();
+    until(&mut rx, ModemState::Recovering).await;
+    until(&mut rx, ModemState::Listening).await;
+    assert!(!net.session_up(), "the link ended");
+    let peer_end = tokio::time::timeout(Duration::from_secs(10), peer_task).await;
+    assert!(peer_end.is_ok(), "the peer's session ended");
+    assert_eq!(snapshot(&h).await.session, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]

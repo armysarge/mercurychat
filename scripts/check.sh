@@ -40,6 +40,8 @@ node --test apps/desktop/scripts/heardRun.test.mjs
 node --test apps/desktop/scripts/maidenhead.test.mjs
 node --test apps/desktop/scripts/trustedForm.test.mjs
 node --test apps/desktop/scripts/linkSecurity.test.mjs
+# Callsigns Mercury cannot place calls or send a CQ from (callsignLimit.ts).
+node --test apps/desktop/scripts/callsignLimit.test.mjs
 # Quick messages first in the composer's macro menu (quick.ts).
 node --test apps/desktop/scripts/quick.test.mjs
 node --test apps/desktop/scripts/transfers.test.mjs

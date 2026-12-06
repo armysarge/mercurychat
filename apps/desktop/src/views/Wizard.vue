@@ -19,6 +19,7 @@ import RigSettings from "../components/RigSettings.vue";
 import Switch from "../components/Switch.vue";
 import Waterfall from "../components/Waterfall.vue";
 import { builtin, settingsTabRequest } from "../builtin";
+import { callsignLimit } from "../callsignLimit";
 import { app, setPskReporter, snapshot } from "../store";
 import { back, canSkip, next, skip, stepsFor, type WizardPath } from "../wizard";
 import { saveWizard, wizard } from "../wizardState";
@@ -60,6 +61,8 @@ const st = ref({
   grid: state.value.station?.grid ?? draft.value?.grid ?? "",
 });
 const stErrors = ref<Record<string, string>>({});
+// A callsign Mercury cannot place calls (or send a CQ) from: said as it is typed.
+const stLimit = computed(() => callsignLimit(st.value.callsign));
 async function stationNext() {
   stErrors.value = {};
   const station = { callsign: st.value.callsign.trim(), name: st.value.name.trim() || null, grid: st.value.grid.trim() || null };
@@ -219,6 +222,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <form class="fields" @submit.prevent="stationNext">
           <label>{{ t("profile.callsign") }} <input v-model="st.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
           <span v-if="stErrors.callsign" class="field-error">{{ stErrors.callsign }}</span>
+          <span v-else-if="stLimit" class="warn small callsign-limit">{{ t(stLimit) }}</span>
           <label>{{ t("wizard.station.name") }} <input v-model="st.name" name="name" maxlength="64" autocomplete="off" /></label>
           <span v-if="stErrors.name" class="field-error">{{ stErrors.name }}</span>
           <label>{{ t("wizard.station.grid") }} <input v-model="st.grid" name="grid" class="mono" maxlength="8" autocomplete="off" spellcheck="false" /></label>

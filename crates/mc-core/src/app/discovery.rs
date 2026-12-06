@@ -648,7 +648,13 @@ impl Discovery {
             }
             Observation::Ptt(on) => vec![self.note("ptt", if on { "PTT on" } else { "PTT off" })],
             Observation::Busy(on) => vec![self.note("busy", if on { "channel busy" } else { "channel clear" })],
-            Observation::Pending => vec![self.note("pending", "modem pending: a transmission is queued")],
+            // TNC.md PENDING: Mercury holds the channel (a decoder locked on
+            // a frame while listening, a CQ keying, or a link's teardown or
+            // linger); nothing of ours is queued.
+            Observation::Pending => {
+                vec![self
+                    .note("pending", "modem pending: a call may be coming in, a CQ is going out, or a link is ending")]
+            }
             Observation::CancelPending => vec![self.note("pending", "modem pending cleared")],
             Observation::Buffer(n) if self.buffer != Some(n) => {
                 self.buffer = Some(n);

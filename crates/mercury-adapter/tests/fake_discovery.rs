@@ -147,6 +147,23 @@ async fn broadcast_during_session_is_dropped() {
     assert!(net.broadcast_log().is_empty());
 }
 
+/// TNC.md MODE: `BUSY\r` while a session is up. It answers the command (no
+/// 5 s wait), and the client stays usable: a timeout would poison it.
+#[tokio::test]
+async fn mode_during_a_session_is_answered_busy() {
+    let net = FakeNet::start().await;
+    let mut a = attach(&net, 0, "LABA").await;
+    let b = attach(&net, 1, "LABB").await;
+    assert_eq!(b.client.command(&Command::Listen(true)).await, Ok(Ack::Ok));
+    let ca = Callsign::parse("LABA").unwrap();
+    let cb = Callsign::parse("LABB").unwrap();
+    assert_eq!(a.client.command(&Command::Connect { mycall: ca, theircall: cb }).await, Ok(Ack::Ok));
+    control_until(&mut a, |e| matches!(e, ControlEvent::Connected { .. })).await;
+    let answer = tokio::time::timeout(Duration::from_secs(1), b.client.command(&Command::Mode(1))).await;
+    assert_eq!(answer, Ok(Ok(Ack::Busy)), "answered at once, as BUSY");
+    assert_eq!(b.client.command(&Command::Monitor(true)).await, Ok(Ack::Ok), "still usable");
+}
+
 #[tokio::test]
 async fn kiss_split_at_every_boundary_yields_one_frame() {
     let payload: Vec<u8> = vec![0x4D, 0xC0, 0x01, 0xDB, 0xFF, 0xC0, 0xDB];
