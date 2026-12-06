@@ -185,6 +185,30 @@ impl Peer {
     }
 
     /// The next thing of the operator's that reached the peer, within `within`.
+    /// SIM1 on side B calls the app, and serves the session once it connects.
+    async fn calling(net: &FakeNet, dir: &Path) -> Peer {
+        let end = tokio::time::Instant::now() + common::secs(10);
+        while net.has_client(1) {
+            assert!(tokio::time::Instant::now() < end, "the last peer did not leave");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let cfg = StationConfig::defaults(
+            Callsign::parse(PEER).unwrap(),
+            Endpoint::base("127.0.0.1", net.b_base),
+            &dir.join("peer"),
+        );
+        let mut st = Station::open(cfg).unwrap();
+        st.attach().await.unwrap();
+        let (cmds, mut cmd_rx) = mpsc::channel(16);
+        let (ev_tx, events) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let Ok(info) = st.call(&Callsign::parse(US).unwrap(), Duration::from_secs(60)).await else { return };
+            let (_req_tx, mut req_rx) = mpsc::channel(4);
+            st.run_session(&info, &mut cmd_rx, &mut req_rx, ev_tx).await;
+        });
+        Peer { cmds, events }
+    }
+
     async fn gets(&mut self, within: Duration) -> Option<SessionEvent> {
         let end = tokio::time::Instant::now() + within;
         loop {
@@ -319,6 +343,36 @@ async fn encrypted_link_sends_the_outbox() {
     assert_eq!(peer.chat().await, "queued before the call");
     app.say("typed during it").await;
     assert_eq!(peer.chat().await, "typed during it");
+}
+
+/// The hold is the same when the other station made the call.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_incoming_clear_link_holds_what_the_operator_sends() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    let mut peer = Peer::calling(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    app.say("typed").await;
+    peer.nothing().await;
+    app.release().await;
+    assert_eq!(peer.chat().await, "typed");
+}
+
+/// The switch is not changed while a call is being set up: the link would be
+/// made with one setting and then run on another.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_switch_waits_while_a_call_is_being_set_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Both).await;
+    net.set_unanswered_calls(true);
+    let mut app = App::start(dir.path(), &net, false).await;
+    app.h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    app.h.call(AppCommand::Call { peer: PEER.into() }).await.unwrap();
+    app.until(ModemState::Calling).await;
+    let on = app.h.call(AppCommand::SetEncryptionOn { on: true }).await.unwrap_err();
+    assert_eq!(refusal(on), "encryption.refused.busy");
+    assert!(!net.log().iter().any(|l| l == "A> ENCRYPT ON"), "{:#?}", net.log());
 }
 
 /// A click made for a link that has ended must not release the one now held.
