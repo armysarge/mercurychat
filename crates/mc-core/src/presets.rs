@@ -1,11 +1,12 @@
 //! Suggested frequency-list presets per IARU region (M3b, D15).
 //!
 //! REVIEW BEFORE RELEASE: drafted 18 November 2026 from the IARU Region 1, 2
-//! and 3 HF band plans' digital-mode segments, not official. Each is a dial
-//! frequency for USB data (PKTUSB), chosen inside a digital segment and clear
-//! of the well-known FT8, FT4, JS8, WSPR and beacon spots. They are labelled
-//! "suggested" wherever they appear, and the operator may edit or delete any
-//! of them (06 D15).
+//! and 3 HF band plans' digital-mode segments, not official; the frequencies were
+//! moved on 6 December 2026 to keep clear of the dial frequencies WSJT-X uses
+//! for FT8, FT4, JT65, JT9 and WSPR, and of the FT8 DXpedition spot on 20 m
+//! (see the test in tests/rig_config.rs). Each is a dial frequency for USB data
+//! (PKTUSB). 17 m has none: its digital segment is full of those spots. The
+//! operator may edit or delete any of them (06 D15).
 
 /// One shipped suggestion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,39 +26,36 @@ const fn p(key: &'static str, name: &'static str, freq_hz: u64) -> Preset {
 }
 
 const REGION_1: &[Preset] = &[
-    p("r1-80m", "80 m data (suggested)", 3_595_000),
-    p("r1-40m", "40 m data (suggested)", 7_047_000),
-    p("r1-30m", "30 m data (suggested)", 10_145_000),
-    p("r1-20m-a", "20 m data (suggested)", 14_090_000),
-    p("r1-20m-b", "20 m data, automatic stations (suggested)", 14_105_000),
-    p("r1-17m", "17 m data (suggested)", 18_106_000),
-    p("r1-15m", "15 m data (suggested)", 21_095_000),
-    p("r1-12m", "12 m data (suggested)", 24_925_000),
-    p("r1-10m", "10 m data (suggested)", 28_120_000),
+    p("r1-80m", "80 m data", 3_595_000),
+    p("r1-40m", "40 m data", 7_042_000),
+    p("r1-30m", "30 m data", 10_145_000),
+    p("r1-20m-a", "20 m data", 14_085_000),
+    p("r1-20m-b", "20 m data, automatic stations", 14_105_000),
+    p("r1-15m", "15 m data", 21_085_000),
+    p("r1-12m", "12 m data", 24_928_000),
+    p("r1-10m", "10 m data", 28_120_000),
 ];
 
 const REGION_2: &[Preset] = &[
-    p("r2-80m", "80 m data (suggested)", 3_585_000),
-    p("r2-40m", "40 m data (suggested)", 7_105_000),
-    p("r2-30m", "30 m data (suggested)", 10_145_000),
-    p("r2-20m-a", "20 m data (suggested)", 14_090_000),
-    p("r2-20m-b", "20 m data, automatic stations (suggested)", 14_105_000),
-    p("r2-17m", "17 m data (suggested)", 18_106_000),
-    p("r2-15m", "15 m data (suggested)", 21_095_000),
-    p("r2-12m", "12 m data (suggested)", 24_925_000),
-    p("r2-10m", "10 m data (suggested)", 28_120_000),
+    p("r2-80m", "80 m data", 3_585_000),
+    p("r2-40m", "40 m data", 7_105_000),
+    p("r2-30m", "30 m data", 10_145_000),
+    p("r2-20m-a", "20 m data", 14_085_000),
+    p("r2-20m-b", "20 m data, automatic stations", 14_105_000),
+    p("r2-15m", "15 m data", 21_085_000),
+    p("r2-12m", "12 m data", 24_928_000),
+    p("r2-10m", "10 m data", 28_120_000),
 ];
 
 const REGION_3: &[Preset] = &[
-    p("r3-80m", "80 m data (suggested)", 3_590_000),
-    p("r3-40m", "40 m data (suggested)", 7_045_000),
-    p("r3-30m", "30 m data (suggested)", 10_145_000),
-    p("r3-20m-a", "20 m data (suggested)", 14_090_000),
-    p("r3-20m-b", "20 m data, automatic stations (suggested)", 14_105_000),
-    p("r3-17m", "17 m data (suggested)", 18_106_000),
-    p("r3-15m", "15 m data (suggested)", 21_095_000),
-    p("r3-12m", "12 m data (suggested)", 24_925_000),
-    p("r3-10m", "10 m data (suggested)", 28_120_000),
+    p("r3-80m", "80 m data", 3_590_000),
+    p("r3-40m", "40 m data", 7_042_000),
+    p("r3-30m", "30 m data", 10_145_000),
+    p("r3-20m-a", "20 m data", 14_085_000),
+    p("r3-20m-b", "20 m data, automatic stations", 14_105_000),
+    p("r3-15m", "15 m data", 21_085_000),
+    p("r3-12m", "12 m data", 24_928_000),
+    p("r3-10m", "10 m data", 28_120_000),
 ];
 
 /// The suggestions for IARU region 1, 2 or 3; none for any other number.

@@ -1,5 +1,9 @@
 # Planning changes
 
+## Unreleased: frequency suggestions
+
+- **The starting frequencies keep clear of the busy digital spots.** They no longer sit on the dial frequencies WSJT-X uses for FT8, FT4, JT65, JT9 and WSPR, or on the FT8 DXpedition spot on 20 m: 40 m (regions 1 and 3) moved to 7.042, 20 m to 14.085, 15 m to 21.085 and 12 m to 24.928. **17 m has no suggestion**, because its digital segment is full of those spots. They are still drafts from the IARU band plans, not official, and still editable. The "(suggested)" in their names and the "suggested" badge are gone. A list you already have keeps its old entries; delete them and use Restore suggested to get the new ones.
+
 ## Unreleased: encryption
 
 - **Chats and files can be encrypted**, by the Mercury modem itself, between two stations that hold each other's public key. It is off unless you turn it on. In most countries amateur radio rules forbid encrypting what you transmit: MercuryChat says so, asks you to acknowledge it, and lawful use is your responsibility.

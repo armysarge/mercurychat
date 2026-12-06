@@ -20,14 +20,89 @@ fn every_preset_is_inside_its_band() {
             bands.insert(band);
             assert_eq!(p.mode, "PKTUSB", "{}", p.key);
             assert!(keys.insert(p.key), "{} twice", p.key);
-            assert!(p.name.contains("suggested"), "{} must say it is a suggestion", p.name);
+            assert!(!p.name.is_empty() && !p.name.contains("suggested"), "{}", p.name);
             assert!(!p.purpose.is_empty(), "{}", p.key);
         }
-        for b in ["80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"] {
+        for b in ["80m", "40m", "30m", "20m", "15m", "12m", "10m"] {
             assert!(bands.contains(b), "region {region} has nothing on {b}");
         }
     }
     assert!(presets(4).is_empty());
+}
+
+/// The dial frequencies WSJT-X uses (its default frequency list: FT8, FT4, JT65, JT9,
+/// WSPR; JS8Call shares the JT9 spots), and the FT8 DXpedition spot on 20 m.
+const BUSY_SPOTS: &[(u64, Spot)] = &[
+    (1_840_000, Spot::Signal),
+    (3_568_600, Spot::Wspr),
+    (3_570_000, Spot::Signal),
+    (3_572_000, Spot::Signal),
+    (3_573_000, Spot::Signal),
+    (3_575_000, Spot::Signal),
+    (3_578_000, Spot::Signal),
+    (7_038_600, Spot::Wspr),
+    (7_047_500, Spot::Signal),
+    (7_074_000, Spot::Signal),
+    (7_076_000, Spot::Signal),
+    (7_078_000, Spot::Signal),
+    (10_136_000, Spot::Signal),
+    (10_138_000, Spot::Signal),
+    (10_138_700, Spot::Wspr),
+    (10_140_000, Spot::Signal),
+    (14_074_000, Spot::Signal),
+    (14_076_000, Spot::Signal),
+    (14_078_000, Spot::Signal),
+    (14_080_000, Spot::Signal),
+    (14_090_000, Spot::Signal),
+    (14_095_600, Spot::Wspr),
+    (18_100_000, Spot::Signal),
+    (18_102_000, Spot::Signal),
+    (18_104_000, Spot::Signal),
+    (18_104_600, Spot::Wspr),
+    (21_074_000, Spot::Signal),
+    (21_076_000, Spot::Signal),
+    (21_078_000, Spot::Signal),
+    (21_094_600, Spot::Wspr),
+    (21_140_000, Spot::Signal),
+    (24_915_000, Spot::Signal),
+    (24_917_000, Spot::Signal),
+    (24_919_000, Spot::Signal),
+    (24_922_000, Spot::Signal),
+    (24_924_600, Spot::Wspr),
+    (28_074_000, Spot::Signal),
+    (28_076_000, Spot::Signal),
+    (28_078_000, Spot::Signal),
+    (28_124_600, Spot::Wspr),
+    (28_180_000, Spot::Signal),
+];
+
+#[derive(Clone, Copy)]
+enum Spot {
+    /// A signal 3 kHz wide above the dial frequency.
+    Signal,
+    /// A WSPR signal: 200 Hz wide, 1.4 kHz above the dial frequency.
+    Wspr,
+}
+
+/// A suggestion is a 2.8 kHz data signal above its dial frequency. It must stay at
+/// least 1 kHz from every busy spot, so it never sits on top of an FT8, FT4, WSPR or
+/// DXpedition signal.
+#[test]
+fn no_preset_sits_on_a_busy_digital_spot() {
+    const GUARD: u64 = 1_000;
+    for region in [1u8, 2, 3] {
+        for p in presets(region) {
+            let (lo, hi) = (p.freq_hz, p.freq_hz + 2_800);
+            for &(dial, kind) in BUSY_SPOTS {
+                let (slo, shi) = match kind {
+                    Spot::Signal => (dial, dial + 3_000),
+                    Spot::Wspr => (dial + 1_400, dial + 1_600),
+                };
+                let clear = hi + GUARD <= slo || lo >= shi + GUARD;
+                assert!(clear, "{} at {} Hz is on top of the spot at {dial} Hz", p.key, p.freq_hz);
+            }
+        }
+    }
 }
 
 #[test]
