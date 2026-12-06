@@ -125,7 +125,7 @@ const mhz = (hz: number) => t("freqList.mhz", { mhz: (hz / 1e6).toFixed(4) });
         </thead>
         <tbody>
           <tr v-for="(e, i) in rigUi.entries" :key="e.id" :data-id="e.id" :class="{ suggested: e.suggested }">
-            <td>{{ e.name }} <span v-if="e.suggested" class="badge">{{ t("freqList.suggested") }}</span></td>
+            <td>{{ e.name }}</td>
             <td class="mono">{{ mhz(e.freqHz) }}</td>
             <td class="mono">{{ e.mode }}</td>
             <td class="mono">{{ e.band ?? t("freqList.outOfBand") }}</td>

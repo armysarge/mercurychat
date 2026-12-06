@@ -1032,7 +1032,6 @@
     "purpose": "Use",
     "notes": "Notes",
     "actions": "Actions",
-    "suggested": "suggested",
     "outOfBand": "Out of band",
     "purposeOpt": {
       "beacon": "Beacon",

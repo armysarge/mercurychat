@@ -708,9 +708,9 @@ async fn first_run_seeds_presets_once() {
     let rig = FakeRigctld::start().await;
     let (h, _rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
     let list = frequencies(&h).await;
-    assert_eq!(list.len(), 9, "region 1's suggestions: {list:?}");
+    assert_eq!(list.len(), 8, "region 1's suggestions: {list:?}");
     assert!(list.iter().all(|e| e.suggested && e.region == Some(1) && e.band.is_some()));
-    assert_eq!(list.iter().find(|e| e.freq_hz == 7_047_000).and_then(|e| e.band.as_deref()), Some("40m"));
+    assert_eq!(list.iter().find(|e| e.freq_hz == 7_042_000).and_then(|e| e.band.as_deref()), Some("40m"));
     for e in &list {
         h.call(AppCommand::DeleteFrequency { id: e.id.clone() }).await.unwrap();
     }
@@ -738,7 +738,7 @@ async fn restore_suggested_reports_added_count() {
     assert!(frequencies(&h).await.iter().any(|e| e.id == mine.id), "custom entries are left alone");
     // Another region's suggestions are added beside them.
     h.call(AppCommand::SetRegion { region: 2 }).await.unwrap();
-    assert_eq!(restore(&h).await, 9);
+    assert_eq!(restore(&h).await, 8);
     assert!(h.call(AppCommand::SetRegion { region: 4 }).await.is_err());
 }
 
