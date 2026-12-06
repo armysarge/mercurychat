@@ -23,6 +23,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 ## Features
 
 - **Chat** with calls and auto-answer, a saved outbox and delivery receipts from the other station. After a failure, unconfirmed messages are marked uncertain and are not resent by themselves.
+- **Encryption (optional, off by default):** chats and files can be encrypted by the Mercury modem itself, between two stations that hold each other’s public key. Amateur radio rules forbid encrypted traffic in most countries; MercuryChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
 - **Discovery:** CQ, opt-in beacons, a heard list, short messages to everyone, and a list of the latest ones heard with their S/N. No broadcast is ever shown as confirmed received.
 - **Files:** the receiver accepts or declines first. Files are compressed, photos are shrunk with their metadata removed, and a file that fails its checksum is not saved.
 - **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or built-in CAT control with importable command files (Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included). Built-in CAT control sends the radio its stop command after 60 seconds of transmitting; it does not check that the radio obeyed. That cannot help if the computer freezes or sleeps, or MercuryChat crashes, so also turn on your radio's own transmit time-out if it has one.
