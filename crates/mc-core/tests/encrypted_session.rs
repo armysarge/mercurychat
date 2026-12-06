@@ -128,6 +128,12 @@ impl App {
         }
     }
 
+    /// "Send unencrypted" for the session on screen.
+    async fn release(&self) {
+        let session_id = self.snapshot().await.session.expect("a session").session_id;
+        self.h.call(AppCommand::SendUnencrypted { session_id }).await.unwrap();
+    }
+
     async fn say(&self, text: &str) {
         self.h.call(AppCommand::SendChat { peer: PEER.into(), text: text.into() }).await.unwrap();
     }
@@ -315,6 +321,21 @@ async fn encrypted_link_sends_the_outbox() {
     assert_eq!(peer.chat().await, "typed during it");
 }
 
+/// A click made for a link that has ended must not release the one now held.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_release_for_another_session_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    app.say("queued").await;
+    let mut peer = app.call(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    let old = AppCommand::SendUnencrypted { session_id: "an-earlier-session".into() };
+    assert_eq!(refusal(app.h.call(old).await.unwrap_err()), "encryption.refused.notHeld");
+    peer.nothing().await;
+    app.security(LinkState::HeldClear).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn clear_link_holds_queued_and_typed_messages_until_released_for_that_session() {
     let dir = tempfile::tempdir().unwrap();
@@ -327,7 +348,7 @@ async fn clear_link_holds_queued_and_typed_messages_until_released_for_that_sess
     peer.nothing().await;
     assert!(app.outgoing().iter().all(|(_, s)| *s == OutState::Queued), "{:?}", app.outgoing());
 
-    app.h.call(AppCommand::SendUnencrypted).await.unwrap();
+    app.release().await;
     app.security(LinkState::ReleasedClear).await;
     assert_eq!(peer.chat().await, "queued");
     assert_eq!(peer.chat().await, "typed");
@@ -373,7 +394,10 @@ async fn no_link_line_stays_unknown_and_holds() {
     peer.nothing().await;
     tokio::time::sleep(Duration::from_secs(4)).await;
     app.security(LinkState::Unknown).await;
-    assert_eq!(refusal(app.h.call(AppCommand::SendUnencrypted).await.unwrap_err()), "encryption.refused.notHeld");
+    assert_eq!(
+        refusal(app.h.call(AppCommand::SendUnencrypted { session_id: "s".into() }).await.unwrap_err()),
+        "encryption.refused.notHeld"
+    );
     peer.nothing().await;
 }
 
@@ -413,7 +437,7 @@ async fn held_link_answers_no_station_info_and_offers_no_file() {
     app.h.call(AppCommand::SendFile { prep_id: prepared.prep_id }).await.unwrap();
     peer.nothing().await;
 
-    app.h.call(AppCommand::SendUnencrypted).await.unwrap();
+    app.release().await;
     let mut got = Vec::new();
     while got.len() < 2 {
         match peer.gets(common::secs(15)).await {

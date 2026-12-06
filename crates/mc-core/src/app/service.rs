@@ -869,7 +869,7 @@ impl App {
             }
             AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
             AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
-            AppCommand::SendUnencrypted => self.send_unencrypted(),
+            AppCommand::SendUnencrypted { session_id } => self.send_unencrypted(session_id),
             AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;

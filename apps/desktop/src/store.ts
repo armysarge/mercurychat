@@ -648,8 +648,8 @@ export async function setEncryptionOn(on: boolean) {
 }
 
 /** Release a link that came up unencrypted, for this session only. */
-export async function sendUnencrypted() {
-  await call({ type: "sendUnencrypted" });
+export async function sendUnencrypted(sessionId: string) {
+  await call({ type: "sendUnencrypted", sessionId });
 }
 
 export async function createStationKey() {

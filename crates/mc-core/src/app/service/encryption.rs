@@ -237,11 +237,13 @@ impl App {
         }
     }
 
-    pub(super) fn send_unencrypted(&mut self) -> Result<CommandOk, AppError> {
-        if self.session.as_ref().map(|s| s.security) != Some(LinkState::HeldClear) {
+    pub(super) fn send_unencrypted(&mut self, session_id: String) -> Result<CommandOk, AppError> {
+        let held =
+            self.session.as_ref().is_some_and(|s| s.security == LinkState::HeldClear && s.session_id == session_id);
+        if !held {
             return Err(refused("encryption.refused.notHeld", "there is no unencrypted link waiting for you"));
         }
-        self.command_modem(ModemCmd::SendUnencrypted)?;
+        self.command_modem(ModemCmd::SendUnencrypted(session_id))?;
         Ok(CommandOk::Done)
     }
 

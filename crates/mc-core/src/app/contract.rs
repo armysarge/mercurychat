@@ -284,8 +284,12 @@ pub enum AppCommand {
     RemoveTrustedStation {
         callsign: String,
     },
-    /// Send on this session's unencrypted link though the switch is on.
-    SendUnencrypted,
+    /// Send on this session's unencrypted link though the switch is on. It names
+    /// the session the operator was shown, so a click that arrives after that link
+    /// ended cannot release another one.
+    SendUnencrypted {
+        session_id: String,
+    },
     /// The active profile's encryption switch.
     SetEncryptionOn {
         on: bool,
