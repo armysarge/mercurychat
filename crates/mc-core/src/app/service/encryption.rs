@@ -265,9 +265,21 @@ impl App {
         Ok(CommandOk::PeerKey { callsign, fingerprint: keys::fingerprint(&key), existing })
     }
 
-    pub(super) fn add_trusted_station(&mut self, path: &str, call: &str, replace: bool) -> Result<CommandOk, AppError> {
+    pub(super) fn add_trusted_station(
+        &mut self,
+        path: &str,
+        call: &str,
+        fingerprint: &str,
+        replace: bool,
+    ) -> Result<CommandOk, AppError> {
         let call = callsign(call)?;
         let key = peer_key(path)?;
+        if !keys::fingerprint(&key).eq_ignore_ascii_case(fingerprint.trim()) {
+            return Err(refused(
+                "encryption.refused.changed",
+                "the key file is not the one you checked: it has changed. Choose it again and compare the fingerprint",
+            ));
+        }
         let root = self.data_folder()?;
         let file = encryption::trusted_file(&root, &call);
         match encryption::read_key_file(&file) {

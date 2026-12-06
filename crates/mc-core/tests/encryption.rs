@@ -128,7 +128,10 @@ fn pub_file(dir: &Path, name: &str, fill: u8) -> String {
 }
 
 async fn add_trusted(h: &AppHandle, path: &str, callsign: &str, replace: bool) -> Result<CommandOk, AppError> {
-    h.call(AppCommand::AddTrustedStation { path: path.into(), callsign: callsign.into(), replace }).await
+    // The fingerprint the operator was shown for this file.
+    let key: [u8; 32] = std::fs::read(path).ok().and_then(|b| b.try_into().ok()).unwrap_or([0; 32]);
+    let fingerprint = mc_core::crypto::keys::fingerprint(&key);
+    h.call(AppCommand::AddTrustedStation { path: path.into(), callsign: callsign.into(), fingerprint, replace }).await
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -235,6 +238,20 @@ async fn a_bad_callsign_or_key_file_writes_nothing() {
     assert!(snapshot(&h).await.encryption.trusted.is_empty());
     let trusted = dir.path().join("stations").join("trusted");
     assert!(!trusted.exists() || std::fs::read_dir(trusted).unwrap().next().is_none());
+}
+
+/// The key saved is the one whose fingerprint the operator compared.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_file_changed_since_it_was_checked_is_not_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _) = builtin(dir.path(), "ZS6ABC").await;
+    pub_file(dir.path(), "peer.pub", 1);
+    let checked = mc_core::crypto::keys::fingerprint(&[1u8; 32]);
+    // Swapped for another key after the operator looked at it.
+    let path = pub_file(dir.path(), "peer.pub", 2);
+    let cmd = AppCommand::AddTrustedStation { path, callsign: "ZS6XYZ".into(), fingerprint: checked, replace: false };
+    refused(h.call(cmd).await.unwrap_err(), "encryption.refused.changed");
+    assert!(snapshot(&h).await.encryption.trusted.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

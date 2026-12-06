@@ -48,7 +48,7 @@ const add = () =>
   act(async () => {
     const a = adding.value;
     if (!a) return;
-    await addTrustedStation(a.path, a.callsign, replaces.value !== null);
+    await addTrustedStation(a.path, a.callsign, a.fingerprint, replaces.value !== null);
     adding.value = null;
   });
 const remove = (callsign: string) =>

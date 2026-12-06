@@ -674,8 +674,8 @@ export async function readPublicKey(path: string) {
   return r;
 }
 
-export async function addTrustedStation(path: string, callsign: string, replace: boolean) {
-  await call({ type: "addTrustedStation", path, callsign, replace });
+export async function addTrustedStation(path: string, callsign: string, fingerprint: string, replace: boolean) {
+  await call({ type: "addTrustedStation", path, callsign, fingerprint, replace });
   await refreshEncryption();
 }
 

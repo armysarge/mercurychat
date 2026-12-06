@@ -275,10 +275,12 @@ pub enum AppCommand {
         path: String,
     },
     /// Trust a station's public key, for every profile. A different key already
-    /// held for the callsign is replaced only when `replace` says so.
+    /// held for the callsign is replaced only when `replace` says so. `fingerprint`
+    /// is the one the operator compared: a file that has changed since is refused.
     AddTrustedStation {
         path: String,
         callsign: String,
+        fingerprint: String,
         replace: bool,
     },
     RemoveTrustedStation {
