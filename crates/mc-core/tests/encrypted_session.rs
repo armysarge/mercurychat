@@ -383,7 +383,7 @@ async fn disconnect_while_held_keeps_messages_unsent() {
 /// Mercury 1.9.27 sends the link line after every CONNECTED with its mode on.
 /// If it never comes, nothing says the link is safe: no time limit releases.
 #[tokio::test(flavor = "multi_thread")]
-async fn no_link_line_stays_unknown_and_holds() {
+async fn no_link_line_holds_and_then_asks_the_operator() {
     let dir = tempfile::tempdir().unwrap();
     let net = net(Keys::Both).await;
     net.set_mute_link_line(0, true);
@@ -392,13 +392,14 @@ async fn no_link_line_stays_unknown_and_holds() {
     let mut peer = app.call(&net, dir.path()).await;
     app.security(LinkState::Unknown).await;
     peer.nothing().await;
+    // Mercury never says: after the wait the operator is asked, nothing is sent.
     tokio::time::sleep(Duration::from_secs(4)).await;
     app.security(LinkState::Unknown).await;
-    assert_eq!(
-        refusal(app.h.call(AppCommand::SendUnencrypted { session_id: "s".into() }).await.unwrap_err()),
-        "encryption.refused.notHeld"
-    );
+    app.security(LinkState::HeldClear).await;
     peer.nothing().await;
+    app.release().await;
+    app.security(LinkState::ReleasedClear).await;
+    assert_eq!(peer.chat().await, "waiting");
 }
 
 /// Switch on, but the operator's own Mercury has `[crypto] mode = off`: it
