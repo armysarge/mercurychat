@@ -1,6 +1,6 @@
 # Contributing to MercuryChat
 
-Thank you for wanting to help. MercuryChat is an early alpha chat app for amateur radio, built on the Mercury HF modem. It is written by one person so far, and every kind of help matters: code, translations, radio definitions, testing on a real rig, documentation and bug reports.
+Thank you for wanting to help. MercuryChat is a beta chat app for amateur radio, built on the Mercury HF modem. It is written by one person so far, and every kind of help matters: code, translations, radio definitions, testing on a real rig, documentation and bug reports.
 
 By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Your contributions are licensed under the project's [GPL-3.0-or-later](LICENSE) licence.
 

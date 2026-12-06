@@ -4,7 +4,7 @@ Open-source HF radio messaging for Windows and Linux, powered by the Mercury HF 
 
 Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/releases).
 
-[![Status: Early alpha](https://img.shields.io/badge/status-early%20alpha-B45309)](ROADMAP.md)
+[![Status: Beta](https://img.shields.io/badge/status-beta-B45309)](ROADMAP.md)
 [![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](src-tauri/tauri.conf.json)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-31595F)](Cargo.toml)
 
@@ -16,7 +16,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 
 [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/mercurychat/issues)
 
-> **Early alpha: under active development.** MercuryChat is not ready for on-air use. Nothing is released, interfaces and stored data may change without notice, and it has not been tested on air.
+> **Beta: under active development.** MercuryChat has not been tested on air and is not ready for on-air use. Interfaces and stored data may change without notice.
 
 **Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. No radio transmissions have been made, and rig control has not been tried on a real radio. Raspberry Pi testing is still to be done.
 

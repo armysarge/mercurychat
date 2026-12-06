@@ -35,7 +35,7 @@ Problems in Mercury or in Hamlib themselves are best reported to those projects 
 - **Hamlib's `rigctld` does not yet turn away web pages.** This covers the `rigctld` inside MercuryChat and any you run yourself. Hamlib has been told; we will take their fix when it is released. MercuryChat's built-in radio control and the Mercury we ship do turn them away. Until Hamlib fixes it, close web pages you do not trust while you transmit through `rigctld`.
 - **Your own Mercury** ("existing modem") is not protected by the patches we ship, for the same reason: keep it off a network and close pages you do not trust while you transmit.
 - Another program or user on the same computer can also use the local radio and modem ports. That comes with these protocols.
-- The app is an early alpha and has not been tested on the air.
+- The app is a beta and has not been tested on the air.
 
 ## Supported versions
 

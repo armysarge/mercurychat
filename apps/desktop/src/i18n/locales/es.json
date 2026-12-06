@@ -1,7 +1,7 @@
 {
   "_status": "machine draft — needs native review",
   "app": {
-    "alpha": "alfa temprana",
+    "alpha": "beta",
     "loading": "Cargando…",
     "utcAria": "Hora UTC",
     "startFailed": "MercuryChat no puede iniciarse",
