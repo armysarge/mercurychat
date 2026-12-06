@@ -87,7 +87,13 @@ pub struct SessionConfig {
     pub capabilities: Vec<String>,
     /// Where the link starts: `Plain`, or held until Mercury says.
     pub link: LinkState,
+    /// How long Mercury has to say whether the link is encrypted. After that
+    /// the link counts as in the clear (still held), so the operator can choose.
+    pub link_line_wait: Duration,
 }
+
+/// Mercury sends its `ENCRYPTED LINK` / `UNENCRYPTED LINK` line right after `CONNECTED`.
+pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
 /// and info (M3c B1). The old `file` is not announced: no build before M4
@@ -350,6 +356,9 @@ pub struct Session<'a> {
     q_proto: VecDeque<Frame>,
     q_chat: VecDeque<(ObjectId, Frame)>,
     link: LinkState,
+    /// Mercury never said whether the link is encrypted: it is held as clear,
+    /// and a line that comes late still settles it.
+    link_timed_out: bool,
     /// Frames waiting for a link their content may go on.
     held: VecDeque<Frame>,
     pending_user: VecDeque<SessionCommand>,
@@ -380,6 +389,7 @@ impl<'a> Session<'a> {
         let link = cfg.link;
         Session {
             link,
+            link_timed_out: false,
             held: VecDeque::new(),
             cfg,
             store,
@@ -495,6 +505,7 @@ impl<'a> Session<'a> {
         }
         self.emit(SessionEvent::Security(self.link));
         let hello_deadline = tokio::time::Instant::now() + self.cfg.hello_timeout;
+        let link_deadline = tokio::time::Instant::now() + self.cfg.link_line_wait;
         let mut buf = vec![0u8; 8192];
         let mut cmds_open = true;
 
@@ -506,6 +517,7 @@ impl<'a> Session<'a> {
 
             // 2. Wait for input.
             let ready = self.ready();
+            let link_open = self.link == LinkState::Unknown;
             let offer_deadline = self.in_file.as_ref().filter(|i| !i.accepted).map(|i| i.deadline);
             let offer_wait = async move {
                 match offer_deadline {
@@ -527,8 +539,19 @@ impl<'a> Session<'a> {
                     tokio::time::sleep_until(hello_deadline).await
                 }
             };
+            let link_wait = async move {
+                if link_open {
+                    tokio::time::sleep_until(link_deadline).await
+                } else {
+                    std::future::pending::<()>().await
+                }
+            };
             tokio::select! {
                 biased;
+                () = link_wait => {
+                    self.link_timed_out = true;
+                    self.set_link(LinkState::HeldClear);
+                }
                 sig = modem.recv() => match sig {
                     Some(ModemSignal::Buffer(n)) => {
                         // A rise is our bytes reaching the modem's queue: they
@@ -548,7 +571,8 @@ impl<'a> Session<'a> {
                     Some(ModemSignal::LinkSecurity(encrypted)) => {
                         // Only an open question is answered: with the switch
                         // off there is none.
-                        if self.link == LinkState::Unknown {
+                        if self.link == LinkState::Unknown || (self.link == LinkState::HeldClear && self.link_timed_out) {
+                            self.link_timed_out = false;
                             self.set_link(if encrypted { LinkState::Encrypted } else { LinkState::HeldClear });
                         }
                     }

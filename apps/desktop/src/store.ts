@@ -648,8 +648,8 @@ export async function setEncryptionOn(on: boolean) {
 }
 
 /** Release a link that came up unencrypted, for this session only. */
-export async function sendUnencrypted() {
-  await call({ type: "sendUnencrypted" });
+export async function sendUnencrypted(sessionId: string) {
+  await call({ type: "sendUnencrypted", sessionId });
 }
 
 export async function createStationKey() {
@@ -674,8 +674,8 @@ export async function readPublicKey(path: string) {
   return r;
 }
 
-export async function addTrustedStation(path: string, callsign: string, replace: boolean) {
-  await call({ type: "addTrustedStation", path, callsign, replace });
+export async function addTrustedStation(path: string, callsign: string, fingerprint: string, replace: boolean) {
+  await call({ type: "addTrustedStation", path, callsign, fingerprint, replace });
   await refreshEncryption();
 }
 

@@ -130,7 +130,7 @@ pub enum ModemCmd {
     /// The encryption switch changed (it is in the shared flag): tell Mercury.
     EncryptionChanged,
     /// Release the running session's held, unencrypted link.
-    SendUnencrypted,
+    SendUnencrypted(String),
     Shutdown,
 }
 
@@ -1591,8 +1591,10 @@ async fn link(
                             tracing::warn!("a peer message was dropped: the session is ending or not taking it");
                         }
                     }
-                    Some(ModemCmd::SendUnencrypted) => {
-                        if ending || aborted || link.chats.try_send(SessionCommand::SendUnencrypted).is_err() {
+                    Some(ModemCmd::SendUnencrypted(id)) => {
+                        if id != link.session_id {
+                            tracing::warn!("the release was for a session that has ended");
+                        } else if ending || aborted || link.chats.try_send(SessionCommand::SendUnencrypted).is_err() {
                             tracing::warn!("the release was dropped: the session is ending or not taking it");
                         }
                     }

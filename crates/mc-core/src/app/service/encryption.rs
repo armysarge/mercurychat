@@ -237,11 +237,13 @@ impl App {
         }
     }
 
-    pub(super) fn send_unencrypted(&mut self) -> Result<CommandOk, AppError> {
-        if self.session.as_ref().map(|s| s.security) != Some(LinkState::HeldClear) {
+    pub(super) fn send_unencrypted(&mut self, session_id: String) -> Result<CommandOk, AppError> {
+        let held =
+            self.session.as_ref().is_some_and(|s| s.security == LinkState::HeldClear && s.session_id == session_id);
+        if !held {
             return Err(refused("encryption.refused.notHeld", "there is no unencrypted link waiting for you"));
         }
-        self.command_modem(ModemCmd::SendUnencrypted)?;
+        self.command_modem(ModemCmd::SendUnencrypted(session_id))?;
         Ok(CommandOk::Done)
     }
 
@@ -263,9 +265,21 @@ impl App {
         Ok(CommandOk::PeerKey { callsign, fingerprint: keys::fingerprint(&key), existing })
     }
 
-    pub(super) fn add_trusted_station(&mut self, path: &str, call: &str, replace: bool) -> Result<CommandOk, AppError> {
+    pub(super) fn add_trusted_station(
+        &mut self,
+        path: &str,
+        call: &str,
+        fingerprint: &str,
+        replace: bool,
+    ) -> Result<CommandOk, AppError> {
         let call = callsign(call)?;
         let key = peer_key(path)?;
+        if !keys::fingerprint(&key).eq_ignore_ascii_case(fingerprint.trim()) {
+            return Err(refused(
+                "encryption.refused.changed",
+                "the key file is not the one you checked: it has changed. Choose it again and compare the fingerprint",
+            ));
+        }
         let root = self.data_folder()?;
         let file = encryption::trusted_file(&root, &call);
         match encryption::read_key_file(&file) {

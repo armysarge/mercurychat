@@ -788,7 +788,14 @@ async fn trust(st: &Station, dir: &Path, call: &str) {
     let file = dir.join(format!("{call}.pub"));
     std::fs::write(&file, [9u8; 32]).unwrap();
     let path = file.to_string_lossy().into_owned();
-    st.h.call(AppCommand::AddTrustedStation { path, callsign: call.into(), replace: false }).await.unwrap();
+    st.h.call(AppCommand::AddTrustedStation {
+        path,
+        callsign: call.into(),
+        fingerprint: mc_core::crypto::keys::fingerprint(&[9u8; 32]),
+        replace: false,
+    })
+    .await
+    .unwrap();
 }
 
 async fn restarted(st: &Station, starts: usize, want: &str) {

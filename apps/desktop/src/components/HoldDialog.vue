@@ -11,7 +11,7 @@ const error = ref("");
 async function release() {
   error.value = "";
   try {
-    await sendUnencrypted();
+    if (session.value) await sendUnencrypted(session.value.sessionId);
   } catch (e) {
     error.value = describeError(e);
   }

@@ -705,6 +705,7 @@ impl Station {
             nominal_bps: crate::files::pace::nominal_rate(self.cfg.bandwidth),
             proto_minor: self.cfg.proto_minor,
             capabilities: self.cfg.capabilities.clone(),
+            link_line_wait: crate::session::LINK_LINE_WAIT,
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };
         let (sig_tx, mut sig_rx) = mpsc::channel(256);

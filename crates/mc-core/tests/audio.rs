@@ -174,6 +174,9 @@ async fn audio_applied_note() {
     let ws = fake_mercury_ws().await;
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
     audio_until(&h, "the link", |v| v.available).await;
+    // The link is up before Mercury's lists arrive; a list that comes after the command
+    // would count as its answer.
+    audio_until(&h, "the lists", |v| v.inputs.len() == 2).await;
     assert_eq!(h.call(set_audio("in2", "out2")).await.unwrap(), CommandOk::Done);
     let text = note(&mut rx, "Audio").await;
     assert!(text.contains("applied") && !text.contains("not applied"), "{text}");
@@ -196,6 +199,9 @@ async fn audio_failed_note() {
     ws.set_audio_result(false, "device busy");
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
     audio_until(&h, "the link", |v| v.available).await;
+    // The link is up before Mercury's lists arrive; a list that comes after the command
+    // would count as its answer.
+    audio_until(&h, "the lists", |v| v.inputs.len() == 2).await;
     h.call(set_audio("in2", "out2")).await.unwrap();
     let text = note(&mut rx, "Audio not applied").await;
     assert!(text.contains("device busy"), "{text}");

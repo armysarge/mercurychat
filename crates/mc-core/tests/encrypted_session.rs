@@ -128,6 +128,12 @@ impl App {
         }
     }
 
+    /// "Send unencrypted" for the session on screen.
+    async fn release(&self) {
+        let session_id = self.snapshot().await.session.expect("a session").session_id;
+        self.h.call(AppCommand::SendUnencrypted { session_id }).await.unwrap();
+    }
+
     async fn say(&self, text: &str) {
         self.h.call(AppCommand::SendChat { peer: PEER.into(), text: text.into() }).await.unwrap();
     }
@@ -179,6 +185,30 @@ impl Peer {
     }
 
     /// The next thing of the operator's that reached the peer, within `within`.
+    /// SIM1 on side B calls the app, and serves the session once it connects.
+    async fn calling(net: &FakeNet, dir: &Path) -> Peer {
+        let end = tokio::time::Instant::now() + common::secs(10);
+        while net.has_client(1) {
+            assert!(tokio::time::Instant::now() < end, "the last peer did not leave");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let cfg = StationConfig::defaults(
+            Callsign::parse(PEER).unwrap(),
+            Endpoint::base("127.0.0.1", net.b_base),
+            &dir.join("peer"),
+        );
+        let mut st = Station::open(cfg).unwrap();
+        st.attach().await.unwrap();
+        let (cmds, mut cmd_rx) = mpsc::channel(16);
+        let (ev_tx, events) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let Ok(info) = st.call(&Callsign::parse(US).unwrap(), Duration::from_secs(60)).await else { return };
+            let (_req_tx, mut req_rx) = mpsc::channel(4);
+            st.run_session(&info, &mut cmd_rx, &mut req_rx, ev_tx).await;
+        });
+        Peer { cmds, events }
+    }
+
     async fn gets(&mut self, within: Duration) -> Option<SessionEvent> {
         let end = tokio::time::Instant::now() + within;
         loop {
@@ -315,6 +345,51 @@ async fn encrypted_link_sends_the_outbox() {
     assert_eq!(peer.chat().await, "typed during it");
 }
 
+/// The hold is the same when the other station made the call.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_incoming_clear_link_holds_what_the_operator_sends() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    let mut peer = Peer::calling(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    app.say("typed").await;
+    peer.nothing().await;
+    app.release().await;
+    assert_eq!(peer.chat().await, "typed");
+}
+
+/// The switch is not changed while a call is being set up: the link would be
+/// made with one setting and then run on another.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_switch_waits_while_a_call_is_being_set_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Both).await;
+    net.set_unanswered_calls(true);
+    let mut app = App::start(dir.path(), &net, false).await;
+    app.h.call(AppCommand::AcknowledgeEncryptionNotice).await.unwrap();
+    app.h.call(AppCommand::Call { peer: PEER.into() }).await.unwrap();
+    app.until(ModemState::Calling).await;
+    let on = app.h.call(AppCommand::SetEncryptionOn { on: true }).await.unwrap_err();
+    assert_eq!(refusal(on), "encryption.refused.busy");
+    assert!(!net.log().iter().any(|l| l == "A> ENCRYPT ON"), "{:#?}", net.log());
+}
+
+/// A click made for a link that has ended must not release the one now held.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_release_for_another_session_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    app.say("queued").await;
+    let mut peer = app.call(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    let old = AppCommand::SendUnencrypted { session_id: "an-earlier-session".into() };
+    assert_eq!(refusal(app.h.call(old).await.unwrap_err()), "encryption.refused.notHeld");
+    peer.nothing().await;
+    app.security(LinkState::HeldClear).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn clear_link_holds_queued_and_typed_messages_until_released_for_that_session() {
     let dir = tempfile::tempdir().unwrap();
@@ -327,7 +402,7 @@ async fn clear_link_holds_queued_and_typed_messages_until_released_for_that_sess
     peer.nothing().await;
     assert!(app.outgoing().iter().all(|(_, s)| *s == OutState::Queued), "{:?}", app.outgoing());
 
-    app.h.call(AppCommand::SendUnencrypted).await.unwrap();
+    app.release().await;
     app.security(LinkState::ReleasedClear).await;
     assert_eq!(peer.chat().await, "queued");
     assert_eq!(peer.chat().await, "typed");
@@ -362,7 +437,7 @@ async fn disconnect_while_held_keeps_messages_unsent() {
 /// Mercury 1.9.27 sends the link line after every CONNECTED with its mode on.
 /// If it never comes, nothing says the link is safe: no time limit releases.
 #[tokio::test(flavor = "multi_thread")]
-async fn no_link_line_stays_unknown_and_holds() {
+async fn no_link_line_holds_and_then_asks_the_operator() {
     let dir = tempfile::tempdir().unwrap();
     let net = net(Keys::Both).await;
     net.set_mute_link_line(0, true);
@@ -371,10 +446,14 @@ async fn no_link_line_stays_unknown_and_holds() {
     let mut peer = app.call(&net, dir.path()).await;
     app.security(LinkState::Unknown).await;
     peer.nothing().await;
+    // Mercury never says: after the wait the operator is asked, nothing is sent.
     tokio::time::sleep(Duration::from_secs(4)).await;
     app.security(LinkState::Unknown).await;
-    assert_eq!(refusal(app.h.call(AppCommand::SendUnencrypted).await.unwrap_err()), "encryption.refused.notHeld");
+    app.security(LinkState::HeldClear).await;
     peer.nothing().await;
+    app.release().await;
+    app.security(LinkState::ReleasedClear).await;
+    assert_eq!(peer.chat().await, "waiting");
 }
 
 /// Switch on, but the operator's own Mercury has `[crypto] mode = off`: it
@@ -413,7 +492,7 @@ async fn held_link_answers_no_station_info_and_offers_no_file() {
     app.h.call(AppCommand::SendFile { prep_id: prepared.prep_id }).await.unwrap();
     peer.nothing().await;
 
-    app.h.call(AppCommand::SendUnencrypted).await.unwrap();
+    app.release().await;
     let mut got = Vec::new();
     while got.len() < 2 {
         match peer.gets(common::secs(15)).await {

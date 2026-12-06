@@ -864,12 +864,12 @@ impl App {
             AppCommand::DeleteStationKey => self.delete_station_key(),
             AppCommand::ExportPublicKey { path } => self.export_public_key(&path),
             AppCommand::ReadPublicKey { path } => self.read_public_key(&path),
-            AppCommand::AddTrustedStation { path, callsign, replace } => {
-                self.add_trusted_station(&path, &callsign, replace)
+            AppCommand::AddTrustedStation { path, callsign, fingerprint, replace } => {
+                self.add_trusted_station(&path, &callsign, &fingerprint, replace)
             }
             AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
             AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
-            AppCommand::SendUnencrypted => self.send_unencrypted(),
+            AppCommand::SendUnencrypted { session_id } => self.send_unencrypted(session_id),
             AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
                 prefs.validate().map_err(|errors| AppError::Validation { errors })?;
