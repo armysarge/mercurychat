@@ -7,8 +7,9 @@
 //! A gap starts when the modem takes the broadcast (its `Submitted`
 //! outcome), the moment before it goes on air: a refused, cancelled or never
 //! submitted one starts none, and a missed on-air report cannot lift the
-//! limit. [`SendGaps`] is pure and told the time; the actor refuses inside a
-//! gap and publishes each gap's end for the UI's countdowns.
+//! limit. Only one the modem provably never keyed (a silent broadcast port)
+//! gives its gap back. [`SendGaps`] is pure and told the time; the actor
+//! refuses inside a gap and publishes each gap's end for the UI's countdowns.
 
 use super::broadcast::BroadcastKind;
 use super::channel::{span, utc_text};
@@ -108,6 +109,12 @@ impl SendGaps {
     /// The modem took a `kind` at `now`: its gap starts.
     pub fn sent(&mut self, kind: BroadcastKind, now: Instant) {
         self.last[slot(kind)] = Some((now, Utc::now()));
+    }
+
+    /// The modem took a `kind` but provably never keyed it (a silent
+    /// broadcast port): it was not on the air, so it holds nothing back.
+    pub fn unsent(&mut self, kind: BroadcastKind) {
+        self.last[slot(kind)] = None;
     }
 
     /// Why a `kind` may not go at `now`, while its gap runs. `beacon_every`
@@ -241,6 +248,16 @@ mod tests {
             g.sent(kind, t0);
             assert_eq!(g.refusal(kind, t0, BEACON_EVERY), None, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn one_the_modem_never_keyed_starts_no_gap() {
+        let t0 = Instant::now();
+        let mut g = gaps();
+        g.sent(BroadcastKind::Beacon, t0);
+        g.unsent(BroadcastKind::Beacon);
+        assert_eq!(g.refusal(BroadcastKind::Beacon, t0 + SEC, BEACON_EVERY), None);
+        assert_eq!(g.view(BEACON_EVERY).beacon, None, "nothing to count down");
     }
 
     #[test]

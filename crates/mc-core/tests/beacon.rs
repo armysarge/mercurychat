@@ -1179,6 +1179,37 @@ mod service {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn a_beacon_the_modem_never_keyed_starts_no_gap() {
+        // Send gaps: a beacon the silent port took was never on the air, so
+        // the operator's retry is not held back for an interval.
+        let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+        let fake = stalled_broadcast_port().await;
+        let mut p = profile(&net, Some("KG33"));
+        if let ModemTarget::Existing { broadcast_port, .. } = &mut p.modem {
+            *broadcast_port = Some(fake.port);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let (h, mut rx) = ready_gapped(dir.path(), p).await;
+        tokio::time::pause();
+        done(&h, AppCommand::SetBeacon { on: true }).await;
+        done(&h, AppCommand::SendBeaconNow).await;
+        settle().await;
+        advance(Duration::from_secs(16)).await;
+        let silent = Some(NotConfirmedReason::BroadcastPortSilent);
+        assert_eq!(
+            beacon_outcomes(&mut rx),
+            [BroadcastOutcome::Submitted, BroadcastOutcome::NotConfirmed { reason: silent }]
+        );
+        assert_eq!(snap(&h).await.broadcast_gaps.beacon, None, "never on the air: nothing to count down");
+
+        // The retry the app asks for: beacons off and on, then Beacon now.
+        done(&h, AppCommand::SetBeacon { on: false }).await;
+        done(&h, AppCommand::SetBeacon { on: true }).await;
+        done(&h, AppCommand::SendBeaconNow).await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn a_beacon_the_modem_keyed_has_no_port_reason() {
         let net = FakeNet::start().await;
         net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);

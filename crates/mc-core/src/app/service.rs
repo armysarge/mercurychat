@@ -1484,9 +1484,14 @@ impl App {
     /// Publish broadcast outcomes, each with its activity line.
     fn publish_broadcasts(&mut self, outcomes: Vec<(BroadcastKind, BroadcastOutcome)>) {
         for (kind, outcome) in outcomes {
-            // Its gap starts once the modem has taken it (send gaps).
-            if outcome == BroadcastOutcome::Submitted {
-                self.gaps.sent(kind, tokio::time::Instant::now());
+            // Its gap starts once the modem has taken it (send gaps), and is
+            // given back if the modem then never keyed it: not on the air.
+            match outcome {
+                BroadcastOutcome::Submitted => self.gaps.sent(kind, tokio::time::Instant::now()),
+                BroadcastOutcome::NotConfirmed { reason: Some(NotConfirmedReason::BroadcastPortSilent) } => {
+                    self.gaps.unsent(kind)
+                }
+                _ => {}
             }
             // Only a beacon the modem accepted counts as sent (last_utc, next seq).
             if kind == BroadcastKind::Beacon && outcome == BroadcastOutcome::Submitted {
