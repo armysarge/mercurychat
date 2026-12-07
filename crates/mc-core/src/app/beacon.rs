@@ -21,6 +21,7 @@
 //!   one broadcast client slot, which cannot be seen at connect time).
 
 use super::broadcast::{GateRefusal, NotConfirmedReason};
+use super::channel::ChannelState;
 use super::events::ModemState;
 use crate::profile::StationProfile;
 use mc_storage::{now_utc, StorageError, Store};
@@ -49,19 +50,6 @@ pub type Jitter = Box<dyn FnMut() -> f64 + Send>;
 
 pub fn random_jitter() -> Jitter {
     Box::new(rand::random::<f64>)
-}
-
-/// What the modem has said about the channel.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-#[ts(export)]
-pub enum ChannelState {
-    /// No BUSY line has been seen yet.
-    Unknown,
-    Clear,
-    Busy {
-        since_utc: String,
-    },
 }
 
 /// The beacon state the UI shows (DSC-03).
