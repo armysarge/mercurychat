@@ -406,6 +406,8 @@ impl App {
             _ if self.rig.held_call.is_some() => Activity::Calling,
             _ if matches!(self.rig.held_tx, Some((HeldTx::Tune, _))) => Activity::Tuning,
             _ if self.rig.held_tx.is_some() => Activity::Broadcasting,
+            // A broadcast waiting for a clear channel: no retuning under it.
+            _ if self.wait.is_some() => Activity::Broadcasting,
             _ if self.rig.tune.active => Activity::Tuning,
             _ if self.broadcasts.deadline().is_some() => Activity::Broadcasting,
             _ => Activity::Idle,
@@ -1017,7 +1019,7 @@ impl App {
                 let _ = self.refuse_broadcast(kind, format!("not sent: the radio did not take data mode ({why})"));
             }
             (HeldTx::Broadcast { kind, payload }, None) => {
-                let _ = self.dispatch_broadcast(kind, payload);
+                let _ = self.send_when_clear(super::wait::Waiting::Broadcast { kind, payload });
             }
             (HeldTx::Tune, failed) => {
                 let result = match failed {

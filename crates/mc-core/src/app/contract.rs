@@ -4,6 +4,7 @@
 
 use super::audio::AudioSettingsView;
 use super::beacon::{BeaconContentView, BeaconStatus};
+use super::channel::TxWaitView;
 use super::chat::{ChatMessage, Conversation};
 use super::diagnostics::DiagEntryView;
 use super::discovery::{ActivityEntry, DiscoveryStats, HeardBroadcast, HeardStation};
@@ -87,6 +88,10 @@ pub struct AppSnapshot {
     /// Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
     /// default): the channel reads Clear or Busy, and Mercury waits for clear.
     pub busy_detect: bool,
+    /// The transmission waiting for a clear channel, if any: it goes once the
+    /// channel has been clear a moment, or by Send now, and gives up after
+    /// two minutes.
+    pub tx_wait: Option<Box<TxWaitView>>,
     /// The interface language the operator chose: `system`, `en`, `es`,
     /// `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
     pub ui_language: String,
@@ -176,7 +181,8 @@ pub enum AppCommand {
     /// The activity log, oldest first (the last 500 lines).
     Activity,
     /// Call CQ once (Mercury's CQFRAME), only while the modem is idle
-    /// (DSC-02). A refused CQ is never queued for later.
+    /// (DSC-02); with the channel busy it waits for clear (`txWait`). A
+    /// refused CQ is never queued for later.
     SendCq,
     /// Arm or disarm periodic beacons for this run, and remember the choice
     /// on the active profile. Arming needs an idle modem; a stored
@@ -197,6 +203,10 @@ pub enum AppCommand {
     SendBroadcastMessage {
         text: String,
     },
+    /// Send what waits for a clear channel now, with the channel busy.
+    SendNow,
+    /// Drop what waits for a clear channel: it is not sent, now or later.
+    CancelWait,
     /// Whether beacons carry the profile's locator (default yes), kept per
     /// profile. An MCB/1 beacon has only callsign, locator and capabilities.
     SetBeaconContent {

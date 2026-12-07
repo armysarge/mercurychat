@@ -290,7 +290,7 @@ mod service {
     use super::*;
     use mc_core::app::{
         spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, BeaconStatus, BroadcastKind,
-        BroadcastOutcome, ChannelState, CommandOk, EventEnvelope,
+        BroadcastOutcome, ChannelState, CommandOk, EventEnvelope, WaitTiming,
     };
     use mc_core::profile::{ModemTarget, StationProfile};
     use mc_storage::Store;
@@ -306,6 +306,9 @@ mod service {
         AppOptions {
             sim_root: Some(root.to_path_buf()),
             stations_root: Some(root.join("stations")),
+            // Beacon now goes at once after the attach: these tests pause the
+            // clock before the usual 3 s of clear channel (tests/wait.rs).
+            wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
             ..AppOptions::default()
         }
     }

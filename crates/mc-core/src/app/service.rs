@@ -45,6 +45,7 @@ mod freq;
 mod info;
 mod qsy;
 mod rig;
+mod wait;
 use freq::FreqSide;
 use rig::RigSide;
 pub use rig::PTT_RESEND_GAP;
@@ -272,6 +273,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         reopen_port: false,
         beacon: BeaconState::new(),
         channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
+        wait: None,
         telemetry: Telemetry::default(),
         qso: None,
         mercury_listening: false,
@@ -310,6 +312,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let rig_wake = app.rig_wake();
             let due = app.broadcasts.deadline();
             let beacon_wake = app.beacon.sched.deadline();
+            let wait_wake = app.wait_wake();
             let telemetry_wake = app.telemetry.wake();
             let qsy_wake = app.qsy_wake();
             let snr_wake = app.discovery.snr_wake();
@@ -409,6 +412,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 _ = tokio::time::sleep_until(beacon_wake.unwrap_or_else(tokio::time::Instant::now)), if beacon_wake.is_some() => {
                     app.beacon_due();
                 }
+                // What waits for the channel may go, or gives up: handled just below.
+                _ = tokio::time::sleep_until(wait_wake.unwrap_or_else(tokio::time::Instant::now)), if wait_wake.is_some() => {}
                 // A throttled telemetry change is due: published just below.
                 _ = tokio::time::sleep_until(telemetry_wake.unwrap_or_else(tokio::time::Instant::now)), if telemetry_wake.is_some() => {}
                 // A broadcast's S/N window has closed.
@@ -420,6 +425,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
             }
+            app.sync_wait();
             app.sync_beacon();
             app.sync_telemetry();
             app.sync_rig();
@@ -482,6 +488,8 @@ struct App {
     /// The channel as Mercury's busy detector reports it: when a send or a
     /// beacon may go (wait-for-clear, 7 Dec).
     channel: ChannelWatch,
+    /// The one transmission waiting for a clear channel, if any.
+    wait: Option<wait::TxWait>,
     /// Link quality and Mercury's telemetry (OBS-01), and its event throttle.
     telemetry: Telemetry,
     /// The record of the latest session this run, as stored.
@@ -824,6 +832,8 @@ impl App {
             }
             AppCommand::SendBeaconNow => self.send_beacon().map(|_| CommandOk::Done),
             AppCommand::SendBroadcastMessage { text } => self.send_broadcast_message(&text).map(|_| CommandOk::Done),
+            AppCommand::SendNow => self.send_now(),
+            AppCommand::CancelWait => self.cancel_wait(),
             AppCommand::Qsos { limit } => {
                 let rows = self.chat_store()?.qsos(limit.clamp(1, 500)).map_err(storage)?;
                 Ok(CommandOk::Qsos { qsos: rows.iter().map(Qso::from).collect() })
@@ -1239,31 +1249,48 @@ impl App {
         }
     }
 
-    /// Send a CQ (payload unused) or a beacon, if the gate allows it now
-    /// (DSC-02). A refusal is answered, published and logged, never queued.
+    /// Send a CQ (payload unused), a beacon, a QSY suggestion or a message,
+    /// if the gate allows it now (DSC-02), once the channel is clear. A
+    /// refusal is answered, published and logged, never queued.
     fn send_broadcast(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Result<(), AppError> {
         let len = (kind != BroadcastKind::Cq).then_some(payload.len());
-        if self.rig.tune.active {
-            return Err(self.refuse_broadcast(kind, "not sent: Tune is on".into()));
+        if let Err(why) = self.broadcast_checks(len) {
+            return Err(self.refuse_broadcast(kind, why));
         }
-        let calling = self.modem == ModemState::Calling;
-        if let Err(g) = broadcast_gate(self.modem, calling, len, self.listen_mode.current()) {
-            return Err(self.refuse_broadcast(kind, g.message()));
+        if let Some(why) = self.waiting_refusal() {
+            return Err(self.refuse_broadcast(kind, why));
         }
-        if self.broadcasts.busy() || self.tx_held() {
-            return Err(self.refuse_broadcast(kind, "not sent: a broadcast is still being sent".into()));
-        }
-        if matches!(kind, BroadcastKind::Beacon | BroadcastKind::Message) && self.broadcast_silent {
-            let why = NotConfirmedReason::BroadcastPortSilent.text();
-            let refusal = self.refuse_broadcast(kind, format!("not sent: {why}"));
-            if kind == BroadcastKind::Beacon {
-                self.record_silent_beacon();
-            }
-            return Err(refusal);
-        }
+        self.refuse_if_port_silent(kind)?;
         // Data mode first, if the radio is on another (owner, 30 Nov).
         let Some(payload) = self.hold_broadcast_for_data_mode(kind, payload) else { return Ok(()) };
-        self.dispatch_broadcast(kind, payload)
+        self.send_when_clear(wait::Waiting::Broadcast { kind, payload })
+    }
+
+    /// What stops a broadcast of `len` bytes (none for a CQ) now, if anything.
+    fn broadcast_checks(&self, len: Option<usize>) -> Result<(), String> {
+        if self.rig.tune.active {
+            return Err("not sent: Tune is on".into());
+        }
+        let calling = self.modem == ModemState::Calling;
+        broadcast_gate(self.modem, calling, len, self.listen_mode.current()).map_err(|g| g.message())?;
+        if self.broadcasts.busy() || self.tx_held() {
+            return Err("not sent: a broadcast is still being sent".into());
+        }
+        Ok(())
+    }
+
+    /// A broadcast port gone silent refuses beacons and messages; each beacon
+    /// refused counts towards holding beacons.
+    fn refuse_if_port_silent(&mut self, kind: BroadcastKind) -> Result<(), AppError> {
+        if !(matches!(kind, BroadcastKind::Beacon | BroadcastKind::Message) && self.broadcast_silent) {
+            return Ok(());
+        }
+        let why = NotConfirmedReason::BroadcastPortSilent.text();
+        let refusal = self.refuse_broadcast(kind, format!("not sent: {why}"));
+        if kind == BroadcastKind::Beacon {
+            self.record_silent_beacon();
+        }
+        Err(refusal)
     }
 
     /// Hand a broadcast that passed its checks to the modem.
@@ -1655,6 +1682,7 @@ impl App {
         let line = self.discovery.state(state, detail.as_deref());
         self.emit(AppEvent::ModemState { state, detail });
         self.emit(line);
+        self.wait_state_changed(state);
         self.beacon.sched.on_state(state, tokio::time::Instant::now());
         let out = self.broadcasts.state(state);
         self.publish_broadcasts(out);
@@ -1688,6 +1716,7 @@ impl App {
         // (ModemOptions::slot).
         self.task = None;
         self.call_unseen = false;
+        self.drop_wait("not sent: the station changed");
         self.modem_opts.busy_detect = self.busy_detect();
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2114,6 +2143,7 @@ impl App {
             finalise_on_disconnect: self.finalise_on_disconnect(),
             adif_mode: self.adif_mode(),
             busy_detect: self.busy_detect(),
+            tx_wait: self.wait_view().map(Box::new),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
             encryption: Box::new(self.encryption_state()),

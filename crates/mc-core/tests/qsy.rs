@@ -7,7 +7,7 @@ mod common;
 use mc_core::app::qsy::{QsyView, QsyWindows};
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
-    FrequencyEntry, ModemState, RigConfig, RigLinkView, RigPttView,
+    FrequencyEntry, ModemState, RigConfig, RigLinkView, RigPttView, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_core::station::{Station, StationConfig};
@@ -123,6 +123,9 @@ async fn app_with(
         sim_root: Some(root.join(call)),
         stations_root: Some(root.join(call).join("stations")),
         qsy_windows: Some(windows()),
+        // Sends right after the attach go at once: waiting for a clear
+        // channel is tests/wait.rs's subject.
+        wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
         ..AppOptions::default()
     };
     let h = spawn_app(Store::open_in_memory().unwrap(), opts);

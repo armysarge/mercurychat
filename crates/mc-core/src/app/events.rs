@@ -5,6 +5,7 @@
 
 use super::beacon::BeaconStatus;
 use super::broadcast::{BroadcastKind, BroadcastOutcome};
+use super::channel::TxWaitView;
 use super::chat::ChatMessage;
 use super::discovery::{ActivityEntry, HeardBroadcast, HeardStation};
 use super::info::{PeerSnr, PeerStation};
@@ -152,6 +153,10 @@ pub enum AppEvent {
     /// The beacon schedule, its suppression or the channel state changed.
     Beacon {
         status: BeaconStatus,
+    },
+    /// What waits for a clear channel changed (`null`: nothing waits).
+    TxWait {
+        wait: Option<TxWaitView>,
     },
     /// The telemetry view changed (OBS-01); at most 2 a second, and the
     /// snapshot always has the latest.
