@@ -17,6 +17,7 @@ import type { EndpointCheck } from "../bindings/EndpointCheck";
 import type { StationProfile } from "../bindings/StationProfile";
 import type { WizardStation } from "../bindings/WizardStation";
 import { builtin } from "../builtin";
+import { callsignLimit } from "../callsignLimit";
 import { info } from "../diag";
 import { activeProfile, snapshot } from "../store";
 import { wizard } from "../wizardState";
@@ -51,6 +52,10 @@ const ex = ref({
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
   broadcastPort: 8100 as number | "", telemetryUrl: "ws://127.0.0.1:10000/websocket",
 });
+// A callsign Mercury cannot place calls (or send a CQ) from: said as it is typed.
+const biLimit = computed(() => callsignLimit(bi.value.callsign));
+const exLimit = computed(() => callsignLimit(ex.value.callsign));
+const simLimit = computed(() => callsignLimit(simCall.value));
 // The spectrum address follows the host until the operator edits it.
 let telemetryEdited = false;
 const markTelemetryEdited = () => { telemetryEdited = true; };
@@ -218,6 +223,7 @@ async function checkExisting() {
       <template v-if="!given">
         <label>{{ t("profile.callsign") }} <input v-model="bi.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
         <span v-if="errors['bi.callsign']" class="field-error">{{ errors["bi.callsign"] }}</span>
+        <span v-else-if="biLimit" class="warn small callsign-limit">{{ t(biLimit) }}</span>
       </template>
       <details class="advanced">
         <summary>{{ t("profile.advanced") }}</summary>
@@ -252,6 +258,7 @@ async function checkExisting() {
       <template v-if="!given">
         <label>{{ t("profile.callsign") }} <input v-model="ex.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
         <span v-if="errors['ex.callsign']" class="field-error">{{ errors["ex.callsign"] }}</span>
+        <span v-else-if="exLimit" class="warn small callsign-limit">{{ t(exLimit) }}</span>
       </template>
       <div class="row">
         <label>{{ t("profile.host") }} <input v-model="ex.host" name="host" class="mono" size="16" autocomplete="off" spellcheck="false" @input="hostChanged" /></label>
@@ -286,6 +293,7 @@ async function checkExisting() {
       <template v-if="!given">
         <label>{{ t("profile.callsign") }} <input v-model="simCall" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
         <span v-if="errors['sim.callsign']" class="field-error">{{ errors["sim.callsign"] }}</span>
+        <span v-else-if="simLimit" class="warn small callsign-limit">{{ t(simLimit) }}</span>
       </template>
       <div><button type="submit" class="primary" :disabled="busy">{{ t("profile.useSimulator") }}</button></div>
     </form>

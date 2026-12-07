@@ -6,6 +6,7 @@
 //! sees split TCP reads. Fault injection: hold bytes "in flight", drop the RF
 //! link, or kill a station's client sockets. This is NOT a waveform test.
 
+use crate::Callsign;
 use rand::Rng;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -52,6 +53,8 @@ struct Station {
     encrypt_wrong: bool,
     /// Send no `ENCRYPTED LINK` / `UNENCRYPTED LINK` line (fault injection).
     mute_link_line: bool,
+    /// Read commands with this first word and never answer them (fault injection).
+    unanswered: Option<String>,
     /// `peers_dir`: per peer callsign, whether the key held for it is its own.
     trusts: std::collections::HashMap<String, bool>,
 }
@@ -337,6 +340,12 @@ impl FakeNet {
         self.shared.lock().unwrap().st[i].mode_wrong = wrong;
     }
 
+    /// Make station `i` take every command whose first word is `word` and
+    /// never answer it, as a Mercury that has stopped answering; `None` ends it.
+    pub fn set_unanswered(&self, i: usize, word: Option<&str>) {
+        self.shared.lock().unwrap().st[i].unanswered = word.map(str::to_string);
+    }
+
     /// Make station `i` answer `LISTEN ON` with WRONG.
     pub fn set_listen_wrong(&self, i: usize, wrong: bool) {
         self.shared.lock().unwrap().st[i].listen_wrong = wrong;
@@ -551,6 +560,9 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
     }
     let mut s = net.shared.lock().unwrap();
     s.log.push(format!("{}> {line}", ["A", "B"][i]));
+    if s.st[i].unanswered.is_some() && s.st[i].unanswered.as_deref() == words.first().copied() {
+        return;
+    }
     match words.as_slice() {
         ["MYCALL", c, ..] => {
             s.st[i].mycall = Some((*c).to_string());
@@ -590,6 +602,8 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             s.st[i].monitor = *v == "ON";
             send_line(&s, i, "OK");
         }
+        // As 1.9.27: a CQ carries its source coded, A-Z, 0-9 and '-', at most 15.
+        ["CQFRAME", c, _] if !Callsign::parse(c).is_ok_and(|c| c.can_cq()) => send_line(&s, i, "WRONG"),
         ["CQFRAME", c, bw] => {
             send_line(&s, i, "OK");
             let (c, bw) = ((*c).to_string(), (*bw).to_string());
@@ -604,8 +618,17 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             let on = if s.st[i].busy_detect { "ON" } else { "OFF" };
             send_line(&s, i, &format!("BUSYDETECT {on}"));
         }
+        // TNC.md SN: the last frame's SNR, one decimal (0.0 before any).
+        ["SN"] => send_line(&s, i, "SN 0.0"),
         ["PUBLIC", _] | ["CHAT", _] | ["COMPRESSION", _] => send_line(&s, i, "OK"),
         [bw] if bw.starts_with("BW") => send_line(&s, i, "OK"),
+        // As 1.9.27: a CALL carries MYCALL's primary coded, at most 14 (it
+        // can still answer: an ACCEPT carries only CRC16s).
+        ["CONNECT", _, _]
+            if s.st[i].mycall.as_deref().is_some_and(|c| !Callsign::parse(c).is_ok_and(|c| c.can_call())) =>
+        {
+            send_line(&s, i, "WRONG")
+        }
         ["CONNECT", a, b] => {
             send_line(&s, i, "OK");
             let (a, b) = ((*a).to_string(), (*b).to_string());

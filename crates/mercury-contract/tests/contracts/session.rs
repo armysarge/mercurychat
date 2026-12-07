@@ -96,6 +96,37 @@ async fn call_to_nobody_times_out() {
     .await;
 }
 
+/// 1.9.27: MYCALL takes a callsign a CALL cannot carry (a '/', or over 14
+/// characters), which can still answer calls; but CONNECT from it is WRONG,
+/// and so is a CQFRAME from it with a '/' (a CQ carries 15, no '/').
+/// MercuryChat explains both to the operator (app/modem.rs `cannot_call`).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_callsign_mercury_cannot_code_cannot_call_or_cq() {
+    contract("a_callsign_mercury_cannot_code_cannot_call_or_cq", Tag::Both, |t| async move {
+        let a = attach(&t.a, &t).await;
+        let portable = Callsign::parse(&format!("{}/P", t.a.call.as_str())).unwrap();
+        assert_eq!(a.client.command(&Command::MyCall(portable.clone())).await, Ok(Ack::Ok));
+        let connect = Command::Connect { mycall: portable.clone(), theircall: t.b.call.clone() };
+        assert_eq!(a.client.command(&connect).await, Ok(Ack::Wrong));
+        let cq = Command::CqFrame { source: portable, bw: Bandwidth::Bw2300 };
+        assert_eq!(a.client.command(&cq).await, Ok(Ack::Wrong));
+        // The lab's own callsign calls again.
+        assert_eq!(a.client.command(&Command::MyCall(t.a.call.clone())).await, Ok(Ack::Ok));
+    })
+    .await;
+}
+
+/// TNC.md MODE: a bare `BUSY` while a session is up, answering the command.
+/// Left unanswered, the client would wait out its timeout and need re-attach.
+#[tokio::test(flavor = "multi_thread")]
+async fn mode_during_a_session_answers_busy() {
+    contract("mode_during_a_session_answers_busy", Tag::Both, |t| async move {
+        let (a, _b) = link(&t).await;
+        assert_eq!(a.client.command(&Command::Mode(0)).await, Ok(Ack::Busy));
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn bw_and_mode_ok() {
     contract("bw_and_mode_ok", Tag::Both, |t| async move {

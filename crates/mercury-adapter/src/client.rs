@@ -75,6 +75,8 @@ pub enum CommandError {
 pub enum Ack {
     Ok,
     Wrong,
+    /// `BUSY`: refused because a session is up (MODE, TNC.md).
+    Busy,
 }
 
 /// Events delivered by the control reader.
@@ -163,6 +165,7 @@ impl MercuryClient {
                         let ack = match ev {
                             ControlEvent::Ok => Some(Ack::Ok),
                             ControlEvent::Wrong => Some(Ack::Wrong),
+                            ControlEvent::SessionBusy => Some(Ack::Busy),
                             // `TUNE ?` is answered with its level, not OK.
                             ControlEvent::Tune(_) => Some(Ack::Ok),
                             _ => None,
@@ -205,6 +208,13 @@ impl MercuryClient {
 
     pub fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
+    }
+
+    /// A command went unanswered, so what Mercury did with it is unknown:
+    /// every later command is refused ([`CommandError::NeedsReconcile`])
+    /// until a new attach.
+    pub fn needs_reconcile(&self) -> bool {
+        self.needs_reconcile.load(Ordering::SeqCst)
     }
 
     /// Send one command and wait for its OK/WRONG. Acknowledgement is not

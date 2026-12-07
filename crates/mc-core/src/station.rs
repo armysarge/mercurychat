@@ -283,6 +283,12 @@ impl Station {
         self.att.as_ref().is_some_and(|a| !a.client.is_closed())
     }
 
+    /// A command went unanswered: Mercury's state is unknown, and only
+    /// [`Station::recover`] makes the client usable again.
+    pub fn needs_reattach(&self) -> bool {
+        self.att.as_ref().is_some_and(|a| a.client.needs_reconcile())
+    }
+
     pub fn generation(&self) -> u64 {
         self.att.as_ref().map(|a| a.client.generation()).unwrap_or(0)
     }
@@ -328,6 +334,7 @@ impl Station {
         match att.client.command(&c).await? {
             Ack::Ok => Ok(()),
             Ack::Wrong => Err(StationError::Wrong(wire.trim_end().into())),
+            Ack::Busy => Err(StationError::Wrong(format!("{} (a session is up)", wire.trim_end()))),
         }
     }
 
@@ -743,7 +750,16 @@ impl Station {
                     r = reqs.recv() => match r {
                         Some(StationRequest::Command(c, reply)) => {
                             transcript.push(TranscriptLine { t_ms: started.elapsed().as_millis(), generation, line: format!("> {}", c.wire().trim_end()) });
-                            let _ = reply.send(client.command(&c).await);
+                            let res = client.command(&c).await;
+                            // A hang-up this client cannot get through (this or an
+                            // earlier command went unanswered) would leave the link
+                            // up: drop the sockets, and the recovery's ABORT ends it.
+                            let lost = matches!(res, Err(mercury_adapter::CommandError::Timeout | mercury_adapter::CommandError::NeedsReconcile));
+                            let hang_up = matches!(c, Command::Disconnect | Command::Abort);
+                            let _ = reply.send(res);
+                            if lost && hang_up {
+                                return true;
+                            }
                         }
                         Some(StationRequest::DropSockets) => return true,
                         None => std::future::pending::<()>().await,

@@ -39,6 +39,20 @@ async fn status_lines_parse() {
     .await;
 }
 
+/// TNC.md SN: `SN <dB>` on every frame decoded, and as the answer to `SN`.
+/// The SNR the app shows is read from it as a number (station.rs).
+#[tokio::test(flavor = "multi_thread")]
+async fn sn_answers_a_number() {
+    contract("sn_answers_a_number", Tag::Both, |t| async move {
+        let mut a = attach(&t.a, &t).await;
+        a.client.query("SN").await.unwrap();
+        let ev = next_event(&mut a, t.reply(), "SN", |e| matches!(e, ControlEvent::Sn(_))).await;
+        let ControlEvent::Sn(v) = ev else { unreachable!() };
+        assert!(v.trim().parse::<f32>().is_ok_and(f32::is_finite), "SN {v}");
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn iamalive_seen() {
     // Mercury sends IAMALIVE on its own while a client is attached; the fake does not.

@@ -28,6 +28,25 @@ impl Callsign {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Whether Mercury can put this callsign in a CALL, and so place calls
+    /// as it: A-Z, 0-9 and '-', at most 14 (1.9.27 `callsign_encodable`,
+    /// `CALL_FRAME_MAX_CALLSIGN`). Any callsign can answer: an ACCEPT
+    /// carries only CRC16s. With MYCALL set to one that cannot, every
+    /// CONNECT is WRONG.
+    pub fn can_call(&self) -> bool {
+        self.encodable(14)
+    }
+
+    /// Whether Mercury can send a CQ from this callsign: as [`Self::can_call`],
+    /// at most 15 (`CQ_FRAME_MAX_CALLSIGN`). Otherwise CQFRAME is WRONG.
+    pub fn can_cq(&self) -> bool {
+        self.encodable(15)
+    }
+
+    fn encodable(&self, max: usize) -> bool {
+        self.0.len() <= max && self.0.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }
 }
 
 impl fmt::Display for Callsign {
@@ -128,6 +147,21 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Mercury 1.9.27's own cases (tests/data_interfaces/test_tcp_interfaces.c).
+    #[test]
+    fn what_mercury_can_call_and_cq_from() {
+        let c = |s: &str| Callsign::parse(s).unwrap();
+        for ok in ["ZS6ABC", "ZS6ABC-1", "N0CALL-100", "HERMES-GW-01", "ABCDEFGHIJKLMN"] {
+            assert!(c(ok).can_call() && c(ok).can_cq(), "{ok}");
+        }
+        for portable in ["ZS6ABC/P", "VK2/ZS6ABC"] {
+            assert!(!c(portable).can_call() && !c(portable).can_cq(), "{portable}");
+        }
+        // 15 characters: a CQ carries it, a CALL does not.
+        assert!(!c("ABCDEFGHIJKLMNO").can_call());
+        assert!(c("ABCDEFGHIJKLMNO").can_cq());
+    }
 
     #[test]
     fn callsign_validation() {

@@ -294,8 +294,16 @@ mod service {
         (h, rx)
     }
 
+    /// [`ready_on`] in memory, then Listening: Mercury has answered every
+    /// start-up command, so the test may pause the clock. Paused before that,
+    /// the clock can run out LISTEN ON's answer time while the fake's real
+    /// socket still carries the OK; the modem then attaches again, which
+    /// disarms beacons (seen on Linux CI once an unanswered command led to a
+    /// re-attach, Dec 2026).
     async fn ready(root: &Path, profile: StationProfile) -> (AppHandle, Receiver<EventEnvelope>) {
-        ready_on(Store::open_in_memory().unwrap(), root, profile).await
+        let (h, mut rx) = ready_on(Store::open_in_memory().unwrap(), root, profile).await;
+        state(&mut rx, ModemState::Listening).await;
+        (h, rx)
     }
 
     async fn snap(h: &AppHandle) -> AppSnapshot {
@@ -358,7 +366,8 @@ mod service {
         net.set_unanswered_calls(true);
         net.set_listen_delay(Duration::from_millis(300));
         let dir = tempfile::tempdir().unwrap();
-        let (h, mut rx) = ready(dir.path(), profile(&net, Some("KG33"))).await;
+        // Ready only: the call goes before LISTEN ON is answered.
+        let (h, mut rx) = ready_on(Store::open_in_memory().unwrap(), dir.path(), profile(&net, Some("KG33"))).await;
         done(&h, AppCommand::Call { peer: "ZS6PEER".into() }).await;
         tokio::time::sleep(Duration::from_millis(900)).await;
         done(&h, AppCommand::CancelCall).await;
@@ -539,7 +548,8 @@ mod service {
         tokio::time::sleep(Duration::from_millis(500)).await;
         let h = spawn_app(Store::open(&db).unwrap(), opts(dir.path()));
         let mut rx = h.subscribe();
-        state(&mut rx, ModemState::Ready).await;
+        // Settled before the clock is paused (see `ready`).
+        state(&mut rx, ModemState::Listening).await;
         tokio::time::pause();
         let b = beacon(&h).await;
         assert!(b.preferred, "the preference is kept");

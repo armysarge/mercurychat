@@ -79,6 +79,10 @@ pub enum ControlEvent {
     Bitrate(String),
     IAmAlive,
     Busy(bool),
+    /// A bare `BUSY`: the answer to `MODE <n>` while a session (or a broadcast
+    /// carousel) is up (TNC.md MODE). It answers that command; `BUSY ON`/`OFF`
+    /// are [`Self::Busy`].
+    SessionBusy,
     CqFrame {
         source: String,
         bandwidth: String,
@@ -128,6 +132,7 @@ pub fn parse_event(line: &str) -> ControlEvent {
         ("ENCRYPTION", ["DISABLED"]) => ControlEvent::Encryption { ready: false },
         ("BUSY", ["ON"]) => ControlEvent::Busy(true),
         ("BUSY", ["OFF"]) => ControlEvent::Busy(false),
+        ("BUSY", []) => ControlEvent::SessionBusy,
         ("CQFRAME", [s, bw]) => ControlEvent::CqFrame { source: (*s).to_string(), bandwidth: (*bw).to_string() },
         ("MONITOR", _) => ControlEvent::Monitor(rest.join(" ")),
         ("VARA", _) | ("VERSION", ["VARA", ..]) => ControlEvent::Version(line.into()),
@@ -154,6 +159,13 @@ mod tests {
     fn too_long_line() {
         let mut p = LineParser::new();
         assert_eq!(p.push(&vec![b'A'; MAX_LINE + 1]), Err(LineTooLong));
+    }
+
+    #[test]
+    fn bare_busy_answers_a_command() {
+        assert_eq!(parse_event("BUSY"), ControlEvent::SessionBusy);
+        assert_eq!(parse_event("BUSY ON"), ControlEvent::Busy(true));
+        assert_eq!(parse_event("BUSY OFF"), ControlEvent::Busy(false));
     }
 
     #[test]

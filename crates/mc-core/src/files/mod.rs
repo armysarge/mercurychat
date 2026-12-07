@@ -10,10 +10,25 @@ pub use unpack::{unpack_zstd, UnpackError};
 
 use std::path::{Path, PathBuf};
 
-const RESERVED: [&str; 22] = [
+const RESERVED: [&str; 24] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
-    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "CONIN$", "CONOUT$",
 ];
+
+/// The device a name's stem would open on Windows, as Windows reads it: the
+/// superscript digits ¹ ² ³ count as 1 2 3 (COM¹ is COM1), and spaces or dots
+/// at the end are dropped.
+fn device_stem(s: &str) -> String {
+    let stem = s.split('.').next().unwrap_or("").trim_end_matches([' ', '.']);
+    stem.chars()
+        .map(|c| match c {
+            '¹' => '1',
+            '²' => '2',
+            '³' => '3',
+            c => c.to_ascii_uppercase(),
+        })
+        .collect()
+}
 
 /// Reduce a peer-supplied name to a safe single path component.
 pub fn sanitize_name(offered: &str) -> String {
@@ -24,8 +39,7 @@ pub fn sanitize_name(offered: &str) -> String {
     if s.is_empty() {
         s = "file".into();
     }
-    let stem = s.split('.').next().unwrap_or("").to_ascii_uppercase();
-    if RESERVED.contains(&stem.as_str()) {
+    if RESERVED.contains(&device_stem(&s).as_str()) {
         s = format!("_{s}");
     }
     while s.len() > 120 {
@@ -150,6 +164,18 @@ mod tests {
         assert_eq!(sanitize_name("a\u{0}b?.bin"), "a_b_.bin");
         assert_eq!(sanitize_name("photo.jpg"), "photo.jpg");
         assert!(sanitize_name(&"x".repeat(300)).len() <= 120);
+    }
+
+    /// Audit (Dec 2026): device names as Windows reads them, which the plain
+    /// list missed: superscript digits, the console pair, a trailing space.
+    #[test]
+    fn device_names_as_windows_reads_them() {
+        for name in ["COM¹.txt", "lpt³", "CONIN$", "conout$.log", "NUL .txt", "aux..txt"] {
+            assert!(sanitize_name(name).starts_with('_'), "{name} -> {}", sanitize_name(name));
+        }
+        for name in ["COM10.txt", "console.txt", "nully.txt", "COM.txt"] {
+            assert!(!sanitize_name(name).starts_with('_'), "{name} -> {}", sanitize_name(name));
+        }
     }
 
     /// Final review 2: format characters (bidi overrides, zero-width) can't
