@@ -26,6 +26,8 @@ pub(super) enum Waiting {
         kind: BroadcastKind,
         payload: Vec<u8>,
     },
+    /// Mercury's tuning carrier.
+    Tune,
 }
 
 impl Waiting {
@@ -33,13 +35,14 @@ impl Waiting {
         match self {
             Waiting::Call { .. } => WaitKind::Call,
             Waiting::Broadcast { kind, .. } => WaitKind::of(*kind),
+            Waiting::Tune => WaitKind::Tune,
         }
     }
 
     fn peer(&self) -> Option<String> {
         match self {
             Waiting::Call { peer, .. } => Some(peer.as_str().to_string()),
-            Waiting::Broadcast { .. } => None,
+            Waiting::Broadcast { .. } | Waiting::Tune => None,
         }
     }
 }
@@ -71,7 +74,7 @@ impl App {
         if let Some(why) = self.waiting_refusal() {
             return Err(match what {
                 Waiting::Broadcast { kind, .. } => self.refuse_broadcast(kind, why),
-                Waiting::Call { .. } => conflict(why),
+                Waiting::Call { .. } | Waiting::Tune => conflict(why),
             });
         }
         let now = Instant::now();
@@ -126,7 +129,16 @@ impl App {
     /// CancelCall or Abort on a call waiting for the channel; false if no
     /// call waits.
     pub(super) fn cancel_waiting_call(&mut self) -> bool {
-        if !matches!(self.wait, Some(TxWait { what: Waiting::Call { .. }, .. })) {
+        self.cancel_waiting(WaitKind::Call)
+    }
+
+    /// Tune off on a Tune waiting for the channel; false if none waits.
+    pub(super) fn cancel_waiting_tune(&mut self) -> bool {
+        self.cancel_waiting(WaitKind::Tune)
+    }
+
+    fn cancel_waiting(&mut self, what: WaitKind) -> bool {
+        if self.wait.as_ref().is_none_or(|w| w.view.what != what) {
             return false;
         }
         self.cancel_wait().is_ok()
@@ -145,22 +157,21 @@ impl App {
     }
 
     /// The modem moved on: what waits no longer can. A waiting call shows as
-    /// Calling; a waiting broadcast needs the modem idle.
+    /// Calling; a waiting broadcast or Tune needs the modem idle.
     pub(super) fn wait_state_changed(&mut self, state: ModemState) {
         let Some(w) = &self.wait else { return };
-        let call = matches!(w.what, Waiting::Call { .. });
-        let keeps = if call {
-            state == ModemState::Calling
-        } else {
-            matches!(state, ModemState::Ready | ModemState::Listening)
+        let broadcast = matches!(w.what, Waiting::Broadcast { .. });
+        let keeps = match w.what {
+            Waiting::Call { .. } => state == ModemState::Calling,
+            Waiting::Broadcast { .. } | Waiting::Tune => matches!(state, ModemState::Ready | ModemState::Listening),
         };
         if keeps {
             return;
         }
         let why = match state {
             ModemState::Negotiating | ModemState::Connected => "a call came in".to_string(),
-            other if call => format!("the modem is {}", format!("{other:?}").to_lowercase()),
-            other => GateRefusal::NotIdle(other).message().trim_start_matches("not sent: ").to_string(),
+            other if broadcast => GateRefusal::NotIdle(other).message().trim_start_matches("not sent: ").to_string(),
+            other => format!("the modem is {}", format!("{other:?}").to_lowercase()),
         };
         self.drop_wait(&why);
     }
@@ -210,9 +221,19 @@ impl App {
                     Ok(())
                 }
             }
+            // Taken from the slot already, so the rig gate sees the station idle.
+            Waiting::Tune => {
+                let started = self.tune_checks().and_then(|_| self.start_tune().map(|_| ()));
+                if let Err(e) = &started {
+                    let line = self.discovery.note("rig", format!("Tune not started: {e}"));
+                    self.emit(line);
+                }
+                started
+            }
         };
         if sent.is_ok() && busy {
-            let line = self.discovery.note("busy", format!("{} sent with the channel busy (Send now)", kind.text()));
+            let did = if kind == WaitKind::Tune { "started" } else { "sent" };
+            let line = self.discovery.note("busy", format!("{} {did} with the channel busy (Send now)", kind.text()));
             self.emit(line);
         }
         sent
@@ -223,6 +244,7 @@ impl App {
         match what {
             Waiting::Broadcast { kind, payload } => self.dispatch_broadcast(kind, payload),
             Waiting::Call { peer, .. } => self.command_modem(ModemCmd::Call(peer)),
+            Waiting::Tune => self.start_tune().map(|_| ()),
         }
     }
 
@@ -256,6 +278,15 @@ impl App {
                 self.emit(line);
                 self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: why });
                 self.qsy_call_failed();
+            }
+            Waiting::Tune => {
+                let why = match how {
+                    Unsent::Cancelled => "cancelled".to_string(),
+                    Unsent::GaveUp => stayed_busy,
+                    Unsent::Dropped(why) => why,
+                };
+                let line = self.discovery.note("rig", format!("Tune not started: {why}"));
+                self.emit(line);
             }
         }
     }

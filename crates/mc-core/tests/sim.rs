@@ -3,7 +3,7 @@
 
 use mc_core::app::{
     spawn_app, AppCommand, AppEvent, AppHandle, AppOptions, CommandOk, EventEnvelope, ModemState, OwnerCheck,
-    RigChange, RigLinkView, RigPttView, RIG_SOURCE,
+    RigChange, RigLinkView, RigPttView, WaitTiming, RIG_SOURCE,
 };
 use mc_core::profile::StationProfile;
 use mc_core::sim::SimModem;
@@ -209,7 +209,14 @@ async fn editing_the_active_profile_reattaches_its_modem() {
 async fn sim_with_rig(root: &std::path::Path) -> AppHandle {
     let h = spawn_app(
         Store::open_in_memory().unwrap(),
-        AppOptions { sim_root: Some(root.to_path_buf()), sim_rig: true, ..AppOptions::default() },
+        AppOptions {
+            sim_root: Some(root.to_path_buf()),
+            sim_rig: true,
+            // Tune or a CQ right after the attach goes at once: waiting for a
+            // clear channel is tests/wait.rs's subject.
+            wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
+            ..AppOptions::default()
+        },
     );
     let id = match h.call(AppCommand::SaveProfile { profile: StationProfile::new_simulator("ZS6ABC") }).await.unwrap() {
         CommandOk::Profile(p) => p.id,
