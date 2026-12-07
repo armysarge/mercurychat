@@ -14,21 +14,24 @@ const MIN: Duration = Duration::from_secs(60);
 mod scheduler {
     use super::*;
 
-    /// A scheduler whose jitter draw is always `u`, armed at `t0` and idle.
+    /// A scheduler whose jitter draw is always `u`, armed at `t0` and idle,
+    /// with a 10-minute interval (the tests' arithmetic, not a product value).
     fn armed(u: f64, t0: Instant) -> BeaconScheduler {
         let mut s = BeaconScheduler::new(Box::new(move || u));
+        s.set_interval(10, t0);
         s.on_state(ModemState::Ready, t0);
         s.arm(t0);
         s
     }
 
+    /// The jitter only adds (send gaps, 7 Dec 2026): the interval is the
+    /// least time between two beacons.
     #[test]
-    fn jitter_bounds_are_85_to_115_percent_of_the_interval() {
+    fn jitter_only_adds_0_to_15_percent() {
         let t0 = Instant::now();
-        assert_eq!(armed(0.0, t0).deadline(), Some(t0 + Duration::from_secs_f64(8.5 * 60.0)));
+        assert_eq!(armed(0.0, t0).deadline(), Some(t0 + 10 * MIN));
         let late = armed(0.999_999, t0).deadline().unwrap() - t0;
         assert!(late < Duration::from_secs_f64(11.5 * 60.0) && late > Duration::from_secs_f64(11.49 * 60.0));
-        assert_eq!(armed(0.5, t0).deadline(), Some(t0 + 10 * MIN));
     }
 
     #[test]
@@ -47,7 +50,7 @@ mod scheduler {
     #[test]
     fn due_during_a_qsy_waits_for_it() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.on_qsy(true, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "due during the QSY: nothing is sent");
         assert_eq!(s.suppressed(t0 + 10 * MIN).as_deref(), Some("a QSY is under way"));
@@ -60,7 +63,7 @@ mod scheduler {
     #[test]
     fn due_during_calling_is_skipped_not_queued() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.on_state(ModemState::Calling, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "due while calling: nothing is sent");
         assert_eq!(s.deadline(), None, "and nothing waits for the call to end");
@@ -76,7 +79,7 @@ mod scheduler {
     #[test]
     fn due_during_draining_then_session_ends_sends_once_after_an_interval() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.on_state(ModemState::Negotiating, t0 + 2 * MIN);
         s.on_state(ModemState::Connected, t0 + 3 * MIN);
         s.on_state(ModemState::Draining, t0 + 9 * MIN);
@@ -102,7 +105,7 @@ mod scheduler {
         use ModemState::*;
         for state in [Unavailable, Attaching, Calling, Negotiating, Connected, Draining, Recovering, Faulted] {
             let t0 = Instant::now();
-            let mut s = armed(0.5, t0);
+            let mut s = armed(0.0, t0);
             s.on_state(state, t0 + MIN);
             assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "{state:?}");
             assert_eq!(s.tick(t0 + 40 * MIN), Tick::Nothing, "{state:?}");
@@ -112,7 +115,7 @@ mod scheduler {
     #[test]
     fn faulted_or_disarmed_suppresses_with_reason() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         assert_eq!(s.suppressed(t0), None);
         s.on_state(ModemState::Faulted, t0);
         assert_eq!(s.suppressed(t0).as_deref(), Some("the modem is faulted"));
@@ -121,7 +124,7 @@ mod scheduler {
         let why = s.suppressed(t0).expect("a reason when disarmed");
         assert!(why.contains("off"), "{why}");
         // A modem that is not attached disarms too, and says so.
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.on_state(ModemState::Recovering, t0);
         assert!(!s.active());
         assert!(s.suppressed(t0).is_some());
@@ -136,7 +139,7 @@ mod scheduler {
     #[test]
     fn a_due_beacon_waits_for_the_channel_then_goes() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(None, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
         assert_eq!(s.suppressed(t0 + 10 * MIN).as_deref(), Some("waiting for a clear channel"));
@@ -153,7 +156,7 @@ mod scheduler {
     #[test]
     fn busy_again_before_the_minute_waits_again() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         let ok = t0 + 11 * MIN;
         s.set_channel(Some(ok), t0 + 10 * MIN - Duration::from_secs(30));
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
@@ -169,7 +172,7 @@ mod scheduler {
     #[test]
     fn the_channel_is_busy_before_a_beacon_is_due() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(None, t0 + MIN);
         assert_eq!(s.suppressed(t0 + MIN).as_deref(), Some("the channel is busy"));
         assert_eq!(s.deadline(), Some(t0 + 10 * MIN), "nothing is due yet, so nothing moves");
@@ -180,7 +183,7 @@ mod scheduler {
         // Clear again (or our own transmission just ended): a beacon due now
         // would wait, but nothing is due and the channel is not busy.
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(Some(t0 + 2 * MIN), t0 + MIN);
         assert_eq!(s.suppressed(t0 + MIN), None);
         assert_eq!(s.deadline(), Some(t0 + 10 * MIN));
@@ -189,7 +192,7 @@ mod scheduler {
     #[test]
     fn a_link_turns_a_channel_wait_into_a_modem_wait() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(None, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "waits for the channel");
         s.on_state(ModemState::Connected, t0 + 11 * MIN);
@@ -203,22 +206,46 @@ mod scheduler {
     #[test]
     fn beacon_now_takes_the_place_of_a_waiting_beacon() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(None, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
         let sent = t0 + 11 * MIN;
         s.on_beacon_sent(sent);
         assert_eq!(s.deadline(), Some(sent + 10 * MIN));
-        // Not waiting: a beacon sent by hand leaves the schedule alone.
-        let mut s = armed(0.5, t0);
-        s.on_beacon_sent(t0 + MIN);
-        assert_eq!(s.deadline(), Some(t0 + 10 * MIN));
+    }
+
+    /// Beacon now restarts the schedule (send gaps, 7 Dec 2026): the next
+    /// automatic beacon is an interval after it, not where it was due.
+    #[test]
+    fn beacon_now_restarts_the_schedule() {
+        let t0 = Instant::now();
+        let mut s = armed(0.0, t0);
+        s.on_beacon_sent(t0 + 3 * MIN);
+        assert_eq!(s.deadline(), Some(t0 + 13 * MIN));
+    }
+
+    /// Review Focus 5: the core's gap never refuses an automatic beacon,
+    /// because the schedule is never sooner than an interval after a beacon.
+    #[test]
+    fn the_schedule_is_never_sooner_than_an_interval_after_a_beacon() {
+        let t0 = Instant::now();
+        for u in [0.0, 0.5, 0.999_999] {
+            let mut s = armed(u, t0);
+            let by_hand = t0 + 3 * MIN;
+            s.on_beacon_sent(by_hand);
+            assert!(s.deadline().unwrap() >= by_hand + 10 * MIN, "u {u}: after Beacon now");
+            let due = s.deadline().unwrap();
+            assert_eq!(s.tick(due), Tick::Send, "u {u}");
+            assert!(s.deadline().unwrap() >= due + 10 * MIN, "u {u}: after a scheduled one");
+            s.on_beacon_sent(due);
+            assert!(s.deadline().unwrap() >= due + 10 * MIN, "u {u}: once the modem took it");
+        }
     }
 
     #[test]
     fn an_open_channel_never_holds_a_beacon() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.set_channel(Some(t0), t0);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Send);
     }
@@ -226,7 +253,7 @@ mod scheduler {
     #[test]
     fn one_send_per_due_and_a_changed_interval_redraws() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Send);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "no second beacon at once");
         assert_eq!(s.deadline(), Some(t0 + 20 * MIN));
@@ -240,7 +267,7 @@ mod scheduler {
     fn two_silent_beacons_in_a_row_hold_the_schedule_with_the_reason() {
         let reason = NotConfirmedReason::BroadcastPortSilent.text();
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Send);
         s.on_silent();
         assert!(!s.held(), "one silent beacon is not enough");
@@ -269,7 +296,7 @@ mod scheduler {
     #[test]
     fn rearming_ends_a_hold_and_a_transmitted_beacon_resets_the_count() {
         let t0 = Instant::now();
-        let mut s = armed(0.5, t0);
+        let mut s = armed(0.0, t0);
         s.on_silent();
         s.on_transmitted(t0);
         s.on_silent();
@@ -282,6 +309,23 @@ mod scheduler {
         assert_eq!(s.deadline(), Some(t0 + 11 * MIN));
         s.on_silent();
         assert!(!s.held(), "the count starts again");
+    }
+}
+
+mod prefs {
+    use mc_core::app::BeaconPrefs;
+    use mc_storage::Store;
+
+    /// The interval is 15 to 60 minutes, default 30 (send gaps, 7 Dec 2026):
+    /// a choice stored before is brought into that range, not dropped.
+    #[test]
+    fn stored_intervals_are_kept_between_15_and_60() {
+        let mut store = Store::open_in_memory().unwrap();
+        assert_eq!(BeaconPrefs::load(&store, "p1").interval_min, 30, "nothing stored");
+        for (stored, loaded) in [("5", 15), ("10", 15), ("45", 45), ("90", 60), ("x", 30)] {
+            store.set_setting("profile.p1.beacon.interval_min", stored).unwrap();
+            assert_eq!(BeaconPrefs::load(&store, "p1").interval_min, loaded, "stored {stored}");
+        }
     }
 }
 
@@ -441,7 +485,7 @@ mod service {
         tokio::time::pause();
         let b = beacon(&h).await;
         assert!(!b.active && !b.preferred);
-        assert_eq!((b.interval_min, b.include_grid), (10, true));
+        assert_eq!((b.interval_min, b.include_grid), (30, true));
         assert_eq!((b.next_due_utc, b.last_utc, b.channel), (None, None, ChannelState::Unknown));
         assert!(b.suppressed.is_some(), "off, and it says so");
         advance(40 * MIN).await;
@@ -460,7 +504,7 @@ mod service {
         let b = beacon(&h).await;
         assert!(b.active && b.preferred);
         let due = utc_in_minutes(b.next_due_utc.as_deref().expect("a due time"));
-        assert!((8.4..=11.6).contains(&due), "first beacon due in {due} min");
+        assert!((29.9..=34.6).contains(&due), "first beacon due in {due} min");
         // The change was published.
         let mut published = false;
         while let Ok(ev) = rx.try_recv() {
@@ -469,15 +513,15 @@ mod service {
         assert!(published, "AppEvent::Beacon on arming");
 
         let mut when = None;
-        while when.is_none() && Instant::now() - t0 < 13 * MIN {
+        while when.is_none() && Instant::now() - t0 < 36 * MIN {
             advance(Duration::from_secs(10)).await;
             if sent(&net) > 0 {
                 when = Some(Instant::now() - t0);
             }
         }
-        let when = when.expect("a beacon within 13 minutes");
-        assert!(when >= Duration::from_secs_f64(8.5 * 60.0), "not before 8.5 min: {when:?}");
-        assert!(when <= Duration::from_secs_f64(11.5 * 60.0) + Duration::from_secs(10), "{when:?}");
+        let when = when.expect("a beacon within 36 minutes");
+        assert!(when >= 30 * MIN, "not before the interval: {when:?}");
+        assert!(when <= Duration::from_secs_f64(34.5 * 60.0) + Duration::from_secs(10), "{when:?}");
         let (side, payload) = net.broadcast_log().remove(0);
         assert_eq!(side, 0);
         let b = Beacon::decode(&payload).unwrap();
@@ -485,9 +529,9 @@ mod service {
         let s = beacon(&h).await;
         assert!(s.last_utc.is_some());
         let next = utc_in_minutes(s.next_due_utc.as_deref().unwrap());
-        assert!((8.4..=11.6).contains(&next), "the next one is a whole interval away: {next}");
+        assert!((29.9..=34.6).contains(&next), "the next one is a whole interval away: {next}");
         // Over the next two intervals no more than two more, never two together.
-        advance(25 * MIN).await;
+        advance(75 * MIN).await;
         assert!((1..=3).contains(&(sent(&net) - 1)), "{}", sent(&net));
     }
 
@@ -497,15 +541,18 @@ mod service {
         net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
-        for bad in [0, 4, 61, 1000] {
+        // 15 to 60 minutes (send gaps, 7 Dec 2026): 5 and 10 are no longer offered.
+        for bad in [0, 4, 5, 10, 14, 61, 1000] {
             match h.call(AppCommand::SetBeaconInterval { minutes: bad }).await {
-                Err(AppError::Validation { errors }) => assert_eq!(errors[0].field, "minutes"),
+                Err(AppError::Validation { errors }) => {
+                    assert_eq!((errors[0].field.as_str(), errors[0].message.as_str()), ("minutes", "use 15 to 60 minutes"))
+                }
                 other => panic!("{bad}: {other:?}"),
             }
         }
-        assert_eq!(beacon(&h).await.interval_min, 10);
-        done(&h, AppCommand::SetBeaconInterval { minutes: 5 }).await;
-        assert_eq!(beacon(&h).await.interval_min, 5);
+        assert_eq!(beacon(&h).await.interval_min, 30);
+        done(&h, AppCommand::SetBeaconInterval { minutes: 15 }).await;
+        assert_eq!(beacon(&h).await.interval_min, 15);
         done(&h, AppCommand::SetBeaconInterval { minutes: 60 }).await;
         assert_eq!(beacon(&h).await.interval_min, 60);
     }
@@ -544,7 +591,7 @@ mod service {
         let b = beacon(&h).await;
         assert!(matches!(b.channel, ChannelState::Busy { .. }));
         assert_eq!(b.suppressed.as_deref(), Some("the channel is busy"));
-        advance(12 * MIN).await;
+        advance(35 * MIN).await; // past the first beacon's 30 to 34.5 minutes
         assert_eq!(sent(&net), 0, "busy: the due beacon waits");
         assert_eq!(beacon(&h).await.suppressed.as_deref(), Some("waiting for a clear channel"));
         // The wait was published, not just readable.
@@ -574,7 +621,7 @@ mod service {
         done(&h, AppCommand::SetBeacon { on: true }).await;
         net.send_control(0, "BUSY ON");
         settle().await;
-        advance(12 * MIN).await;
+        advance(35 * MIN).await; // past the first beacon's 30 to 34.5 minutes
         assert_eq!(sent(&net), 0, "busy: the due beacon waits");
         done(&h, AppCommand::SetIgnoreBusy { on: true }).await;
         settle().await;
@@ -749,7 +796,7 @@ mod service {
     }
 
     #[tokio::test(flavor = "current_thread")]
-    async fn beacon_now_goes_through_the_gate_and_leaves_the_schedule_alone() {
+    async fn beacon_now_goes_through_the_gate_and_restarts_the_schedule() {
         let net = FakeNet::start().await;
         net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         net.set_unanswered_calls(true);
@@ -776,7 +823,7 @@ mod service {
         state(&mut rx, ModemState::Listening).await;
         settle().await;
 
-        // Idle: it goes, once, and the schedule is as it was.
+        // Idle: it goes, once, and the schedule restarts from it (send gaps).
         done(&h, AppCommand::SendBeaconNow).await;
         settle().await;
         advance(Duration::from_secs(1)).await;
@@ -792,7 +839,9 @@ mod service {
         );
         let after = beacon(&h).await;
         assert!(after.active && after.preferred);
-        assert_eq!(after.next_due_utc, before.next_due_utc, "the scheduled beacon did not move");
+        assert_ne!(after.next_due_utc, before.next_due_utc, "the scheduled beacon moved");
+        let next = utc_in_minutes(after.next_due_utc.as_deref().unwrap());
+        assert!((29.9..=34.6).contains(&next), "an interval after Beacon now: {next}");
         assert!(after.last_utc.is_some());
         // Not armed: a one-time beacon still works.
         done(&h, AppCommand::SetBeacon { on: false }).await;
@@ -1169,7 +1218,8 @@ mod refused {
         h.call(AppCommand::SetBeacon { on: true }).await.unwrap();
         h.call(AppCommand::SendBeaconNow).await.unwrap(); // the actor's gate cannot see the port
         settle().await;
-        for _ in 0..25 {
+        // 35 minutes: past the first scheduled beacon (30 to 34.5).
+        for _ in 0..70 {
             tokio::time::advance(Duration::from_secs(30)).await;
             settle().await;
         }

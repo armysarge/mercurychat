@@ -193,7 +193,8 @@ pub enum AppCommand {
     SetBeacon {
         on: bool,
     },
-    /// The beacon interval in minutes, 5 to 60 (default 10), kept per profile.
+    /// The beacon interval in minutes, 15 to 60 (default 30), kept per
+    /// profile. It is the least time between two beacons, Beacon now included.
     SetBeaconInterval {
         minutes: u32,
     },

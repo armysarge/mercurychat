@@ -31,17 +31,20 @@ use std::time::Duration;
 use tokio::time::Instant;
 use ts_rs::TS;
 
-/// The shortest and longest configurable interval, in minutes.
-pub const MIN_INTERVAL_MIN: u32 = 5;
+/// The shortest and longest configurable interval, in minutes (send gaps,
+/// 7 Dec 2026: the owner's "minimum is 15 min"; JS8Call operating guidance
+/// asks for its beacons every 30 minutes).
+pub const MIN_INTERVAL_MIN: u32 = 15;
 pub const MAX_INTERVAL_MIN: u32 = 60;
-pub const DEFAULT_INTERVAL_MIN: u32 = 10;
+pub const DEFAULT_INTERVAL_MIN: u32 = 30;
 /// This many consecutive attempts at an unresponsive broadcast port hold
 /// the schedule (lab F3).
 pub const SILENT_HOLD: u32 = 2;
 
 /// Jitter is `interval × (JITTER_LOW + JITTER_SPAN × u)` for `u` in [0, 1).
-const JITTER_LOW: f64 = 0.85;
-const JITTER_SPAN: f64 = 0.30;
+/// It only adds, so the interval is the least time between two beacons.
+const JITTER_LOW: f64 = 1.0;
+const JITTER_SPAN: f64 = 0.15;
 
 /// A source of `u` in [0, 1); production uses `rand`, tests a fixed value.
 pub type Jitter = Box<dyn FnMut() -> f64 + Send>;
@@ -239,11 +242,13 @@ impl BeaconScheduler {
         }
     }
 
-    /// A beacon went to the modem (Beacon now, or the scheduled one). One
-    /// that was waiting for the channel is replaced by it: the next is an
-    /// interval from `now`.
+    /// A beacon went to the modem (Beacon now, or the scheduled one): the
+    /// next is an interval from `now`, and one waiting for the channel is
+    /// replaced by it. Beacon now restarts the schedule (send gaps, 7 Dec
+    /// 2026), so no two beacons are closer than the interval.
     pub fn on_beacon_sent(&mut self, now: Instant) {
-        if std::mem::take(&mut self.channel_wait) && self.active {
+        self.channel_wait = false;
+        if self.active {
             self.next_due = Some(now + self.jittered());
         }
     }
@@ -450,9 +455,11 @@ impl BeaconPrefs {
         let d = BeaconPrefs::default();
         BeaconPrefs {
             preferred: get("preferred").map_or(d.preferred, |v| v == "1"),
+            // A choice from before the range moved (5 and 10 minutes) is
+            // brought into it rather than dropped.
             interval_min: get("interval_min")
-                .and_then(|v| v.parse().ok())
-                .filter(|m| (MIN_INTERVAL_MIN..=MAX_INTERVAL_MIN).contains(m))
+                .and_then(|v| v.parse::<u32>().ok())
+                .map(|m| m.clamp(MIN_INTERVAL_MIN, MAX_INTERVAL_MIN))
                 .unwrap_or(d.interval_min),
             include_grid: get("include_grid").map_or(d.include_grid, |v| v == "1"),
             name: get("name").map_or(d.name, |v| v == "1"),
