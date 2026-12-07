@@ -671,7 +671,8 @@
     "nextQsy": "Próximo QSY {time} UTC: {name}",
     "chooseSoundCard": "Elija una tarjeta de sonido",
     "startingMercury": "Iniciando Mercury…",
-    "mercuryStopped": "Mercury se detuvo: {reason}"
+    "mercuryStopped": "Mercury se detuvo: {reason}",
+    "gapLabel": "{label} {time}"
   },
   "qso": {
     "title": "Registro del QSO",

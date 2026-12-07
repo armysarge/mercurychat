@@ -670,7 +670,8 @@
     "nextQsy": "Next QSY {time} UTC: {name}",
     "chooseSoundCard": "Choose a sound card",
     "startingMercury": "Starting Mercury…",
-    "mercuryStopped": "Mercury stopped: {reason}"
+    "mercuryStopped": "Mercury stopped: {reason}",
+    "gapLabel": "{label} {time}"
   },
   "qso": {
     "title": "QSO record",

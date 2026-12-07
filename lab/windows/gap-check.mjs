@@ -128,6 +128,9 @@ try {
   await fits("gap-cq-home");
   await stationPanel(true);
   const panelCq = await countsDown("G2 station panel", "section.strip button.cq", 1, cqRule);
+  // There the time takes the label's place: the button is still named, with the time.
+  const named = await s.eval("(() => { const b = document.querySelector('section.strip button.cq'); return [b.getAttribute('aria-label'), b.querySelector('.gap-time')?.textContent.trim()]; })()");
+  if (named[0] !== `Call CQ ${named[1]}`) throw new Error(`G2: the panel's CQ button is named "${named[0]}" (time ${named[1]})`);
   await panelButtonsFit("G2");
   await fits("gap-cq-panel");
   await stationPanel(false);
