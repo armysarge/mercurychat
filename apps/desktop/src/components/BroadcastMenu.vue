@@ -4,8 +4,9 @@
 // status line is the message, up to 40 bytes). Only while the modem is idle.
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, txWait } from "../store";
+import { activeProfile, discovery, discoveryError, gapLeftFor, gapTitle, modemState, sendBeaconNow, sendCq, txWait } from "../store";
 import BroadcastMessage from "./BroadcastMessage.vue";
+import GapTime from "./GapTime.vue";
 
 const { t } = useI18n();
 const open = ref(false);
@@ -51,8 +52,8 @@ onUnmounted(() => document.removeEventListener("pointerdown", away));
     </button>
     <div v-if="open" class="broadcast-panel" role="dialog" :aria-label="t('broadcast.title')">
       <div class="buttons">
-        <button class="broadcast-cq" :disabled="!usable" :title="t('strip.idleOnly')" @click="run(sendCq)">{{ t("conversations.footCq") }}</button>
-        <button class="broadcast-beacon" :disabled="!usable" :title="t('strip.idleOnly')" @click="run(sendBeaconNow)">{{ t("conversations.footBeacon") }}</button>
+        <button class="broadcast-cq" :disabled="!usable || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" @click="run(sendCq)">{{ t("conversations.footCq") }}<GapTime kind="cq" /></button>
+        <button class="broadcast-beacon" :disabled="!usable || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" @click="run(sendBeaconNow)">{{ t("conversations.footBeacon") }}<GapTime kind="beacon" /></button>
       </div>
       <BroadcastMessage @sent="open = false" />
       <p v-if="!usable" class="muted small">{{ t("strip.idleOnly") }}</p>

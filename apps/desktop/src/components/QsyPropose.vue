@@ -7,7 +7,8 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeTuning, proposeQsy, suggestQsy } from "../extras";
 import { loadFrequencies, rigUi } from "../rig";
-import { txWait } from "../store";
+import { gapLeftFor, gapTitle, txWait } from "../store";
+import GapTime from "./GapTime.vue";
 
 const props = defineProps<{ to?: string }>();
 const emit = defineEmits<{ done: [sent: boolean] }>();
@@ -19,6 +20,9 @@ const max = computed(() => (props.to ? 3 : 5));
 const chosen = ref<string[]>([]);
 const note = ref("");
 const busy = ref(false);
+/** A suggestion to a station is a broadcast: one a minute (send gaps). A
+ *  proposal inside a link is not. */
+const gapped = computed(() => !!props.to && !!gapLeftFor("qsy"));
 
 function toggle(id: string, on: boolean) {
   chosen.value = on ? [...chosen.value, id].slice(0, max.value) : chosen.value.filter((x) => x !== id);
@@ -54,7 +58,7 @@ async function send() {
     <p v-if="!rigUi.entries.length" class="muted small">{{ t("qsy.noEntries") }}</p>
     <label v-if="!props.to">{{ t("qsy.note") }} <input v-model="note" name="qsy-note" maxlength="64" autocomplete="off" /></label>
     <div class="row">
-      <button type="submit" class="primary qsy-send" :disabled="busy || !chosen.length || !!txWait">{{ t(props.to ? "qsy.suggestSend" : "qsy.proposeSend", chosen.length) }}</button>
+      <button type="submit" class="primary qsy-send" :disabled="busy || !chosen.length || !!txWait || gapped" :title="(props.to && gapTitle('qsy')) || undefined">{{ t(props.to ? "qsy.suggestSend" : "qsy.proposeSend", chosen.length) }}<GapTime v-if="props.to" kind="qsy" /></button>
       <button type="button" @click="emit('done', false)">{{ t("settings.cancel") }}</button>
     </div>
   </form>

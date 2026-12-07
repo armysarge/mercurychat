@@ -1,8 +1,9 @@
 // Shared window state: the core's mirrored snapshot, the open conversation
 // and the layout. Views read it; every change to the core goes through a
 // typed command (api.ts) and comes back as an event.
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
+import { gapLeft } from "./channelWait";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
@@ -126,6 +127,39 @@ export const txWait = computed(() => snapshot.value?.txWait ?? null);
 export const canCall = computed(() => (modemState.value === "ready" || modemState.value === "listening") && !txWait.value);
 export const inSession = computed(() => modemState.value === "negotiating" || modemState.value === "connected");
 export const canAbort = computed(() => inSession.value || ["calling", "draining"].includes(modemState.value));
+
+/** When each kind of broadcast may go again (send gaps, 7 Dec 2026): the UTC
+ *  end of its gap, from the core, which refuses anything sooner. */
+export const broadcastGaps = computed(() => snapshot.value?.broadcastGaps ?? null);
+/** Now, ticking each second while any gap runs, so the countdowns move. */
+const gapNow = ref(Date.now());
+let gapTick: ReturnType<typeof setInterval> | undefined;
+const gapRunning = () => Object.values(broadcastGaps.value ?? {}).some((end) => gapLeft(end, Date.now()) !== "");
+watch(
+  broadcastGaps,
+  () => {
+    gapNow.value = Date.now();
+    if (gapRunning() && !gapTick) {
+      gapTick = setInterval(() => {
+        gapNow.value = Date.now();
+        if (!gapRunning()) {
+          clearInterval(gapTick);
+          gapTick = undefined;
+        }
+      }, 1000);
+    }
+  },
+  { immediate: true },
+);
+/** What is left of `kind`'s gap as m:ss, or "" once it may go. */
+export function gapLeftFor(kind: BroadcastKind): string {
+  return gapLeft(broadcastGaps.value?.[kind], gapNow.value);
+}
+/** Why `kind`'s buttons are off while its gap runs, or "". */
+export function gapTitle(kind: BroadcastKind): string {
+  const time = gapLeftFor(kind);
+  return time ? t(`gap.${kind}`, { time, n: snapshot.value?.beacon.intervalMin ?? 30 }) : "";
+}
 
 const eventListeners: ((e: AppEvent) => void)[] = [];
 /** Be told of every core event as it is applied (desktop notifications). */

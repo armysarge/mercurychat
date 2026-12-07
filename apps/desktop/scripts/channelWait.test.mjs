@@ -4,7 +4,7 @@
 // node --test apps/desktop/scripts/channelWait.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, ignoreLeft, nowCell, waited } from "../src/channelWait.ts";
+import { clock, gapLeft, ignoreLeft, nowCell, waited } from "../src/channelWait.ts";
 
 test("clock: m:ss, and h:mm:ss from an hour; never negative", () => {
   assert.equal(clock(0), "0:00");
@@ -26,6 +26,19 @@ test("ignoreLeft: the time left, or null when off or over", () => {
   assert.equal(ignoreLeft("2026-12-07T09:59:00.000Z", now), null, "a past time is over");
   assert.equal(ignoreLeft("2026-12-07T10:01:58.000Z", now), "1:58");
   assert.equal(ignoreLeft("2026-12-07T10:00:00.400Z", now), "0:01", "a part second still left shows as one");
+});
+
+test("gapLeft: a broadcast's gap as m:ss, or empty once it may go (send gaps)", () => {
+  const end = Date.parse("2026-12-07T10:30:00.000Z");
+  const at = (msBefore) => gapLeft("2026-12-07T10:30:00.000Z", end - msBefore);
+  assert.equal(gapLeft(null, end), "", "none of that kind yet");
+  assert.equal(gapLeft(undefined, end), "");
+  assert.equal(at(0), "", "at the end exactly it may go (Review Focus 1)");
+  assert.equal(at(-5), "", "after the end");
+  assert.equal(at(1), "0:01", "a part second still left shows as one");
+  assert.equal(at(60_000), "1:00");
+  assert.equal(at(30 * 60_000), "30:00");
+  assert.equal(at(60 * 60_000), "60:00", "minutes, never hours: the longest beacon interval");
 });
 
 test("nowCell: transmitting, then waiting, busy, connected, listening", () => {

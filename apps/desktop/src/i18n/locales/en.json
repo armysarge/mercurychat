@@ -582,6 +582,12 @@
     "ignoring": "Busy ignored, {left} left",
     "stopIgnoring": "Stop ignoring"
   },
+  "gap": {
+    "cq": "One CQ a minute. The next can go in {time}.",
+    "beacon": "One beacon every {n} minutes. The next can go in {time}.",
+    "message": "One broadcast message a minute. The next can go in {time}.",
+    "qsy": "One QSY suggestion a minute. The next can go in {time}."
+  },
   "telemetry": {
     "title": "Telemetry",
     "linkLabel": "Telemetry link",

@@ -10,10 +10,13 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, snapshot, txWait } from "../store";
+import {
+  activeProfile, discovery, discoveryError, gapLeftFor, gapTitle, modemState, sendBeaconNow, sendCq, snapshot, txWait,
+} from "../store";
 import BeaconControl from "./BeaconControl.vue";
 import BroadcastMessage from "./BroadcastMessage.vue";
 import { countdown } from "./countdown";
+import GapTime from "./GapTime.vue";
 import Modal from "./Modal.vue";
 import OnAirPanel from "./OnAirPanel.vue";
 import Waterfall from "./Waterfall.vue";
@@ -60,9 +63,9 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
   <section class="station-home" :aria-label="t('home.aria')">
     <div class="top">
       <div class="actions" role="group" :aria-label="t('home.actionsAria')">
-        <button type="button" class="action send-cq" :disabled="!canSend" :title="t('home.cqBody')" @click="sendCq">
+        <button type="button" class="action send-cq" :disabled="!canSend || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('home.cqBody')" @click="sendCq">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13" /></svg>
-          <span class="name">{{ t("home.cqTitle") }}</span>
+          <span class="name">{{ t("home.cqTitle") }}<GapTime kind="cq" /></span>
           <span class="sub">{{ discovery.onAir === "cq" ? t("home.onAirNow") : t("home.cqSub") }}</span>
           <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
@@ -115,7 +118,7 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
     </Modal>
     <Modal :open="box === 'beacons'" :title="t('beacon.title')" @close="box = null">
       <BeaconControl :now="now" bare />
-      <button type="button" class="beacon-now" :disabled="!canSend" @click="sendBeaconNow">{{ t("home.beaconNow") }}</button>
+      <button type="button" class="beacon-now" :disabled="!canSend || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || undefined" @click="sendBeaconNow">{{ t("home.beaconNow") }}<GapTime kind="beacon" /></button>
     </Modal>
   </section>
 </template>

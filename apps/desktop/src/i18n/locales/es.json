@@ -583,6 +583,12 @@
     "ignoring": "Ocupado ignorado, quedan {left}",
     "stopIgnoring": "Dejar de ignorar"
   },
+  "gap": {
+    "cq": "Un CQ por minuto. El siguiente puede salir en {time}.",
+    "beacon": "Una baliza cada {n} minutos. La siguiente puede salir en {time}.",
+    "message": "Un mensaje de difusión por minuto. El siguiente puede salir en {time}.",
+    "qsy": "Una sugerencia de QSY por minuto. La siguiente puede salir en {time}."
+  },
   "telemetry": {
     "title": "Telemetría",
     "linkLabel": "Enlace de telemetría",
