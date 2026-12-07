@@ -334,7 +334,7 @@ mod service {
     use super::*;
     use mc_core::app::{
         spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, BeaconStatus, BroadcastKind,
-        BroadcastOutcome, ChannelState, CommandOk, EventEnvelope, WaitTiming,
+        BroadcastOutcome, ChannelState, CommandOk, EventEnvelope, GapTiming, WaitTiming,
     };
     use mc_core::profile::{ModemTarget, StationProfile};
     use mc_storage::Store;
@@ -353,8 +353,25 @@ mod service {
             // Beacon now goes at once after the attach: these tests pause the
             // clock before the usual 3 s of clear channel (tests/wait.rs).
             wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
+            // These tests send Beacon now or a message twice in a row; the
+            // gaps between broadcasts are tests/gaps.rs's, and
+            // automatic_beacons_never_meet_their_own_gap's below.
+            gap_timing: Some(GapTiming::OFF),
             ..AppOptions::default()
         }
+    }
+
+    /// [`ready`] with the real gaps between broadcasts.
+    async fn ready_gapped(root: &Path, profile: StationProfile) -> (AppHandle, Receiver<EventEnvelope>) {
+        let h = spawn_app(Store::open_in_memory().unwrap(), AppOptions { gap_timing: None, ..opts(root) });
+        let id = match h.call(AppCommand::SaveProfile { profile }).await.unwrap() {
+            CommandOk::Profile(p) => p.id,
+            other => panic!("{other:?}"),
+        };
+        let mut rx = h.subscribe();
+        h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+        state(&mut rx, ModemState::Listening).await;
+        (h, rx)
     }
 
     fn profile(net: &FakeNet, grid: Option<&str>) -> StationProfile {
@@ -535,6 +552,43 @@ mod service {
         assert!((1..=3).contains(&(sent(&net) - 1)), "{}", sent(&net));
     }
 
+    /// Review Focus 5 (send gaps, 7 Dec 2026): the core keeps beacons an
+    /// interval apart, and the schedule never asks sooner, so no automatic
+    /// beacon is refused for its gap, even after a Beacon now mid-schedule.
+    #[tokio::test(flavor = "current_thread")]
+    async fn automatic_beacons_never_meet_their_own_gap() {
+        use tokio::sync::broadcast::error::TryRecvError;
+        let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+        let dir = tempfile::tempdir().unwrap();
+        let (h, mut rx) = ready_gapped(dir.path(), profile(&net, None)).await;
+        tokio::time::pause();
+        done(&h, AppCommand::SetBeacon { on: true }).await;
+        // Due at 30 to 34.5 minutes: a Beacon now at 20 moves it to 50 to 54.5.
+        advance(20 * MIN).await;
+        done(&h, AppCommand::SendBeaconNow).await;
+        settle().await;
+        advance(80 * MIN).await;
+        let mut refused = Vec::new();
+        loop {
+            match rx.try_recv() {
+                Ok(ev) => {
+                    if let AppEvent::Broadcast {
+                        kind: BroadcastKind::Beacon,
+                        outcome: BroadcastOutcome::Refused { reason },
+                    } = ev.event
+                    {
+                        refused.push(reason);
+                    }
+                }
+                Err(TryRecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
+        assert!(refused.is_empty(), "{refused:?}");
+        assert!(sent(&net) >= 3, "Beacon now and two scheduled ones: {}", sent(&net));
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn interval_is_validated_and_kept_per_profile() {
         let net = FakeNet::start().await;
@@ -545,7 +599,10 @@ mod service {
         for bad in [0, 4, 5, 10, 14, 61, 1000] {
             match h.call(AppCommand::SetBeaconInterval { minutes: bad }).await {
                 Err(AppError::Validation { errors }) => {
-                    assert_eq!((errors[0].field.as_str(), errors[0].message.as_str()), ("minutes", "use 15 to 60 minutes"))
+                    assert_eq!(
+                        (errors[0].field.as_str(), errors[0].message.as_str()),
+                        ("minutes", "use 15 to 60 minutes")
+                    )
                 }
                 other => panic!("{bad}: {other:?}"),
             }

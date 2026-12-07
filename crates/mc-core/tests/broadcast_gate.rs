@@ -7,7 +7,7 @@ mod common;
 
 use mc_core::app::{
     broadcast_gate, spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, BroadcastKind, BroadcastOutcome,
-    CommandOk, EventEnvelope, GateRefusal, HeardSource, ModemState, WaitTiming,
+    CommandOk, EventEnvelope, GapTiming, GateRefusal, HeardSource, ModemState, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
@@ -112,6 +112,9 @@ fn opts(root: &Path) -> AppOptions {
         // A CQ right after the attach goes at once: waiting for a clear
         // channel is tests/wait.rs's subject.
         wait_timing: Some(WaitTiming { settle: std::time::Duration::ZERO, ..WaitTiming::default() }),
+        // A CQ again as soon as the first is done: the gap between them is
+        // tests/gaps.rs's subject.
+        gap_timing: Some(GapTiming::OFF),
         ..AppOptions::default()
     }
 }

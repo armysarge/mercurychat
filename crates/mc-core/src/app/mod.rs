@@ -18,6 +18,7 @@ mod events;
 pub mod export;
 pub mod files;
 mod frequencies;
+mod gaps;
 pub mod info;
 mod logbook;
 pub mod map;
@@ -53,6 +54,7 @@ pub use events::{
     Since,
 };
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
+pub use gaps::{BroadcastGaps, GapTiming, SendGaps};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
 pub use map::MapStation;
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};

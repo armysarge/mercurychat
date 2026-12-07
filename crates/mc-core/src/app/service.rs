@@ -17,6 +17,7 @@ use super::chat::{self, ChatMessage, Conversation};
 use super::contract::{AppCommand, AppError, AppSnapshot, CommandOk};
 use super::discovery::{self, Discovery};
 use super::events::{AppEvent, EventEnvelope, EventLog, ModemDetail, ModemState, SessionInfo, Since};
+use super::gaps::{BroadcastGaps, GapTiming, SendGaps};
 use super::logbook::{self, Qso, Start, FINALISE_SETTING};
 
 /// "Listen before transmit": Mercury's busy detector (owner, 24 Nov), on unless set to "false".
@@ -118,6 +119,10 @@ pub struct AppOptions {
     /// clear, a minute for a beacon, 2 minutes before giving up, and Ignore
     /// busy for 2 hours.
     pub wait_timing: Option<WaitTiming>,
+    /// The least time between two broadcasts of a kind (tests); `None` is one
+    /// CQ, broadcast message and QSY suggestion a minute, and no two beacons
+    /// closer than the beacon interval (send gaps, 7 Dec 2026).
+    pub gap_timing: Option<GapTiming>,
 }
 
 impl Default for AppOptions {
@@ -142,6 +147,7 @@ impl Default for AppOptions {
             purge_every: None,
             psk_endpoint: None,
             wait_timing: None,
+            gap_timing: None,
         }
     }
 }
@@ -273,6 +279,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         reopen_port: false,
         beacon: BeaconState::new(),
         channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
+        gaps: SendGaps::new(opts.gap_timing.unwrap_or_default()),
+        gaps_shown: BroadcastGaps::default(),
         wait: None,
         telemetry: Telemetry::default(),
         qso: None,
@@ -427,6 +435,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             }
             app.sync_wait();
             app.sync_beacon();
+            app.sync_gaps();
             app.sync_telemetry();
             app.sync_rig();
             app.sync_audio();
@@ -488,6 +497,10 @@ struct App {
     /// The channel as Mercury's busy detector reports it: when a send or a
     /// beacon may go (wait-for-clear, 7 Dec).
     channel: ChannelWatch,
+    /// When each kind of broadcast may go again (send gaps, 7 Dec 2026), and
+    /// what was last published of it.
+    gaps: SendGaps,
+    gaps_shown: BroadcastGaps,
     /// The one transmission waiting for a clear channel, if any.
     wait: Option<wait::TxWait>,
     /// Link quality and Mercury's telemetry (OBS-01), and its event throttle.
@@ -1273,6 +1286,11 @@ impl App {
             return Err(self.refuse_broadcast(kind, why));
         }
         self.refuse_if_port_silent(kind)?;
+        // One of a kind per its gap (send gaps, 7 Dec 2026). After the silent
+        // port, whose reason is the more useful one.
+        if let Some(why) = self.gaps.refusal(kind, tokio::time::Instant::now(), self.beacon_every()) {
+            return Err(self.refuse_broadcast(kind, why));
+        }
         // Data mode first, if the radio is on another (owner, 30 Nov).
         let Some(payload) = self.hold_broadcast_for_data_mode(kind, payload) else { return Ok(()) };
         self.send_when_clear(wait::Waiting::Broadcast { kind, payload })
@@ -1426,6 +1444,21 @@ impl App {
         }
     }
 
+    /// The beacon interval: the least time between two beacons.
+    fn beacon_every(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(u64::from(self.beacon.prefs.interval_min) * 60)
+    }
+
+    /// Publish when each kind of broadcast may go again, if that changed: a
+    /// send, a new interval, a profile switch.
+    fn sync_gaps(&mut self) {
+        let view = self.gaps.view(self.beacon_every());
+        if view != self.gaps_shown {
+            self.gaps_shown = view.clone();
+            self.emit(AppEvent::BroadcastGaps { gaps: view });
+        }
+    }
+
     /// Publish the beacon status if it changed.
     fn sync_beacon(&mut self) {
         let now = tokio::time::Instant::now();
@@ -1451,6 +1484,10 @@ impl App {
     /// Publish broadcast outcomes, each with its activity line.
     fn publish_broadcasts(&mut self, outcomes: Vec<(BroadcastKind, BroadcastOutcome)>) {
         for (kind, outcome) in outcomes {
+            // Its gap starts once the modem has taken it (send gaps).
+            if outcome == BroadcastOutcome::Submitted {
+                self.gaps.sent(kind, tokio::time::Instant::now());
+            }
             // Only a beacon the modem accepted counts as sent (last_utc, next seq).
             if kind == BroadcastKind::Beacon && outcome == BroadcastOutcome::Submitted {
                 self.beacon.submitted();
@@ -2158,6 +2195,7 @@ impl App {
             busy_detect: self.busy_detect(),
             tx_wait: self.wait_view().map(Box::new),
             ignore_busy_until_utc: self.channel.ignore_until_utc(),
+            broadcast_gaps: Box::new(self.gaps.view(self.beacon_every())),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
             encryption: Box::new(self.encryption_state()),
