@@ -6,14 +6,14 @@
 //! send (through the same gate as a CQ). Four rules shape it:
 //!
 //! * A beacon never transmits outside idle. A beacon that falls due while the
-//!   modem is busy, or while the channel has been busy for under
-//!   [`BUSY_HOLD`], is skipped, and the next one is one jittered interval
+//!   modem is busy is skipped, and the next one is one jittered interval
 //!   after the suppression ends. There is never a catch-up.
+//! * A beacon that falls due while the channel does not allow it waits, then
+//!   goes (wait-for-clear, 7 Dec: VarAC's minute of clear channel). The
+//!   actor sets that gate from its `ChannelWatch` ([`BeaconScheduler::set_channel`]).
 //! * Beacons are armed for one run only. Start-up, a profile switch and a
 //!   recovery all leave them disarmed (RF-02): the stored preference is only
 //!   shown.
-//! * `BUSY ON` is advisory (03 §6): after [`BUSY_HOLD`] with no `BUSY OFF`, a
-//!   due beacon may go out anyway.
 //! * An unresponsive broadcast port is reset. After [`SILENT_HOLD`]
 //!   attempts that time out without PTT or are refused because of the reset,
 //!   the schedule holds, with the reason shown, until a beacon is seen to go out
@@ -35,8 +35,6 @@ use ts_rs::TS;
 pub const MIN_INTERVAL_MIN: u32 = 5;
 pub const MAX_INTERVAL_MIN: u32 = 60;
 pub const DEFAULT_INTERVAL_MIN: u32 = 10;
-/// A channel that has shown `BUSY ON` this long no longer holds a beacon back.
-pub const BUSY_HOLD: Duration = Duration::from_secs(10);
 /// This many consecutive attempts at an unresponsive broadcast port hold
 /// the schedule (lab F3).
 pub const SILENT_HOLD: u32 = 2;
@@ -94,11 +92,15 @@ pub enum Tick {
     Send,
 }
 
+/// When the channel lets a beacon go, as the actor's `ChannelWatch` says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Channel {
-    Unknown,
-    Clear,
-    Busy { since: Instant },
+enum Gate {
+    /// Nothing known yet, or nothing to wait for.
+    Open,
+    /// Not before this instant.
+    From(Instant),
+    /// Busy: no time is known.
+    Busy,
 }
 
 /// Why a beacon cannot go at a given moment.
@@ -106,8 +108,8 @@ enum Channel {
 enum Block {
     /// The modem is not idle; this ends only when its state changes.
     Modem,
-    /// The channel is busy until `until` (the hold's end).
-    Channel { until: Instant },
+    /// The channel does not allow it yet.
+    Channel,
 }
 
 pub struct BeaconScheduler {
@@ -115,10 +117,13 @@ pub struct BeaconScheduler {
     jitter: Jitter,
     active: bool,
     state: ModemState,
-    channel: Channel,
+    gate: Gate,
     next_due: Option<Instant>,
     /// A beacon fell due while the modem was not idle: waiting for it to be.
     waiting: bool,
+    /// A beacon fell due while the channel did not allow it: it goes once
+    /// the channel does.
+    channel_wait: bool,
     /// Beacons in a row the modem never keyed.
     silent: u32,
     /// Held after [`SILENT_HOLD`] of them: nothing is scheduled until a
@@ -135,9 +140,10 @@ impl BeaconScheduler {
             jitter,
             active: false,
             state: ModemState::Unavailable,
-            channel: Channel::Unknown,
+            gate: Gate::Open,
             next_due: None,
             waiting: false,
+            channel_wait: false,
             silent: 0,
             held: false,
             qsy: false,
@@ -177,20 +183,8 @@ impl BeaconScheduler {
         self.interval_min
     }
 
-    /// When the actor next has to look at the scheduler: the due time, or the
-    /// end of a busy hold (so that change is published when it happens).
-    pub fn wake(&self, now: Instant) -> Option<Instant> {
-        let hold_end = match self.channel {
-            Channel::Busy { since } if self.active && now < since + BUSY_HOLD => Some(since + BUSY_HOLD),
-            _ => None,
-        };
-        match (self.deadline(), hold_end) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
-    }
-
-    /// When the next beacon is due.
+    /// When the next beacon is due; a beacon waiting for the channel is due
+    /// when the channel allows it.
     pub fn deadline(&self) -> Option<Instant> {
         self.next_due.filter(|_| self.active)
     }
@@ -204,6 +198,7 @@ impl BeaconScheduler {
     pub fn arm(&mut self, now: Instant) {
         self.active = true;
         self.waiting = false;
+        self.channel_wait = false;
         self.silent = 0;
         self.held = false;
         self.next_due = Some(now + self.jittered());
@@ -212,6 +207,7 @@ impl BeaconScheduler {
     pub fn disarm(&mut self) {
         self.active = false;
         self.waiting = false;
+        self.channel_wait = false;
         self.silent = 0;
         self.held = false;
         self.next_due = None;
@@ -222,13 +218,32 @@ impl BeaconScheduler {
     pub fn reset(&mut self) {
         self.disarm();
         self.state = ModemState::Unavailable;
-        self.channel = Channel::Unknown;
+        self.gate = Gate::Open;
     }
 
-    /// A new interval; an armed schedule is redrawn from `now`.
+    /// A new interval; an armed schedule is redrawn from `now`. A beacon
+    /// waiting for the channel keeps its place.
     pub fn set_interval(&mut self, minutes: u32, now: Instant) {
         self.interval_min = minutes;
-        if self.active && !self.waiting && !self.held {
+        if self.active && !self.waiting && !self.channel_wait && !self.held {
+            self.next_due = Some(now + self.jittered());
+        }
+    }
+
+    /// When the channel allows a beacon (`None`: busy, no time known). A
+    /// beacon waiting for the channel goes then.
+    pub fn set_channel(&mut self, at: Option<Instant>, now: Instant) {
+        self.gate = at.map_or(Gate::Busy, Gate::From);
+        if self.active && self.channel_wait {
+            self.next_due = at.map(|t| t.max(now));
+        }
+    }
+
+    /// A beacon went to the modem (Beacon now, or the scheduled one). One
+    /// that was waiting for the channel is replaced by it: the next is an
+    /// interval from `now`.
+    pub fn on_beacon_sent(&mut self, now: Instant) {
+        if std::mem::take(&mut self.channel_wait) && self.active {
             self.next_due = Some(now + self.jittered());
         }
     }
@@ -237,8 +252,9 @@ impl BeaconScheduler {
         if self.qsy || !matches!(self.state, ModemState::Ready | ModemState::Listening) {
             return Some(Block::Modem);
         }
-        match self.channel {
-            Channel::Busy { since } if now < since + BUSY_HOLD => Some(Block::Channel { until: since + BUSY_HOLD }),
+        match self.gate {
+            Gate::Busy => Some(Block::Channel),
+            Gate::From(t) if now < t => Some(Block::Channel),
             _ => None,
         }
     }
@@ -261,24 +277,14 @@ impl BeaconScheduler {
                 let why = GateRefusal::NotIdle(self.state).message();
                 Some(why.trim_start_matches("not sent: ").to_string())
             }
-            Block::Channel { .. } => Some("the channel is busy".into()),
+            Block::Channel if self.channel_wait => Some("waiting for a clear channel".into()),
+            Block::Channel if matches!(self.gate, Gate::Busy) => Some("the channel is busy".into()),
+            // Clear again, or our own transmission just ended: nothing is held.
+            Block::Channel => None,
         }
     }
 
-    /// `Some(since)` while the channel is reported busy.
-    pub fn busy_since(&self) -> Option<Instant> {
-        match self.channel {
-            Channel::Busy { since } => Some(since),
-            _ => None,
-        }
-    }
-
-    /// Whether any BUSY line has been seen since the modem attached.
-    pub fn channel_known(&self) -> bool {
-        self.channel != Channel::Unknown
-    }
-
-    /// The deadline passed: send, skip, or wait. Never more than one beacon,
+    /// The deadline passed: send, wait, or skip. Never more than one beacon,
     /// and never one while blocked.
     pub fn tick(&mut self, now: Instant) -> Tick {
         let Some(due) = self.next_due else { return Tick::Nothing };
@@ -287,18 +293,25 @@ impl BeaconScheduler {
         }
         match self.block(now) {
             None => {
+                self.channel_wait = false;
                 self.next_due = Some(now + self.jittered());
                 Tick::Send
             }
-            // The suppression's end is known: one interval after it.
-            Some(Block::Channel { until }) => {
-                self.next_due = Some(until + self.jittered());
+            // The channel: this beacon waits for it, then goes.
+            Some(Block::Channel) => {
+                self.channel_wait = true;
+                self.next_due = match self.gate {
+                    Gate::From(t) => Some(t),
+                    _ => None,
+                };
                 Tick::Nothing
             }
-            // Unknown end: wait for the modem to be idle again.
+            // Unknown end: wait for the modem to be idle again, then one
+            // interval on (a wait for the channel becomes this one).
             Some(Block::Modem) => {
                 self.next_due = None;
                 self.waiting = true;
+                self.channel_wait = false;
                 Tick::Nothing
             }
         }
@@ -325,20 +338,8 @@ impl BeaconScheduler {
     fn release(&mut self, now: Instant) {
         if self.active && self.waiting && self.block(now) != Some(Block::Modem) {
             self.waiting = false;
-            let from = match self.block(now) {
-                Some(Block::Channel { until }) => until,
-                _ => now,
-            };
-            self.next_due = Some(from + self.jittered());
+            self.next_due = Some(now + self.jittered());
         }
-    }
-
-    pub fn on_busy(&mut self, busy: bool, now: Instant) {
-        self.channel = match (busy, self.channel) {
-            (true, Channel::Busy { since }) => Channel::Busy { since },
-            (true, _) => Channel::Busy { since: now },
-            (false, _) => Channel::Clear,
-        };
     }
 }
 
@@ -499,7 +500,6 @@ pub struct BeaconState {
     pub profile: Option<String>,
     seq: u32,
     last_utc: Option<String>,
-    busy_utc: Option<String>,
     due: Option<(Instant, String)>,
     shown: BeaconStatus,
 }
@@ -512,30 +512,19 @@ impl BeaconState {
             profile: None,
             seq: rand::random::<u32>(),
             last_utc: None,
-            busy_utc: None,
             due: None,
             shown: BeaconStatus::idle(),
         };
-        state.shown = state.status(Instant::now());
+        state.shown = state.status(Instant::now(), ChannelState::Unknown);
         state
     }
 
-    /// A new modem or profile: disarmed, channel unknown, settings reloaded.
+    /// A new modem or profile: disarmed, settings reloaded.
     pub fn select(&mut self, profile: Option<String>, store: &Store) {
         self.sched.reset();
-        self.busy_utc = None;
         self.prefs = profile.as_deref().map_or_else(BeaconPrefs::default, |id| BeaconPrefs::load(store, id));
         self.sched.set_interval(self.prefs.interval_min, Instant::now());
         self.profile = profile;
-    }
-
-    pub fn on_busy(&mut self, busy: bool, now: Instant) {
-        self.sched.on_busy(busy, now);
-        match (busy, self.busy_utc.is_some()) {
-            (true, false) => self.busy_utc = Some(now_utc()),
-            (false, _) => self.busy_utc = None,
-            _ => {}
-        }
     }
 
     /// The MCB/1 payload for the next beacon. The sequence number moves only
@@ -563,12 +552,8 @@ impl BeaconState {
         Some(text)
     }
 
-    pub fn status(&mut self, now: Instant) -> BeaconStatus {
-        let channel = match (self.sched.channel_known(), self.sched.busy_since(), &self.busy_utc) {
-            (false, _, _) => ChannelState::Unknown,
-            (true, Some(_), Some(since)) => ChannelState::Busy { since_utc: since.clone() },
-            _ => ChannelState::Clear,
-        };
+    /// The status, with the channel as the actor's `ChannelWatch` sees it.
+    pub fn status(&mut self, now: Instant, channel: ChannelState) -> BeaconStatus {
         BeaconStatus {
             active: self.sched.active(),
             preferred: self.prefs.preferred,
@@ -582,8 +567,8 @@ impl BeaconState {
     }
 
     /// The status, if it differs from what was last published.
-    pub fn changed(&mut self, now: Instant) -> Option<BeaconStatus> {
-        let status = self.status(now);
+    pub fn changed(&mut self, now: Instant, channel: ChannelState) -> Option<BeaconStatus> {
+        let status = self.status(now, channel);
         (status != self.shown).then(|| {
             self.shown = status.clone();
             status

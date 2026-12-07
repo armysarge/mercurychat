@@ -37,7 +37,7 @@ pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
 pub use beacon::{
     beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
-    BUSY_HOLD, DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
+    DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
 };
 pub use broadcast::{
     broadcast_gate, BroadcastKind, BroadcastOutcome, GateRefusal, NotConfirmedReason, TRANSMIT_WINDOW,

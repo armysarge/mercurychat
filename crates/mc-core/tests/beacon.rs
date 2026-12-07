@@ -5,7 +5,7 @@
 //! runs the app against the FakeNet modem on tokio's paused clock: setup is in
 //! real time, then the clock is paused and moved by hand.
 
-use mc_core::app::{BeaconScheduler, ModemState, NotConfirmedReason, Tick, BUSY_HOLD};
+use mc_core::app::{BeaconScheduler, ModemState, NotConfirmedReason, Tick};
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -131,41 +131,96 @@ mod scheduler {
         assert_eq!(s.tick(t0 + 60 * MIN), Tick::Nothing);
     }
 
+    /// Wait-for-clear (7 Dec): a due beacon waits until the channel has been
+    /// clear for the minute the actor computes, then goes; never skipped.
     #[test]
-    fn busy_holds_a_due_beacon_for_ten_seconds_only() {
+    fn a_due_beacon_waits_for_the_channel_then_goes() {
         let t0 = Instant::now();
-        // Busy for under 10 s when due: skipped, rescheduled from the hold's end.
         let mut s = armed(0.5, t0);
-        let busy = t0 + 10 * MIN - Duration::from_secs(3);
-        s.on_busy(true, busy);
-        assert_eq!(s.suppressed(busy).as_deref(), Some("the channel is busy"));
+        s.set_channel(None, t0 + 9 * MIN);
         assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
-        assert_eq!(s.deadline(), Some(busy + BUSY_HOLD + 10 * MIN));
-
-        // Busy for over 10 s with no OFF: the due beacon goes out; still busy.
-        let mut s = armed(0.5, t0);
-        s.on_busy(true, t0 + MIN);
-        assert_eq!(
-            s.suppressed(t0 + MIN + BUSY_HOLD - Duration::from_millis(1)).as_deref(),
-            Some("the channel is busy")
-        );
-        assert_eq!(s.suppressed(t0 + MIN + BUSY_HOLD), None, "the hold has elapsed");
-        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Send);
-        assert!(s.busy_since().is_some(), "the channel still shows busy");
-        // A second BUSY ON does not restart the hold clock.
-        s.on_busy(true, t0 + 10 * MIN);
-        assert_eq!(s.busy_since(), Some(t0 + MIN));
-        s.on_busy(false, t0 + 11 * MIN);
-        assert_eq!(s.busy_since(), None);
+        assert_eq!(s.suppressed(t0 + 10 * MIN).as_deref(), Some("waiting for a clear channel"));
+        assert_eq!(s.deadline(), None, "busy: no time is known");
+        let ok = t0 + 13 * MIN;
+        s.set_channel(Some(ok), t0 + 12 * MIN);
+        assert_eq!(s.deadline(), Some(ok));
+        assert_eq!(s.tick(ok - Duration::from_secs(1)), Tick::Nothing);
+        assert_eq!(s.tick(ok), Tick::Send);
+        assert_eq!(s.deadline(), Some(ok + 10 * MIN), "the next is an interval after it");
+        assert_eq!(s.suppressed(ok), None);
     }
 
     #[test]
-    fn channel_is_unknown_until_the_first_busy_line() {
+    fn busy_again_before_the_minute_waits_again() {
         let t0 = Instant::now();
         let mut s = armed(0.5, t0);
-        assert!(!s.channel_known());
-        s.on_busy(false, t0);
-        assert!(s.channel_known());
+        let ok = t0 + 11 * MIN;
+        s.set_channel(Some(ok), t0 + 10 * MIN - Duration::from_secs(30));
+        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
+        assert_eq!(s.deadline(), Some(ok));
+        s.set_channel(None, t0 + 10 * MIN + Duration::from_secs(30));
+        assert_eq!(s.deadline(), None);
+        let ok2 = t0 + 12 * MIN;
+        s.set_channel(Some(ok2), t0 + 11 * MIN);
+        assert_eq!(s.deadline(), Some(ok2));
+        assert_eq!(s.tick(ok2), Tick::Send);
+    }
+
+    #[test]
+    fn the_channel_is_busy_before_a_beacon_is_due() {
+        let t0 = Instant::now();
+        let mut s = armed(0.5, t0);
+        s.set_channel(None, t0 + MIN);
+        assert_eq!(s.suppressed(t0 + MIN).as_deref(), Some("the channel is busy"));
+        assert_eq!(s.deadline(), Some(t0 + 10 * MIN), "nothing is due yet, so nothing moves");
+    }
+
+    #[test]
+    fn the_quiet_minute_is_not_called_busy() {
+        // Clear again (or our own transmission just ended): a beacon due now
+        // would wait, but nothing is due and the channel is not busy.
+        let t0 = Instant::now();
+        let mut s = armed(0.5, t0);
+        s.set_channel(Some(t0 + 2 * MIN), t0 + MIN);
+        assert_eq!(s.suppressed(t0 + MIN), None);
+        assert_eq!(s.deadline(), Some(t0 + 10 * MIN));
+    }
+
+    #[test]
+    fn a_link_turns_a_channel_wait_into_a_modem_wait() {
+        let t0 = Instant::now();
+        let mut s = armed(0.5, t0);
+        s.set_channel(None, t0 + 9 * MIN);
+        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing, "waits for the channel");
+        s.on_state(ModemState::Connected, t0 + 11 * MIN);
+        s.set_channel(Some(t0 + 12 * MIN), t0 + 11 * MIN); // the link pauses the detector: BUSY OFF
+        assert_eq!(s.tick(t0 + 12 * MIN), Tick::Nothing, "the link holds it");
+        s.on_state(ModemState::Ready, t0 + 20 * MIN);
+        s.set_channel(Some(t0 + 21 * MIN), t0 + 20 * MIN);
+        assert_eq!(s.deadline(), Some(t0 + 30 * MIN), "one interval after the link, as any beacon the modem held");
+    }
+
+    #[test]
+    fn beacon_now_takes_the_place_of_a_waiting_beacon() {
+        let t0 = Instant::now();
+        let mut s = armed(0.5, t0);
+        s.set_channel(None, t0 + 9 * MIN);
+        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
+        let sent = t0 + 11 * MIN;
+        s.on_beacon_sent(sent);
+        assert_eq!(s.deadline(), Some(sent + 10 * MIN));
+        // Not waiting: a beacon sent by hand leaves the schedule alone.
+        let mut s = armed(0.5, t0);
+        s.on_beacon_sent(t0 + MIN);
+        assert_eq!(s.deadline(), Some(t0 + 10 * MIN));
+    }
+
+    #[test]
+    fn an_open_channel_never_holds_a_beacon() {
+        let t0 = Instant::now();
+        let mut s = armed(0.5, t0);
+        s.set_channel(Some(t0), t0);
+        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Send);
     }
 
     #[test]
@@ -471,8 +526,10 @@ mod service {
         assert_eq!(beacon(&h).await.channel, ChannelState::Clear);
     }
 
+    /// Wait-for-clear (7 Dec), VarAC's rule: a due beacon waits for a minute
+    /// of clear channel, however long the channel stays busy.
     #[tokio::test(flavor = "current_thread")]
-    async fn busy_suppresses_then_hold_caps_at_10s() {
+    async fn a_due_beacon_waits_for_a_minute_of_clear() {
         let net = FakeNet::start().await;
         net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
@@ -484,24 +541,58 @@ mod service {
         let b = beacon(&h).await;
         assert!(matches!(b.channel, ChannelState::Busy { .. }));
         assert_eq!(b.suppressed.as_deref(), Some("the channel is busy"));
-        advance(Duration::from_secs(9)).await;
-        assert!(beacon(&h).await.suppressed.is_some(), "still held at 9 s");
-        advance(Duration::from_secs(2)).await;
-        let b = beacon(&h).await;
-        assert_eq!(b.suppressed, None, "the hold ends after 10 s");
-        assert!(matches!(b.channel, ChannelState::Busy { .. }), "the channel still shows busy");
-        // The hold's end was published, not just readable.
+        advance(12 * MIN).await;
+        assert_eq!(sent(&net), 0, "busy: the due beacon waits");
+        assert_eq!(beacon(&h).await.suppressed.as_deref(), Some("waiting for a clear channel"));
+        // The wait was published, not just readable.
         let mut last = None;
         while let Ok(ev) = rx.try_recv() {
             if let AppEvent::Beacon { status } = ev.event {
                 last = Some(status);
             }
         }
-        assert_eq!(last.expect("a beacon event").suppressed, None);
-        // Busy with no OFF: the due beacon goes out.
-        advance(12 * MIN).await;
+        assert_eq!(last.expect("a beacon event").suppressed.as_deref(), Some("waiting for a clear channel"));
+        net.send_control(0, "BUSY OFF");
+        settle().await;
+        advance(Duration::from_secs(59)).await;
+        assert_eq!(sent(&net), 0, "not before a minute of clear");
+        advance(Duration::from_secs(2)).await;
         assert_eq!(sent(&net), 1);
-        assert!(matches!(beacon(&h).await.channel, ChannelState::Busy { .. }));
+    }
+
+    /// Mercury never reports our own transmission as busy: the minute also
+    /// counts from it, so a beacon never follows a CQ over its answers.
+    #[tokio::test(flavor = "current_thread")]
+    async fn our_own_transmission_restarts_the_minute() {
+        let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+        let dir = tempfile::tempdir().unwrap();
+        let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
+        tokio::time::pause();
+        done(&h, AppCommand::SetBeacon { on: true }).await;
+        let due = utc_in_minutes(beacon(&h).await.next_due_utc.as_deref().expect("a due time"));
+        advance(Duration::from_secs_f64(due * 60.0) - Duration::from_secs(30)).await;
+        assert_eq!(sent(&net), 0);
+        net.send_control(0, "PTT ON");
+        net.send_control(0, "PTT OFF");
+        settle().await;
+        advance(Duration::from_secs(31)).await;
+        assert_eq!(sent(&net), 0, "due, but within a minute of our own transmission");
+        assert_eq!(beacon(&h).await.suppressed.as_deref(), Some("waiting for a clear channel"));
+        advance(Duration::from_secs(30)).await;
+        assert_eq!(sent(&net), 1);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn listen_before_transmit_off_shows_the_channel_off() {
+        let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+        let dir = tempfile::tempdir().unwrap();
+        let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
+        done(&h, AppCommand::SetBusyDetect { on: false }).await;
+        assert_eq!(beacon(&h).await.channel, ChannelState::Off);
+        done(&h, AppCommand::SetBusyDetect { on: true }).await;
+        assert_eq!(beacon(&h).await.channel, ChannelState::Unknown);
     }
 
     #[tokio::test(flavor = "current_thread")]

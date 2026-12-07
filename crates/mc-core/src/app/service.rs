@@ -12,6 +12,7 @@ use super::broadcast::{
     Tracker,
 };
 use super::broadcast_text;
+use super::channel::{ChannelWatch, WaitTiming};
 use super::chat::{self, ChatMessage, Conversation};
 use super::contract::{AppCommand, AppError, AppSnapshot, CommandOk};
 use super::discovery::{self, Discovery};
@@ -112,6 +113,10 @@ pub struct AppOptions {
     /// Where PSK Reporter reports go (`host:port`). `None`: no reporter runs, which is
     /// what every test gets; the desktop app gives the service's address.
     pub psk_endpoint: Option<String>,
+    /// How long sends wait for a clear channel (tests); `None` is 3 s of
+    /// clear, a minute for a beacon, 2 minutes before giving up, and Ignore
+    /// busy for 2 hours.
+    pub wait_timing: Option<WaitTiming>,
 }
 
 impl Default for AppOptions {
@@ -135,6 +140,7 @@ impl Default for AppOptions {
             logs_dir: None,
             purge_every: None,
             psk_endpoint: None,
+            wait_timing: None,
         }
     }
 }
@@ -265,6 +271,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         broadcast_silent: false,
         reopen_port: false,
         beacon: BeaconState::new(),
+        channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
         telemetry: Telemetry::default(),
         qso: None,
         mercury_listening: false,
@@ -280,6 +287,9 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     if let Some(p) = &app.psk {
         app.discovery.set_psk(p.spot_sender());
     }
+    // The stored "Listen before transmit" choice, also with no profile selected.
+    app.modem_opts.busy_detect = app.busy_detect();
+    app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
     tokio::spawn(async move {
         // A station the wizard is still setting up stays in Receive only,
@@ -299,7 +309,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             }
             let rig_wake = app.rig_wake();
             let due = app.broadcasts.deadline();
-            let beacon_wake = app.beacon.sched.wake(tokio::time::Instant::now());
+            let beacon_wake = app.beacon.sched.deadline();
             let telemetry_wake = app.telemetry.wake();
             let qsy_wake = app.qsy_wake();
             let snr_wake = app.discovery.snr_wake();
@@ -469,6 +479,9 @@ struct App {
     reopen_port: bool,
     /// Periodic beacons: the schedule, the profile's settings, the status shown.
     beacon: BeaconState,
+    /// The channel as Mercury's busy detector reports it: when a send or a
+    /// beacon may go (wait-for-clear, 7 Dec).
+    channel: ChannelWatch,
     /// Link quality and Mercury's telemetry (OBS-01), and its event throttle.
     telemetry: Telemetry,
     /// The record of the latest session this run, as stored.
@@ -842,6 +855,7 @@ impl App {
             AppCommand::SetBusyDetect { on } => {
                 self.store.set_setting(BUSY_DETECT_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 self.modem_opts.busy_detect = on;
+                self.channel.restart(on, tokio::time::Instant::now());
                 let _ = self.command_modem(ModemCmd::BusyDetect(on));
                 Ok(CommandOk::Done)
             }
@@ -1375,7 +1389,9 @@ impl App {
 
     /// Publish the beacon status if it changed.
     fn sync_beacon(&mut self) {
-        if let Some(status) = self.beacon.changed(tokio::time::Instant::now()) {
+        let now = tokio::time::Instant::now();
+        self.beacon.sched.set_channel(self.channel.beacon_at(now), now);
+        if let Some(status) = self.beacon.changed(now, self.channel.view()) {
             self.emit(AppEvent::Beacon { status });
         }
     }
@@ -1399,6 +1415,8 @@ impl App {
             // Only a beacon the modem accepted counts as sent (last_utc, next seq).
             if kind == BroadcastKind::Beacon && outcome == BroadcastOutcome::Submitted {
                 self.beacon.submitted();
+                // Beacon now takes the place of a scheduled one waiting for the channel.
+                self.beacon.sched.on_beacon_sent(tokio::time::Instant::now());
             }
             let silent = kind == BroadcastKind::Beacon && self.beacon_outcome(&outcome);
             let line = match (kind, &outcome) {
@@ -1607,8 +1625,17 @@ impl App {
     }
 
     fn set_modem(&mut self, state: ModemState, detail: Option<String>) {
-        self.modem = state;
+        let before = std::mem::replace(&mut self.modem, state);
         self.modem_detail = detail.clone();
+        // Attached (again): Mercury's detector starts over, and starts clear.
+        if matches!(state, ModemState::Ready | ModemState::Listening)
+            && matches!(
+                before,
+                ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted
+            )
+        {
+            self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
+        }
         // A re-call that is still dialing has found nobody yet: its failure must
         // leave the window open to call again, so only a connection counts for it.
         if state == ModemState::Connected || (state == ModemState::Negotiating && !self.qsy_dialing()) {
@@ -1661,6 +1688,8 @@ impl App {
         // (ModemOptions::slot).
         self.task = None;
         self.call_unseen = false;
+        self.modem_opts.busy_detect = self.busy_detect();
+        self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
         self.broadcast_abort = None;
@@ -1704,7 +1733,6 @@ impl App {
             }
         }
         let mut opts = self.modem_opts.clone();
-        opts.busy_detect = self.busy_detect();
         opts.encrypt = self.encryption_on(&p.id);
         if let ModemTarget::BuiltIn { ports } = &p.modem {
             let (Some(bundle), Some(stations)) = (self.bundle.clone(), self.modem_opts.stations_root.clone()) else {
@@ -1822,10 +1850,15 @@ impl App {
             ReportKind::Observation(o) => {
                 let now = tokio::time::Instant::now();
                 match &o {
-                    Observation::Busy(on) => self.beacon.on_busy(*on, now),
+                    Observation::Busy(on) => self.channel.on_busy(*on, now),
                     Observation::Snr(snr) => self.telemetry.on_control_snr(*snr),
                     Observation::Buffer(n) => self.telemetry.on_buffer(*n),
-                    Observation::Ptt(on) => self.on_mercury_ptt(*on),
+                    Observation::Ptt(on) => {
+                        if !*on {
+                            self.channel.on_own_tx_end(now);
+                        }
+                        self.on_mercury_ptt(*on)
+                    }
                     _ => {}
                 }
                 let out = self.broadcasts.observe(&o);
@@ -2072,7 +2105,7 @@ impl App {
             receive_only,
             receive_only_pending: self.receive_only_pending(receive_only),
             listening: self.modem == ModemState::Listening,
-            beacon: self.beacon.status(tokio::time::Instant::now()),
+            beacon: self.beacon.status(tokio::time::Instant::now(), self.channel.view()),
             session: self.session.clone(),
             active_profile_id: active,
             discovery: self.discovery.stats(),
