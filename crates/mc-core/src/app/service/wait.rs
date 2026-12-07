@@ -9,18 +9,37 @@ use crate::app::broadcast::{BroadcastKind, GateRefusal};
 use crate::app::channel::{span, utc_in, TxWaitView, WaitKind};
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::events::{AppEvent, ModemState};
+use crate::app::modem::ModemCmd;
 use mc_storage::now_utc;
+use mercury_adapter::Callsign;
 use tokio::time::Instant;
 
 /// What waits for the channel.
 pub(super) enum Waiting {
-    Broadcast { kind: BroadcastKind, payload: Vec<u8> },
+    /// A call, shown as Calling meanwhile; `before` is the idle state it
+    /// returns to if it is not made.
+    Call {
+        peer: Callsign,
+        before: ModemState,
+    },
+    Broadcast {
+        kind: BroadcastKind,
+        payload: Vec<u8>,
+    },
 }
 
 impl Waiting {
     fn kind(&self) -> WaitKind {
         match self {
+            Waiting::Call { .. } => WaitKind::Call,
             Waiting::Broadcast { kind, .. } => WaitKind::of(*kind),
+        }
+    }
+
+    fn peer(&self) -> Option<String> {
+        match self {
+            Waiting::Call { peer, .. } => Some(peer.as_str().to_string()),
+            Waiting::Broadcast { .. } => None,
         }
     }
 }
@@ -29,6 +48,16 @@ pub(super) struct TxWait {
     pub(super) what: Waiting,
     gives_up: Instant,
     view: TxWaitView,
+}
+
+/// How a wait ends with nothing sent.
+enum Unsent {
+    /// Cancel, CancelCall or Abort.
+    Cancelled,
+    /// The channel stayed busy past the limit.
+    GaveUp,
+    /// The station or the modem moved on: why, in plain words.
+    Dropped(String),
 }
 
 fn nothing_waits() -> AppError {
@@ -40,7 +69,10 @@ impl App {
     /// else it waits (one at a time).
     pub(super) fn send_when_clear(&mut self, what: Waiting) -> Result<(), AppError> {
         if let Some(why) = self.waiting_refusal() {
-            return Err(self.refuse_waiting(what, why));
+            return Err(match what {
+                Waiting::Broadcast { kind, .. } => self.refuse_broadcast(kind, why),
+                Waiting::Call { .. } => conflict(why),
+            });
         }
         let now = Instant::now();
         if self.channel.send_at(now).is_some_and(|at| at <= now) {
@@ -48,7 +80,7 @@ impl App {
         }
         let limit = self.channel.timing().limit;
         let kind = what.kind();
-        let view = TxWaitView { what: kind, peer: None, since_utc: now_utc(), gives_up_utc: utc_in(limit) };
+        let view = TxWaitView { what: kind, peer: what.peer(), since_utc: now_utc(), gives_up_utc: utc_in(limit) };
         self.wait = Some(TxWait { what, gives_up: now + limit, view });
         self.emit_wait();
         let line = self.discovery.note("busy", format!("{} is waiting for a clear channel", kind.text()));
@@ -66,8 +98,9 @@ impl App {
                 let _ = self.release_wait(w.what, false); // a refusal is already published and logged
             }
         } else if now >= gives_up {
-            let why = format!("not sent: the channel stayed busy for {}", span(self.channel.timing().limit));
-            self.drop_wait(&why);
+            if let Some(w) = self.take_wait() {
+                self.end_unsent(w.what, Unsent::GaveUp);
+            }
         }
     }
 
@@ -85,11 +118,25 @@ impl App {
 
     /// Cancel: what waits is not sent, now or later.
     pub(super) fn cancel_wait(&mut self) -> Result<CommandOk, AppError> {
-        if self.wait.is_none() {
-            return Err(nothing_waits());
-        }
-        self.drop_wait("not sent: cancelled");
+        let w = self.take_wait().ok_or_else(nothing_waits)?;
+        self.end_unsent(w.what, Unsent::Cancelled);
         Ok(CommandOk::Done)
+    }
+
+    /// CancelCall or Abort on a call waiting for the channel; false if no
+    /// call waits.
+    pub(super) fn cancel_waiting_call(&mut self) -> bool {
+        if !matches!(self.wait, Some(TxWait { what: Waiting::Call { .. }, .. })) {
+            return false;
+        }
+        self.cancel_wait().is_ok()
+    }
+
+    /// The idle state a waiting call goes back to if it is not made.
+    pub(super) fn waiting_call_returns_to(&mut self, state: ModemState) {
+        if let Some(TxWait { what: Waiting::Call { before, .. }, .. }) = &mut self.wait {
+            *before = state;
+        }
     }
 
     /// Why another transmission cannot start: one is waiting.
@@ -97,22 +144,31 @@ impl App {
         self.wait.as_ref().map(|w| format!("not sent: {} is waiting for a clear channel", w.view.what.text()))
     }
 
-    /// The modem moved on: what waits no longer can.
+    /// The modem moved on: what waits no longer can. A waiting call shows as
+    /// Calling; a waiting broadcast needs the modem idle.
     pub(super) fn wait_state_changed(&mut self, state: ModemState) {
-        if self.wait.is_none() || matches!(state, ModemState::Ready | ModemState::Listening) {
+        let Some(w) = &self.wait else { return };
+        let call = matches!(w.what, Waiting::Call { .. });
+        let keeps = if call {
+            state == ModemState::Calling
+        } else {
+            matches!(state, ModemState::Ready | ModemState::Listening)
+        };
+        if keeps {
             return;
         }
         let why = match state {
-            ModemState::Negotiating | ModemState::Connected => "not sent: a call came in".to_string(),
-            other => GateRefusal::NotIdle(other).message(),
+            ModemState::Negotiating | ModemState::Connected => "a call came in".to_string(),
+            other if call => format!("the modem is {}", format!("{other:?}").to_lowercase()),
+            other => GateRefusal::NotIdle(other).message().trim_start_matches("not sent: ").to_string(),
         };
         self.drop_wait(&why);
     }
 
-    /// Drop what waits, saying why.
+    /// Drop what waits, saying why in plain words ("the station changed").
     pub(super) fn drop_wait(&mut self, why: &str) {
         if let Some(w) = self.take_wait() {
-            let _ = self.refuse_waiting(w.what, why.to_string());
+            self.end_unsent(w.what, Unsent::Dropped(why.to_string()));
         }
     }
 
@@ -143,6 +199,17 @@ impl App {
                 }
                 .inspect_err(|_| self.forget_message(kind))
             }
+            Waiting::Call { peer, before } => {
+                if self.command_modem(ModemCmd::Call(peer.clone())).is_err() {
+                    let reason = "the modem is not accepting commands".to_string();
+                    self.call_unseen = false;
+                    self.set_modem(before, None);
+                    self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: reason.clone() });
+                    Err(conflict(reason))
+                } else {
+                    Ok(())
+                }
+            }
         };
         if sent.is_ok() && busy {
             let line = self.discovery.note("busy", format!("{} sent with the channel busy (Send now)", kind.text()));
@@ -151,19 +218,44 @@ impl App {
         sent
     }
 
-    /// Send what passed every check.
+    /// Send what passed every check, the channel allowing it at once.
     fn send_waiting(&mut self, what: Waiting) -> Result<(), AppError> {
         match what {
             Waiting::Broadcast { kind, payload } => self.dispatch_broadcast(kind, payload),
+            Waiting::Call { peer, .. } => self.command_modem(ModemCmd::Call(peer)),
         }
     }
 
-    /// Refuse `what`, published and logged.
-    fn refuse_waiting(&mut self, what: Waiting, why: String) -> AppError {
+    /// What waited is not sent: published and logged.
+    fn end_unsent(&mut self, what: Waiting, how: Unsent) {
+        let stayed_busy = format!("the channel stayed busy for {}", span(self.channel.timing().limit));
         match what {
             Waiting::Broadcast { kind, .. } => {
+                let why = match how {
+                    Unsent::Cancelled => "cancelled".to_string(),
+                    Unsent::GaveUp => stayed_busy,
+                    Unsent::Dropped(why) => why,
+                };
                 self.forget_message(kind);
-                self.refuse_broadcast(kind, why)
+                let _ = self.refuse_broadcast(kind, format!("not sent: {why}"));
+            }
+            Waiting::Call { peer, before } => {
+                self.call_unseen = false;
+                let why = match how {
+                    // Back to idle, as a call cancelled before it went out.
+                    Unsent::Cancelled => return self.set_modem(before, None),
+                    Unsent::GaveUp => stayed_busy,
+                    // The modem has moved on already.
+                    Unsent::Dropped(why) => {
+                        let line = self.discovery.note("busy", format!("call to {} not made: {why}", peer.as_str()));
+                        return self.emit(line);
+                    }
+                };
+                self.set_modem(before, None);
+                let line = self.discovery.note("busy", format!("call to {} not made: {why}", peer.as_str()));
+                self.emit(line);
+                self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: why });
+                self.qsy_call_failed();
             }
         }
     }

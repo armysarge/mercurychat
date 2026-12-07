@@ -7,7 +7,7 @@ mod common;
 
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
-    ModemState, SessionDirection, SessionInfo,
+    ModemState, SessionDirection, SessionInfo, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_core::station::{Station, StationConfig};
@@ -42,6 +42,9 @@ fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
+        // A call right after the attach goes to the modem at once: waiting
+        // for a clear channel is tests/wait.rs's subject.
+        wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
         ..AppOptions::default()
     }
 }

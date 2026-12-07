@@ -21,15 +21,22 @@ use tokio::sync::broadcast::Receiver;
 use tokio::time::Instant;
 
 const ME: &str = "ZS6ABC";
+const PEER: &str = "ZS1XYZ";
 
-/// Short waits, so the tests run in real time.
+/// Short waits, so the tests run in real time. The limit is long enough that
+/// a slow runner never gives up a send a test waits to see go.
 fn timing() -> WaitTiming {
     WaitTiming {
         settle: Duration::from_millis(300),
         beacon_clear: Duration::from_secs(60),
-        limit: Duration::from_secs(2),
+        limit: Duration::from_secs(20),
         ignore_for: Duration::from_secs(2),
     }
+}
+
+/// [`timing`], giving up after 2 seconds.
+fn gives_up_soon() -> WaitTiming {
+    WaitTiming { limit: Duration::from_secs(2), ..timing() }
 }
 
 fn existing(net: &FakeNet) -> StationProfile {
@@ -174,7 +181,7 @@ async fn a_cq_right_after_the_attach_waits_for_the_detector() {
     let opts = AppOptions {
         sim_root: Some(dir.path().to_path_buf()),
         stations_root: Some(dir.path().join("stations")),
-        wait_timing: Some(WaitTiming { settle: Duration::from_secs(3), limit: Duration::from_secs(20), ..timing() }),
+        wait_timing: Some(WaitTiming { settle: Duration::from_secs(3), ..timing() }),
         ..AppOptions::default()
     };
     let h = spawn_app(Store::open_in_memory().unwrap(), opts);
@@ -194,8 +201,8 @@ async fn a_cq_right_after_the_attach_waits_for_the_detector() {
 async fn a_cq_while_busy_waits_then_goes_after_settle() {
     let net = FakeNet::start().await;
     let dir = tempfile::tempdir().unwrap();
-    // A settle long enough to see, and a limit that does not end the wait first.
-    let slow = WaitTiming { settle: Duration::from_secs(1), limit: Duration::from_secs(20), ..timing() };
+    // A settle long enough to see.
+    let slow = WaitTiming { settle: Duration::from_secs(1), ..timing() };
     let (h, _rx) = ready_with(dir.path(), &net, slow).await;
     busy(&h, &net, true).await;
     assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
@@ -214,7 +221,7 @@ async fn a_cq_while_busy_waits_then_goes_after_settle() {
 async fn a_waiting_cq_gives_up_after_the_limit() {
     let net = FakeNet::start().await;
     let dir = tempfile::tempdir().unwrap();
-    let (h, mut rx) = ready(dir.path(), &net).await;
+    let (h, mut rx) = ready_with(dir.path(), &net, gives_up_soon()).await;
     busy(&h, &net, true).await;
     assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
     match outcome(&mut rx, BroadcastKind::Cq, 5).await {
@@ -357,4 +364,130 @@ async fn a_recovery_drops_a_waiting_cq() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(cqs(&net), 0, "the dropped CQ never goes");
     assert_eq!(snap(&h).await.tx_wait, None);
+}
+
+// ---- calls ----------------------------------------------------------------
+
+/// CONNECTs this station has sent to `peer`.
+fn connects(net: &FakeNet, peer: &str) -> usize {
+    net.log().iter().filter(|l| l.starts_with("A> CONNECT") && l.split_whitespace().any(|w| w == peer)).count()
+}
+
+fn call() -> AppCommand {
+    AppCommand::Call { peer: PEER.into() }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_while_busy_sends_no_connect_until_clear() {
+    let net = FakeNet::start().await;
+    net.set_unanswered_calls(true);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    let s = snap(&h).await;
+    assert_eq!(s.modem, ModemState::Calling, "a waiting call shows as Calling");
+    let w = s.tx_wait.expect("the call waits");
+    assert_eq!((w.what, w.peer.as_deref()), (WaitKind::Call, Some(PEER)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(connects(&net, PEER), 0, "no CONNECT while busy");
+    busy(&h, &net, false).await;
+    eventually(2, "the CONNECT once clear", || connects(&net, PEER) == 1).await;
+    assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancel_and_abort_send_no_connect() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    for stop in [AppCommand::CancelCall, AppCommand::Abort] {
+        assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+        assert_eq!(h.call(stop).await.unwrap(), CommandOk::Done);
+        let s = snap(&h).await;
+        assert_eq!((s.modem, s.tx_wait), (ModemState::Listening, None));
+    }
+    busy(&h, &net, false).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(connects(&net, PEER), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_incoming_link_drops_a_waiting_call() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    net.raw_connected(0, "CONNECTED ZS9ZZZ ZS6ABC 2300");
+    wait_for(&mut rx, 10, |e| match e {
+        AppEvent::Activity { entry } if entry.text.contains("call to ZS1XYZ not made: a call came in") => Some(()),
+        _ => None,
+    })
+    .await;
+    assert_eq!(snap(&h).await.tx_wait, None);
+    busy(&h, &net, false).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(connects(&net, PEER), 0, "the dropped call never goes");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_call_gives_up_and_says_why() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready_with(dir.path(), &net, gives_up_soon()).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    let reason = wait_for(&mut rx, 10, |e| match e {
+        AppEvent::CallFailed { peer, reason } if peer == PEER => Some(reason.clone()),
+        _ => None,
+    })
+    .await;
+    assert!(reason.contains("the channel stayed busy for 2 seconds"), "{reason}");
+    wait_snap(&h, 5, "back to Listening", |s| s.modem == ModemState::Listening && s.tx_wait.is_none()).await;
+    let lines = activity(&h).await;
+    assert!(lines.iter().any(|l| l == "call to ZS1XYZ not made: the channel stayed busy for 2 seconds"), "{lines:?}");
+    assert_eq!(connects(&net, PEER), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_places_a_waiting_call() {
+    let net = FakeNet::start().await;
+    net.set_unanswered_calls(true);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    assert_eq!(h.call(AppCommand::SendNow).await.unwrap(), CommandOk::Done);
+    eventually(1, "the CONNECT", || connects(&net, PEER) == 1).await;
+    assert_eq!(snap(&h).await.tx_wait, None);
+    assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_while_a_cq_waits_is_refused() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
+    let why = conflict(h.call(call()).await);
+    assert!(why.contains("a CQ is waiting for a clear channel"), "{why}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn busy_after_the_call_went_out_changes_nothing() {
+    let net = FakeNet::start().await;
+    net.set_unanswered_calls(true);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    eventually(1, "the CONNECT, at once", || connects(&net, PEER) == 1).await;
+    busy(&h, &net, true).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let s = snap(&h).await;
+    assert_eq!((s.modem, s.tx_wait), (ModemState::Calling, None));
+    assert_eq!(connects(&net, PEER), 1);
+    assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
 }

@@ -623,6 +623,9 @@ impl App {
             AppCommand::Call { peer } => {
                 let peer = Callsign::parse(&peer)
                     .map_err(|e| AppError::Validation { errors: chat::field("peer", e.to_string()) })?;
+                if let Some(why) = self.waiting_refusal() {
+                    return Err(conflict(why));
+                }
                 if self.session.is_some() || self.in_call() {
                     return Err(conflict("a call or session is already in progress".into()));
                 }
@@ -635,8 +638,9 @@ impl App {
                 self.refuse_if_tuning()?;
                 // Data mode first, if the radio is on another (owner, 30 Nov): the call waits for it.
                 self.ensure_data_mode();
+                // Then the channel: with it busy, the call waits (shown as Calling).
                 if !self.hold_call(&peer) {
-                    self.command_modem(ModemCmd::Call(peer.clone()))?;
+                    self.send_when_clear(wait::Waiting::Call { peer: peer.clone(), before: self.modem })?;
                 }
                 // Answered at once: a second call is refused from here on.
                 self.set_modem(ModemState::Calling, Some(peer.as_str().to_string()));
@@ -659,6 +663,10 @@ impl App {
                 self.command_modem(ModemCmd::Disconnect).map(|_| CommandOk::Done)
             }
             AppCommand::Abort => {
+                // Whatever waits for a clear channel is not sent.
+                if self.wait.is_some() {
+                    return self.cancel_wait();
+                }
                 if self.stop_tune_for_abort() {
                     return Ok(CommandOk::Done);
                 }
@@ -1716,7 +1724,7 @@ impl App {
         // (ModemOptions::slot).
         self.task = None;
         self.call_unseen = false;
-        self.drop_wait("not sent: the station changed");
+        self.drop_wait("the station changed");
         self.modem_opts.busy_detect = self.busy_detect();
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();

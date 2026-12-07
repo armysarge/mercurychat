@@ -930,11 +930,13 @@ impl App {
         if let Some(h) = &mut self.rig.held_call {
             h.before = state;
         }
+        self.waiting_call_returns_to(state);
     }
 
-    /// Cancel a held call (CancelCall or Abort before it went out).
+    /// Cancel a held call, or one waiting for a clear channel (CancelCall or
+    /// Abort before it went out).
     pub(super) fn cancel_held_call(&mut self) -> bool {
-        let Some(h) = self.rig.held_call.take() else { return false };
+        let Some(h) = self.rig.held_call.take() else { return self.cancel_waiting_call() };
         self.call_unseen = false;
         self.set_modem(h.before, None);
         true
@@ -957,13 +959,12 @@ impl App {
             self.emit(AppEvent::CallFailed { peer: h.peer.as_str().to_string(), reason });
             return;
         }
-        if self.command_modem(ModemCmd::Call(h.peer.clone())).is_err() {
+        // Then the channel: the call waits for it if busy.
+        let peer = h.peer.as_str().to_string();
+        if self.send_when_clear(super::wait::Waiting::Call { peer: h.peer, before: h.before }).is_err() {
             self.call_unseen = false;
             self.set_modem(h.before, None);
-            self.emit(AppEvent::CallFailed {
-                peer: h.peer.as_str().to_string(),
-                reason: "the modem is not accepting commands".into(),
-            });
+            self.emit(AppEvent::CallFailed { peer, reason: "the modem is not accepting commands".into() });
         }
     }
 
