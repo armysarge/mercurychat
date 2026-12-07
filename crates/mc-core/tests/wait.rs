@@ -491,3 +491,67 @@ async fn busy_after_the_call_went_out_changes_nothing() {
     assert_eq!(connects(&net, PEER), 1);
     assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
 }
+
+// ---- Ignore busy (VarAC's Ignore DCD) -----------------------------------------
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ignore_busy_sends_what_waits_and_ends_by_itself() {
+    let net = FakeNet::start().await;
+    net.set_unanswered_calls(true);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready(dir.path(), &net).await; // Ignore busy lasts 2 s here
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
+    assert!(snap(&h).await.tx_wait.is_some(), "the CQ waits");
+    assert_eq!(h.call(AppCommand::SetIgnoreBusy { on: true }).await.unwrap(), CommandOk::Done);
+    assert!(snap(&h).await.ignore_busy_until_utc.is_some());
+    eventually(1, "the CQ, busy ignored", || cqs(&net) == 1).await;
+    wait_for(&mut rx, 5, |e| matches!(e, AppEvent::IgnoreBusy { until_utc: None }).then_some(())).await;
+    assert_eq!(snap(&h).await.ignore_busy_until_utc, None);
+    let lines = activity(&h).await;
+    assert!(lines.iter().any(|l| l == "busy ignored for 2 seconds"), "{lines:?}");
+    assert!(lines.iter().any(|l| l == "busy no longer ignored"), "{lines:?}");
+    // Busy counts again: a call waits.
+    assert_eq!(h.call(call()).await.unwrap(), CommandOk::Done);
+    assert_eq!(snap(&h).await.tx_wait.map(|w| w.what), Some(WaitKind::Call));
+    assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ignore_busy_is_refused_with_listen_before_transmit_off() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    assert_eq!(h.call(AppCommand::SetBusyDetect { on: false }).await.unwrap(), CommandOk::Done);
+    let why = conflict(h.call(AppCommand::SetIgnoreBusy { on: true }).await);
+    assert!(why.contains("Listen before transmit is off"), "{why}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ignore_busy_survives_a_recovery_not_a_profile_switch() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let long = WaitTiming { ignore_for: Duration::from_secs(60), ..timing() };
+    let (h, mut rx) = ready_with(dir.path(), &net, long).await;
+    assert_eq!(h.call(AppCommand::SetIgnoreBusy { on: true }).await.unwrap(), CommandOk::Done);
+    net.kill_client(0);
+    until_state(&mut rx, ModemState::Recovering).await;
+    // Recovery from idle waits ~20 s for a teardown frame that never keys.
+    wait_for(&mut rx, 60, |e| matches!(e, AppEvent::ModemState { state: ModemState::Listening, .. }).then_some(()))
+        .await;
+    assert!(snap(&h).await.ignore_busy_until_utc.is_some(), "a recovery keeps it");
+    assert_eq!(h.call(AppCommand::SelectProfile { id: None }).await.unwrap(), CommandOk::Done);
+    wait_snap(&h, 5, "Ignore busy ended by the switch", |s| s.ignore_busy_until_utc.is_none()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn switching_the_detector_off_sends_what_waits() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(AppCommand::SendCq).await.unwrap(), CommandOk::Done);
+    assert_eq!(h.call(AppCommand::SetBusyDetect { on: false }).await.unwrap(), CommandOk::Done);
+    eventually(1, "the CQ, nothing to wait for", || cqs(&net) == 1).await;
+    assert_eq!(snap(&h).await.beacon.channel, ChannelState::Off);
+}

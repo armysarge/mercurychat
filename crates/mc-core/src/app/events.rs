@@ -158,6 +158,10 @@ pub enum AppEvent {
     TxWait {
         wait: Option<TxWaitView>,
     },
+    /// Ignore busy started (until then, UTC) or ended (`null`).
+    IgnoreBusy {
+        until_utc: Option<String>,
+    },
     /// The telemetry view changed (OBS-01); at most 2 a second, and the
     /// snapshot always has the latest.
     Telemetry {

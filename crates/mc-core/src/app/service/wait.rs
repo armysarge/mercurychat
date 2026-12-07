@@ -91,10 +91,14 @@ impl App {
         Ok(())
     }
 
-    /// The channel allows what waits, or it has waited too long.
+    /// Ignore busy has run out; the channel allows what waits, or it has
+    /// waited too long.
     pub(super) fn sync_wait(&mut self) {
-        let Some(w) = &self.wait else { return };
         let now = Instant::now();
+        if self.channel.expire_ignore(now) {
+            self.ignore_ended();
+        }
+        let Some(w) = &self.wait else { return };
         let gives_up = w.gives_up;
         if self.channel.send_at(now).is_some_and(|at| at <= now) {
             if let Some(w) = self.take_wait() {
@@ -107,10 +111,50 @@ impl App {
         }
     }
 
-    /// When the actor must look again: the channel may allow it, or it gives up.
+    /// When the actor must look again: the channel may allow what waits, it
+    /// gives up, or Ignore busy runs out.
     pub(super) fn wait_wake(&self) -> Option<Instant> {
-        let w = self.wait.as_ref()?;
-        Some(self.channel.send_at(Instant::now()).map_or(w.gives_up, |at| at.min(w.gives_up)))
+        let waiting = self
+            .wait
+            .as_ref()
+            .map(|w| self.channel.send_at(Instant::now()).map_or(w.gives_up, |at| at.min(w.gives_up)));
+        [waiting, self.channel.wake()].into_iter().flatten().min()
+    }
+
+    /// Ignore busy on, for [`WaitTiming::ignore_for`] (again from now if it
+    /// was on), or off. What waits goes in this turn's [`App::sync_wait`].
+    ///
+    /// [`WaitTiming::ignore_for`]: crate::app::WaitTiming::ignore_for
+    pub(super) fn set_ignore_busy(&mut self, on: bool) -> Result<CommandOk, AppError> {
+        if !on {
+            self.end_ignore();
+            return Ok(CommandOk::Done);
+        }
+        if !self.modem_opts.busy_detect {
+            return Err(conflict("Listen before transmit is off: nothing waits for the channel".into()));
+        }
+        if !self.attached() {
+            return Err(conflict("no modem is attached".into()));
+        }
+        self.channel.set_ignore(true, Instant::now());
+        self.emit(AppEvent::IgnoreBusy { until_utc: self.channel.ignore_until_utc() });
+        let line = self.discovery.note("busy", format!("busy ignored for {}", span(self.channel.timing().ignore_for)));
+        self.emit(line);
+        Ok(CommandOk::Done)
+    }
+
+    /// Ignore busy off, if it was on (a profile switch, the detector off).
+    pub(super) fn end_ignore(&mut self) {
+        if self.channel.ignore_until_utc().is_some() {
+            self.channel.set_ignore(false, Instant::now());
+            self.ignore_ended();
+        }
+    }
+
+    fn ignore_ended(&mut self) {
+        self.emit(AppEvent::IgnoreBusy { until_utc: None });
+        let line = self.discovery.note("busy", "busy no longer ignored");
+        self.emit(line);
     }
 
     /// Send now: what waits goes at once, with the channel busy.

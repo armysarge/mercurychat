@@ -372,7 +372,7 @@ mod service {
     }
 
     async fn beacon(h: &AppHandle) -> BeaconStatus {
-        snap(h).await.beacon
+        *snap(h).await.beacon
     }
 
     /// Let the actor, the modem task and the fake modem's sockets catch up
@@ -560,6 +560,25 @@ mod service {
         advance(Duration::from_secs(59)).await;
         assert_eq!(sent(&net), 0, "not before a minute of clear");
         advance(Duration::from_secs(2)).await;
+        assert_eq!(sent(&net), 1);
+    }
+
+    /// Ignore busy (VarAC's Ignore DCD): a beacon waiting for the channel goes.
+    #[tokio::test(flavor = "current_thread")]
+    async fn ignore_busy_lets_a_waiting_beacon_go() {
+        let net = FakeNet::start().await;
+        net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+        let dir = tempfile::tempdir().unwrap();
+        let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
+        tokio::time::pause();
+        done(&h, AppCommand::SetBeacon { on: true }).await;
+        net.send_control(0, "BUSY ON");
+        settle().await;
+        advance(12 * MIN).await;
+        assert_eq!(sent(&net), 0, "busy: the due beacon waits");
+        done(&h, AppCommand::SetIgnoreBusy { on: true }).await;
+        settle().await;
+        advance(Duration::from_secs(1)).await; // as Beacon now: the send itself takes a moment
         assert_eq!(sent(&net), 1);
     }
 

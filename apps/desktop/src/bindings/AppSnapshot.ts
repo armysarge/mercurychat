@@ -85,6 +85,10 @@ busyDetect: boolean,
  */
 txWait: TxWaitView | null, 
 /**
+ * Busy is ignored until then (UTC), while Ignore busy is on.
+ */
+ignoreBusyUntilUtc: string | null, 
+/**
  * The interface language the operator chose: `system`, `en`, `es`,
  * `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
  */

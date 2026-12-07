@@ -842,6 +842,7 @@ impl App {
             AppCommand::SendBroadcastMessage { text } => self.send_broadcast_message(&text).map(|_| CommandOk::Done),
             AppCommand::SendNow => self.send_now(),
             AppCommand::CancelWait => self.cancel_wait(),
+            AppCommand::SetIgnoreBusy { on } => self.set_ignore_busy(on),
             AppCommand::Qsos { limit } => {
                 let rows = self.chat_store()?.qsos(limit.clamp(1, 500)).map_err(storage)?;
                 Ok(CommandOk::Qsos { qsos: rows.iter().map(Qso::from).collect() })
@@ -873,6 +874,9 @@ impl App {
             AppCommand::SetBusyDetect { on } => {
                 self.store.set_setting(BUSY_DETECT_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 self.modem_opts.busy_detect = on;
+                if !on {
+                    self.end_ignore();
+                }
                 self.channel.restart(on, tokio::time::Instant::now());
                 let _ = self.command_modem(ModemCmd::BusyDetect(on));
                 Ok(CommandOk::Done)
@@ -1725,6 +1729,7 @@ impl App {
         self.task = None;
         self.call_unseen = false;
         self.drop_wait("the station changed");
+        self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2142,7 +2147,7 @@ impl App {
             receive_only,
             receive_only_pending: self.receive_only_pending(receive_only),
             listening: self.modem == ModemState::Listening,
-            beacon: self.beacon.status(tokio::time::Instant::now(), self.channel.view()),
+            beacon: Box::new(self.beacon.status(tokio::time::Instant::now(), self.channel.view())),
             session: self.session.clone(),
             active_profile_id: active,
             discovery: self.discovery.stats(),
@@ -2152,6 +2157,7 @@ impl App {
             adif_mode: self.adif_mode(),
             busy_detect: self.busy_detect(),
             tx_wait: self.wait_view().map(Box::new),
+            ignore_busy_until_utc: self.channel.ignore_until_utc(),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
             encryption: Box::new(self.encryption_state()),

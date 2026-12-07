@@ -71,7 +71,7 @@ pub struct AppSnapshot {
     pub listening: bool,
     /// Periodic beacons (DSC-03): the stored preference is shown, never
     /// applied by itself; `active` is for this run only.
-    pub beacon: BeaconStatus,
+    pub beacon: Box<BeaconStatus>,
     /// The MCH/1 session in progress, once negotiated.
     pub session: Option<SessionInfo>,
     /// Broadcast traffic that was not a station, since the app started.
@@ -92,6 +92,8 @@ pub struct AppSnapshot {
     /// channel has been clear a moment, or by Send now, and gives up after
     /// two minutes.
     pub tx_wait: Option<Box<TxWaitView>>,
+    /// Busy is ignored until then (UTC), while Ignore busy is on.
+    pub ignore_busy_until_utc: Option<String>,
     /// The interface language the operator chose: `system`, `en`, `es`,
     /// `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
     pub ui_language: String,
@@ -263,6 +265,14 @@ pub enum AppCommand {
     },
     /// Turn Mercury's busy detector on or off: at once, and on every attach.
     SetBusyDetect {
+        on: bool,
+    },
+    /// Ignore busy for 2 hours (VarAC's "Ignore DCD"), or stop: nothing waits
+    /// for a clear channel meanwhile. MercuryChat's side only (Mercury's
+    /// detector stays on); it ends by itself, at a profile switch and when
+    /// the app stops, and is never stored. Needs Listen before transmit on
+    /// and an attached modem.
+    SetIgnoreBusy {
         on: bool,
     },
     /// Choose the interface language: one of `system`, `en`, `es`, `pt-BR`,
