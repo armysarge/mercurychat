@@ -9,6 +9,7 @@ import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeProfile, discoveryError, modemState, setBeacon, setBeaconContent, setBeaconInterval, snapshot } from "../store";
 import { countdown } from "./countdown";
+import IgnoreBusy from "./IgnoreBusy.vue";
 import InClear from "./InClear.vue";
 import Switch from "./Switch.vue";
 
@@ -61,7 +62,11 @@ function onToggle(e: Event) {
         <span v-else-if="beacon.active && beacon.suppressed" class="warn small held">{{ t("beacon.suppressed", { reason: beacon.suppressed }) }}</span>
         <span v-else class="muted small">{{ t("beacon.off") }}</span>
       </div>
-      <div class="stat"><span class="muted">{{ t("beacon.channelLabel") }}</span><span :class="['channel', beacon.channel.type]">{{ t(channelKey) }}</span></div>
+      <div class="stat">
+        <span class="muted">{{ t("beacon.channelLabel") }}</span>
+        <!-- Ignore busy sits by the channel it overrides (wait-for-clear design). -->
+        <span class="channel-side"><span :class="['channel', beacon.channel.type]">{{ t(channelKey) }}</span><IgnoreBusy /></span>
+      </div>
       <InClear />
       <p v-if="discoveryError.beacon" class="err small" role="alert">{{ discoveryError.beacon }}</p>
     </template>
@@ -73,5 +78,6 @@ function onToggle(e: Event) {
 .stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); padding-top: 6px; font-size: calc(13px * var(--font-scale)); }
 .channel.busy { color: var(--warning); }
 .channel.clear { color: var(--success); }
-.channel.unknown { color: var(--text-2); }
+.channel.unknown, .channel.off { color: var(--text-2); }
+.channel-side { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 8px; min-width: 0; }
 </style>

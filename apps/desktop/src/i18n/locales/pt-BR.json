@@ -39,7 +39,7 @@
     "note": "Antes de iniciá-los, o MercuryChat confere o Mercury e o rigctld com a lista feita ao compilar esta versão.",
     "lbtTitle": "Canal",
     "lbt": "Ouvir antes de transmitir",
-    "lbtHint": "O Mercury confere se o canal está livre antes de chamar, e a linha Canal do início da estação mostra Livre ou Ocupado."
+    "lbtHint": "O Mercury escuta e avisa o MercuryChat quando o canal está ocupado. O MercuryChat então segura uma chamada, um CQ, uma transmissão ou a sintonia até ele ficar livre, e um beacon até ele estar livre há um minuto. Se o simples ruído aparecer como ocupado, ajuste o filtro de recepção do rádio para 2,4 kHz ou mais."
   },
   "mode": {
     "noStation": "Nenhuma estação",
@@ -563,8 +563,25 @@
     "channel": {
       "unknown": "Ocupação do canal desconhecida",
       "clear": "Livre",
-      "busy": "Ocupado"
+      "busy": "Ocupado",
+      "off": "Desligado"
     }
+  },
+  "wait": {
+    "line": "Aguardando um canal livre: {what}, {time}",
+    "what": {
+      "call": "chamada para {peer}",
+      "cq": "CQ",
+      "beacon": "beacon",
+      "message": "mensagem de transmissão",
+      "qsy": "sugestão de QSY",
+      "tune": "Sintonia"
+    },
+    "sendNow": "Enviar agora",
+    "cancel": "Cancelar",
+    "ignore": "Ignorar ocupado por 2 horas",
+    "ignoring": "Ocupado ignorado, faltam {left}",
+    "stopIgnoring": "Parar de ignorar"
   },
   "telemetry": {
     "title": "Telemetria",
@@ -632,6 +649,8 @@
     "tune": "Sintonia",
     "tuneTitle": "Transmitir a portadora de sintonia do Mercury para um acoplador de antena (para sozinha após 30 s)",
     "tuneStop": "Parar {time}",
+    "tuneWaiting": "Aguardando",
+    "tuneWaitingTitle": "A sintonia aguarda um canal livre. Clique para cancelá-la.",
     "tuneNoSupport": "Este Mercury não tem sintonia: atualize o Mercury para sintonizar daqui",
     "tuneUnknown": "Aguardando o modem dizer se pode sintonizar",
     "tuneConfirm": "A sintonia transmite uma portadora por até 30 s. Continuar?",
@@ -1489,12 +1508,14 @@
       "tx": "Transmitindo · {time}",
       "busy": "Canal ocupado",
       "connected": "Conectado a {peer}",
-      "listening": "Ouvindo"
+      "listening": "Ouvindo",
+      "waiting": "Aguardando um canal livre: {what}"
     },
     "channel": {
       "clear": "Livre",
       "busy": "Ocupado",
-      "unknown": "Desconhecido"
+      "unknown": "Desconhecido",
+      "off": "Desligado"
     },
     "queueEmpty": "Vazia",
     "none": "—",

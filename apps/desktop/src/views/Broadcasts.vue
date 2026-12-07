@@ -9,14 +9,15 @@ import { useI18n } from "vue-i18n";
 import InClear from "../components/InClear.vue";
 import LatestBroadcasts from "../components/LatestBroadcasts.vue";
 import { sentBroadcasts, type SentBroadcast } from "../broadcastList";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendBroadcastMessage, sendCq } from "../store";
+import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendBroadcastMessage, sendCq, txWait } from "../store";
 
 const { t } = useI18n();
 
 /** The activity log is newest first. */
 const sent = computed(() => sentBroadcasts(discovery.activity));
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
-const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
+// One send at a time: not while another waits for a clear channel (wait-for-clear design).
+const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir && !txWait.value);
 /** The kind sent again last: its refusal, if any, shows under the list. */
 const resent = ref<SentBroadcast["kind"] | null>(null);
 const resendError = computed(() => (resent.value ? discoveryError[resent.value] : ""));

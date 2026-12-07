@@ -11,7 +11,7 @@ const text = ref("");
 // and by the station home's Broadcast card.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discovery, discoveryError, modemState, sendBroadcastMessage } from "../store";
+import { activeProfile, discovery, discoveryError, modemState, sendBroadcastMessage, txWait } from "../store";
 import InClear from "./InClear.vue";
 
 const emit = defineEmits<{ sent: [] }>();
@@ -20,7 +20,8 @@ const MAX = 40;
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
 const usable = computed(() => !!activeProfile.value && idle.value);
 const bytes = computed(() => new TextEncoder().encode(text.value.trim()).length);
-const canSend = computed(() => usable.value && !discovery.onAir && bytes.value > 0 && bytes.value <= MAX);
+// One send at a time: not while another waits for a clear channel (wait-for-clear design).
+const canSend = computed(() => usable.value && !discovery.onAir && !txWait.value && bytes.value > 0 && bytes.value <= MAX);
 /** What became of the latest message: "transmitted", never "delivered" (DSC-02). */
 const outcome = computed(() => {
   const o = discovery.outcome.message;

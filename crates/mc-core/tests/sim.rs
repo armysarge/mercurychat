@@ -434,3 +434,32 @@ async fn sim_rate_slows_the_link() {
     assert_eq!(done, SessionEvent::FileDelivered { id });
     assert!(t.elapsed() >= Duration::from_secs(5), "2 s to accept, then about 4 s on the link: {:?}", t.elapsed());
 }
+
+/// What our station heard on its control port while it waited `secs` for a call.
+async fn heard_busy(peer: SimPeer, secs: u64) -> bool {
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim =
+        SimModem::start_with(&dir.path().join("station"), &dir.path().join("peer"), "ZS6ABC", peer).await.unwrap();
+    let (tx, mut rx) = mpsc::channel(16);
+    sim.station.set_observer(tx);
+    sim.hold_channel_busy();
+    // The station reads its control port while it waits for a call.
+    let _ = sim.station.wait_incoming(Duration::from_secs(secs)).await;
+    let mut busy = false;
+    while let Ok(o) = rx.try_recv() {
+        busy |= matches!(o, mc_core::Observation::Busy(true));
+    }
+    busy
+}
+
+/// `MC_SIM_BUSY=1`, for a lab check of the waits for a clear channel: our
+/// side's fake Mercury says BUSY ON a moment after the attach.
+#[tokio::test(flavor = "multi_thread")]
+async fn sim_busy_says_busy_on_after_the_attach() {
+    assert!(heard_busy(SimPeer { busy: true, ..SimPeer::default() }, 4).await, "no BUSY ON");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_sim_busy_the_channel_is_never_busy() {
+    assert!(!heard_busy(SimPeer::default(), 3).await, "BUSY ON without MC_SIM_BUSY");
+}

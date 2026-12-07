@@ -120,7 +120,10 @@ export const modeWord = computed(() => {
   }
 });
 
-export const canCall = computed(() => modemState.value === "ready" || modemState.value === "listening");
+/** What waits for a clear channel (one at a time), if anything. */
+export const txWait = computed(() => snapshot.value?.txWait ?? null);
+/** Idle, with nothing else waiting for the channel (the core sends one at a time). */
+export const canCall = computed(() => (modemState.value === "ready" || modemState.value === "listening") && !txWait.value);
 export const inSession = computed(() => modemState.value === "negotiating" || modemState.value === "connected");
 export const canAbort = computed(() => inSession.value || ["calling", "draining"].includes(modemState.value));
 
@@ -552,6 +555,12 @@ export const placeCall = () => act(() => call({ type: "call", peer: chat.open })
 export const cancelCall = () => act(() => call({ type: "cancelCall" }));
 export const disconnect = () => act(() => call({ type: "disconnect" }));
 export const abort = () => act(() => call({ type: "abort" }));
+/** What waits for a clear channel goes now, with the channel busy. */
+export const sendNow = () => act(() => call({ type: "sendNow" }));
+/** What waits for a clear channel is not sent. */
+export const cancelWait = () => act(() => call({ type: "cancelWait" }));
+/** Ignore busy for 2 hours (VarAC's Ignore DCD), or stop. */
+export const setIgnoreBusy = (on: boolean) => act(() => call({ type: "setIgnoreBusy", on }));
 
 /** Bytes waiting to go to the open peer (queued, submitting, awaiting receipt). */
 export const queuedBytes = computed(() =>

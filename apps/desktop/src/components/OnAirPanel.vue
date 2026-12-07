@@ -6,7 +6,9 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { AIR_FILTERS, type AirFilter, type AirRow, filterRows, pttText, snrText } from "../onAirLog";
-import { modemState, onAirLog, session, snapshot } from "../store";
+import { modemState, onAirLog, session, snapshot, txWait } from "../store";
+import { nowCell } from "../channelWait";
+import IgnoreBusy from "./IgnoreBusy.vue";
 import { formatSize } from "../transfers";
 
 const { t } = useI18n();
@@ -41,11 +43,29 @@ onUnmounted(() => clearInterval(tick));
 const tel = computed(() => snapshot.value?.telemetry ?? null);
 const channel = computed(() => snapshot.value?.beacon.channel.type ?? "unknown");
 const transmitting = computed(() => onAirLog.pttSince !== null);
+/** On the air, a send waiting for a clear channel, the channel busy, a link up, else listening. */
+const cell = computed(() =>
+  nowCell({
+    transmitting: transmitting.value,
+    waiting: !!txWait.value,
+    channel: channel.value,
+    connected: modemState.value === "connected" && !!session.value,
+  }),
+);
 const nowText = computed(() => {
-  if (onAirLog.pttSince !== null) return t("onAir.now.tx", { time: pttText(Math.max(0, now.value - onAirLog.pttSince)) });
-  if (channel.value === "busy") return t("onAir.now.busy");
-  if (modemState.value === "connected" && session.value) return t("onAir.now.connected", { peer: session.value.peer });
-  return t("onAir.now.listening");
+  const w = txWait.value;
+  switch (cell.value) {
+    case "tx":
+      return t("onAir.now.tx", { time: pttText(Math.max(0, now.value - (onAirLog.pttSince ?? now.value))) });
+    case "waiting":
+      return w ? t("onAir.now.waiting", { what: t(`wait.what.${w.what}`, { peer: w.peer ?? "" }) }) : "";
+    case "busy":
+      return t("onAir.now.busy");
+    case "connected":
+      return t("onAir.now.connected", { peer: session.value?.peer ?? "" });
+    default:
+      return t("onAir.now.listening");
+  }
 });
 const none = computed(() => t("onAir.none"));
 const snrNow = computed(() => snrText(tel.value?.snrDb?.value ?? null) || none.value);
@@ -92,7 +112,7 @@ function result(r: AirRow): string {
     </div>
 
     <dl class="live">
-      <div :class="['cell', 'now', { tx: transmitting, busy: !transmitting && channel === 'busy' }]">
+      <div :class="['cell', 'now', cell]">
         <dt>{{ t("onAir.live.now") }}</dt>
         <dd><span class="dot" aria-hidden="true"></span>{{ nowText }}</dd>
       </div>
@@ -106,7 +126,8 @@ function result(r: AirRow): string {
       </div>
       <div :class="['cell', 'channel', channel]">
         <dt>{{ t("onAir.live.channel") }}</dt>
-        <dd>{{ t(`onAir.channel.${channel}`) }}</dd>
+        <!-- Ignore busy sits by the channel it overrides (wait-for-clear design). -->
+        <dd><span class="state">{{ t(`onAir.channel.${channel}`) }}</span><IgnoreBusy /></dd>
       </div>
       <div class="cell">
         <dt>{{ t("onAir.live.queue") }}</dt>
@@ -166,9 +187,13 @@ function result(r: AirRow): string {
 .now .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .now.tx dd { color: var(--danger); }
 .now.tx .dot { animation: air-pulse 1.1s ease-in-out infinite; }
-.now.busy dd { color: var(--warning); }
-.channel.clear dd { color: var(--success); }
-.channel.busy dd { color: var(--warning); }
+.now.busy dd, .now.waiting dd { color: var(--warning); }
+/* What waits is read in full: the cell wraps rather than cut it off. */
+.now.waiting dd { white-space: normal; }
+.channel dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
+.channel.clear .state { color: var(--success); }
+.channel.busy .state { color: var(--warning); }
+.channel.off .state { color: var(--text-2); }
 
 .list { max-height: 340px; overflow: auto; }
 .air-table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--font-scale)); }

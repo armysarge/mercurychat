@@ -10,7 +10,7 @@ import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { t } from "./i18n";
 import {
   activeProfile, app, badges, canAbort, chat, detail, selectProfile, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
-  reloadTransfers, session, snapshot, stopTimers, type ViewName,
+  reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
@@ -36,6 +36,8 @@ import SendFileDialog from "./components/SendFileDialog.vue";
 import Sidebar from "./components/Sidebar.vue";
 import StationStrip from "./components/StationStrip.vue";
 import WindowControls from "./components/WindowControls.vue";
+import WaitNotice from "./components/WaitNotice.vue";
+import type { WaitKind } from "./bindings/WaitKind";
 import type { RigBanner } from "./bindings/RigBanner";
 import { currentBand, dismissRigBanner, rigView, shownBandwidth, shownFreq, shownMode } from "./rig";
 import { isVoiceMode } from "./voiceMode";
@@ -146,6 +148,10 @@ const firstUse = computed(() => snapshot.value !== null && snapshot.value.profil
 const inWizard = computed(() => snapshot.value !== null && wizard.value !== null && !wizard.value.done);
 /** Setting up: no strip, no sidebar, the rail only. */
 const setup = computed(() => firstUse.value || inWizard.value);
+/** What waits for a clear channel shows where a broadcast in flight shows (wait-for-clear design):
+ *  here, except a call whose conversation is open, which shows it in place of its Calling step. */
+const callOnOperate = computed(() => app.page === "operate" && !!txWait.value?.peer && chat.open === txWait.value.peer);
+const waitKinds = computed<WaitKind[]>(() => ["cq", "beacon", "message", "qsy", "tune", ...(callOnOperate.value ? [] : (["call"] as WaitKind[]))]);
 const utc = computed(() => now.value.toISOString().slice(11, 19) + " UTC");
 
 // ---- the counters beside Heard, Broadcasts and Chats (owner, 1 Dec): they
@@ -399,6 +405,8 @@ onUnmounted(() => {
     <StationStrip v-if="snapshot && !setup" :now="now.getTime()" />
     <!-- One notice while a CQ, beacon, broadcast or QSY is going out (owner, 30 Nov); the other sends wait, disabled. -->
     <p v-if="discovery.onAir && !setup" class="banner info on-air" role="status">{{ t(`banner.onAir.${discovery.onAir}`) }}</p>
+    <!-- A send waiting for a clear channel, with Send now and Cancel, in the same place (wait-for-clear design, 7 Dec 2026). -->
+    <WaitNotice v-if="!setup" class="banner info waiting" :kinds="waitKinds" />
 
     <p v-if="rxError" class="banner err" role="alert">
       {{ t("banner.receiveOnlyFailed", { reason: rxError }) }}

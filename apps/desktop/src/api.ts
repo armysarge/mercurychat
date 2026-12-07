@@ -202,6 +202,12 @@ export class Mirror {
       case "beacon":
         v.snapshot.beacon = ev.status;
         break;
+      case "txWait":
+        v.snapshot.txWait = ev.wait;
+        break;
+      case "ignoreBusy":
+        v.snapshot.ignoreBusyUntilUtc = ev.untilUtc;
+        break;
       case "telemetry":
         v.snapshot.telemetry = ev.telemetry;
         break;

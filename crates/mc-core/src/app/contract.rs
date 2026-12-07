@@ -86,7 +86,8 @@ pub struct AppSnapshot {
     /// The MODE an ADIF export writes (default DYNAMIC).
     pub adif_mode: String,
     /// Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
-    /// default): the channel reads Clear or Busy, and Mercury waits for clear.
+    /// default): Mercury reports the channel Clear or Busy; MercuryChat waits
+    /// for clear before it transmits.
     pub busy_detect: bool,
     /// The transmission waiting for a clear channel, if any: it goes once the
     /// channel has been clear a moment, or by Send now, and gives up after

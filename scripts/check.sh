@@ -52,6 +52,8 @@ node --test apps/desktop/scripts/logExport.test.mjs
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/onAirLog.test.mjs
+# Waiting for a clear channel: its clocks and the Now cell (channelWait.ts).
+node --test apps/desktop/scripts/channelWait.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs

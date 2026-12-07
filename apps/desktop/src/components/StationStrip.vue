@@ -16,7 +16,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
 import {
-  activeProfile, app, discovery, discoveryError, inSession, modemState, selectProfile, sendBeaconNow, sendCq, snapshot,
+  activeProfile, app, discovery, discoveryError, inSession, modemState, selectProfile, sendBeaconNow, sendCq, snapshot, txWait,
 } from "../store";
 import type { FrequencyEntry } from "../bindings/FrequencyEntry";
 import { stripOpen } from "../stripState";
@@ -24,6 +24,8 @@ import {
   addFrequencyRequest, currentBand, refusalText, rigRefusal, rigSet, rigUi, rigUp, rigView, setTune, shownBandwidth, shownFreq, shownMode, tuneToEntry, tuneView,
 } from "../rig";
 import { countdown } from "./countdown";
+import type { WaitKind } from "../bindings/WaitKind";
+import WaitNotice from "./WaitNotice.vue";
 import FreqDigits from "./FreqDigits.vue";
 import Popover from "./Popover.vue";
 import RigPopover from "./RigPopover.vue";
@@ -89,9 +91,13 @@ const tuneFreq = (hz: number) => void rigSet({ type: "frequency", hz });
 // Tune: a confirmation the first time in a run (kept in memory only).
 const tuneBtn = ref<HTMLElement | null>(null);
 const confirmOpen = ref(false);
+/** Every kind: open, this panel covers the banner that shows what waits. */
+const ALL_WAITS: WaitKind[] = ["call", "cq", "beacon", "message", "qsy", "tune"];
+/** Tune is waiting for a clear channel (wait-for-clear design): the button cancels it. */
+const tuneWaiting = computed(() => txWait.value?.what === "tune");
 const tuneRefusal = computed(() => {
   const tv = tuneView.value;
-  if (tv?.active) return "";
+  if (tv?.active || tuneWaiting.value) return "";
   if (tv?.supported === false) return t("strip.tuneNoSupport");
   if (!tv || tv.supported === null) return t("strip.tuneUnknown");
   return refusalText(rigRefusal("tune"));
@@ -100,8 +106,15 @@ const tuneLeft = computed(() => {
   const tv = tuneView.value;
   return tv?.active && tv.endsUtc ? countdown(tv.endsUtc, props.now).slice(3) : "";
 });
+const tuneLabel = computed(() => {
+  if (tuneView.value?.active) return t("strip.tuneStop", { time: tuneLeft.value });
+  // How long it has waited is in the line under the buttons: the label stays short.
+  if (tuneWaiting.value) return t("strip.tuneWaiting");
+  return t("strip.tune");
+});
 function onTune() {
-  if (tuneView.value?.active) return void setTune(false);
+  // Tune off stops it, and cancels it while it waits for the channel.
+  if (tuneView.value?.active || tuneWaiting.value) return void setTune(false);
   if (!rigUi.tuneConfirmed) {
     confirmOpen.value = true;
     return;
@@ -179,15 +192,16 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 
       <div class="group actions">
         <div class="buttons">
-          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendCq">{{ t("strip.cq") }}</button>
-          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir" :title="t('strip.idleOnly')" @click="sendBeaconNow">{{ t("strip.beaconNow") }}</button>
-          <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || t('strip.tuneTitle')" @click="onTune">{{ tuneView?.active ? t("strip.tuneStop", { time: tuneLeft }) : t("strip.tune") }}</button>
+          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait" :title="t('strip.idleOnly')" @click="sendCq">{{ t("strip.cq") }}</button>
+          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait" :title="t('strip.idleOnly')" @click="sendBeaconNow">{{ t("strip.beaconNow") }}</button>
+          <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
           <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
           <span v-if="next" class="mono small next-beacon">{{ t("strip.nextBeacon", { time: next }) }}</span>
           <span v-else-if="beacon?.active && beacon.suppressed" class="warn small next-beacon line" :title="t('beacon.suppressed', { reason: beacon.suppressed })">{{ t("beacon.suppressed", { reason: beacon.suppressed }) }}</span>
           <span v-else class="muted small next-beacon">{{ t("beacon.off") }}</span>
         </div>
         <div class="status small">
+          <WaitNotice compact class="strip-wait" :kinds="ALL_WAITS" />
           <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="builtin-note link warn line" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
           <span v-else-if="builtinDetail?.kind === 'startingMercury'" class="builtin-note muted line" role="status">{{ t("strip.startingMercury") }}</span>
           <span v-else-if="stoppedShown && builtinDetail?.kind === 'mercuryStopped'" class="builtin-note err line" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>

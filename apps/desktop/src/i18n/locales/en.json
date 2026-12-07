@@ -38,7 +38,7 @@
     "note": "Before starting them, MercuryChat checks Mercury and rigctld against the list made when this version was built.",
     "lbtTitle": "Channel",
     "lbt": "Listen before transmit",
-    "lbtHint": "Mercury checks the channel is clear before it calls, and the Channel row on the station home shows Clear or Busy."
+    "lbtHint": "Mercury listens and tells MercuryChat when the channel is busy. MercuryChat then holds a call, a CQ, a broadcast or Tune until it is clear, and a beacon until it has been clear for a minute. If plain noise reads as busy, set the radio's receive filter to 2.4 kHz or wider."
   },
   "mode": {
     "noStation": "No station",
@@ -562,8 +562,25 @@
     "channel": {
       "unknown": "Channel occupancy unknown",
       "clear": "Clear",
-      "busy": "Busy"
+      "busy": "Busy",
+      "off": "Off"
     }
+  },
+  "wait": {
+    "line": "Waiting for a clear channel: {what}, {time}",
+    "what": {
+      "call": "call to {peer}",
+      "cq": "CQ",
+      "beacon": "beacon",
+      "message": "broadcast message",
+      "qsy": "QSY suggestion",
+      "tune": "Tune"
+    },
+    "sendNow": "Send now",
+    "cancel": "Cancel",
+    "ignore": "Ignore busy for 2 hours",
+    "ignoring": "Busy ignored, {left} left",
+    "stopIgnoring": "Stop ignoring"
   },
   "telemetry": {
     "title": "Telemetry",
@@ -631,6 +648,8 @@
     "tune": "Tune",
     "tuneTitle": "Transmit Mercury's tuning carrier for an antenna tuner (stops by itself after 30 s)",
     "tuneStop": "Stop {time}",
+    "tuneWaiting": "Waiting",
+    "tuneWaitingTitle": "Tune is waiting for a clear channel. Click to cancel it.",
     "tuneNoSupport": "This Mercury has no Tune: update Mercury to tune from here",
     "tuneUnknown": "Waiting for the modem to say whether it can tune",
     "tuneConfirm": "Tune transmits a carrier for up to 30 s. Continue?",
@@ -1488,12 +1507,14 @@
       "tx": "Transmitting · {time}",
       "busy": "Channel busy",
       "connected": "Connected to {peer}",
-      "listening": "Listening"
+      "listening": "Listening",
+      "waiting": "Waiting for a clear channel: {what}"
     },
     "channel": {
       "clear": "Clear",
       "busy": "Busy",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "off": "Off"
     },
     "queueEmpty": "Empty",
     "none": "—",

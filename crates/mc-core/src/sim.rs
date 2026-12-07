@@ -30,6 +30,9 @@ pub const CROWD: [(&str, &str); 5] =
     [("SIM2", "KG33xx"), ("SIM3", "QF56od"), ("SIM4", "GG87jb"), ("SIM5", "PM95sq"), ("SIM6", "IO91wm")];
 /// The gap between SIM1's CQ and its beacon, so each is heard on its own.
 const PEER_GAP: Duration = Duration::from_secs(2);
+/// With `MC_SIM_BUSY=1`, how long after the attach our side hears `BUSY ON`:
+/// after the app has taken the attach, whose channel starts clear.
+const BUSY_AFTER: Duration = Duration::from_millis(1500);
 
 /// What SIM1 is like. The app reads it from the environment
 /// (`SimPeer::from_env`); tests set it directly.
@@ -48,6 +51,11 @@ pub struct SimPeer {
     /// comes up encrypted when our switch is on. `MC_SIM_CRYPTO=mute`: and the
     /// line saying so never comes (the link stays "checking").
     pub crypto: Option<SimCrypto>,
+    /// `MC_SIM_BUSY=1`: the channel reads busy, for a lab check of the waits
+    /// for a clear channel. Our side's fake Mercury says `BUSY ON` once, a
+    /// moment after the attach ([`SimModem::hold_channel_busy`]), and never
+    /// `BUSY OFF`.
+    pub busy: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +73,13 @@ impl SimPeer {
             Ok("mute") => Some(SimCrypto::NoLinkLine),
             _ => None,
         };
-        SimPeer { minor0: on("MC_SIM_PEER_MINOR0"), offers: on("MC_SIM_PEER_OFFERS"), rate, crypto }
+        SimPeer {
+            minor0: on("MC_SIM_PEER_MINOR0"),
+            offers: on("MC_SIM_PEER_OFFERS"),
+            rate,
+            crypto,
+            busy: on("MC_SIM_BUSY"),
+        }
     }
 }
 
@@ -75,6 +89,7 @@ pub struct SimModem {
     pub station: Station,
     peer: AbortHandle,
     on_air: Option<AbortHandle>,
+    busy: bool,
 }
 
 impl Drop for SimModem {
@@ -126,7 +141,20 @@ impl SimModem {
         let mut station =
             Station::open(StationConfig::defaults(ours, Endpoint::base("127.0.0.1", net.a_base), station_dir))?;
         station.attach().await?;
-        Ok(SimModem { net, peer_callsign: PEER_CALLSIGN.into(), station, peer, on_air: None })
+        Ok(SimModem { net, peer_callsign: PEER_CALLSIGN.into(), station, peer, on_air: None, busy: sim_peer.busy })
+    }
+
+    /// With [`SimPeer::busy`], our side hears `BUSY ON` [`BUSY_AFTER`] from
+    /// now; else nothing. Called once the app has the attach.
+    pub fn hold_channel_busy(&self) {
+        if !self.busy {
+            return;
+        }
+        let net = Arc::clone(&self.net);
+        tokio::spawn(async move {
+            tokio::time::sleep(BUSY_AFTER).await;
+            net.send_control(0, "BUSY ON");
+        });
     }
 
     /// Our side's broadcast (KISS) port on the fake modem.

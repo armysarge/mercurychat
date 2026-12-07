@@ -47,6 +47,11 @@ export function rigRefusal(control: RigControl): Refusal | null {
       return "draining";
   }
   if (tuneView.value?.active) return "tuning";
+  // What waits for a clear channel holds the rig as if it were on air (a
+  // waiting call is "calling" above, through the modem state).
+  const waiting = snapshot.value?.txWait?.what;
+  if (waiting === "tune") return "tuning";
+  if (waiting && waiting !== "call") return "broadcasting";
   if (r?.ptt === "on") return "pttOn";
   const viaModem = control === "tune" || control === "txLevel";
   if (!viaModem && r?.link.type !== "up") return "linkDown";
