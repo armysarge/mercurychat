@@ -3,10 +3,9 @@
 // after the label ("Call CQ 0:42"), or with `cover` in the label's place, where
 // a longer button would not fit (the station panel's one row: the button keeps
 // its width, its label hidden, not removed). Nothing once it may go.
-import type { BroadcastKind } from "../bindings/BroadcastKind";
-import { gapLeftFor } from "../store";
+import { gapLeftFor, type GappedKind } from "../store";
 
-defineProps<{ kind: BroadcastKind; cover?: boolean }>();
+defineProps<{ kind: GappedKind; cover?: boolean }>();
 </script>
 
 <template>

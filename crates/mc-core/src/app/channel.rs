@@ -64,6 +64,8 @@ pub enum WaitKind {
     Message,
     Qsy,
     Tune,
+    /// The station's identification after a link.
+    Id,
 }
 
 impl WaitKind {
@@ -73,6 +75,7 @@ impl WaitKind {
             BroadcastKind::Beacon => WaitKind::Beacon,
             BroadcastKind::Message => WaitKind::Message,
             BroadcastKind::Qsy => WaitKind::Qsy,
+            BroadcastKind::Id => WaitKind::Id,
         }
     }
 
@@ -85,6 +88,7 @@ impl WaitKind {
             WaitKind::Message => "a broadcast message",
             WaitKind::Qsy => "a QSY suggestion",
             WaitKind::Tune => "Tune",
+            WaitKind::Id => "the station ID",
         }
     }
 }
@@ -345,5 +349,11 @@ mod tests {
         assert_eq!(span(secs(7200)), "2 hours");
         assert_eq!(span(secs(2)), "2 seconds");
         assert_eq!(span(secs(1)), "1 second");
+    }
+
+    #[test]
+    fn the_id_waits_as_the_station_id() {
+        assert_eq!(WaitKind::of(BroadcastKind::Id), WaitKind::Id);
+        assert_eq!(WaitKind::Id.text(), "the station ID");
     }
 }
