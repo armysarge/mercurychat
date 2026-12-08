@@ -1762,5 +1762,82 @@
     "open": "Inserir um emoji",
     "title": "Emojis",
     "airtime": "Um emoji ocupa 4 ou mais bytes da mensagem, então usa mais tempo no ar que uma letra."
+  },
+  "tour": {
+    "offer": {
+      "text": "Novo no MercuryChat? Um tour rápido mostra onde fica cada coisa.",
+      "aria": "Oferta de tour",
+      "start": "Fazer o tour",
+      "later": "Agora não"
+    },
+    "count": "Passo {n} de {total}",
+    "back": "Voltar",
+    "next": "Próximo",
+    "done": "Concluir",
+    "skip": "Pular tour",
+    "about": "Fazer o tour",
+    "aboutHint": "Uma olhada rápida em onde fica cada coisa no MercuryChat.",
+    "step": {
+      "welcome": {
+        "title": "Um tour rápido",
+        "body": "Mostra onde ficam os controles principais. Nada é transmitido durante o tour: ele só aponta."
+      },
+      "station": {
+        "title": "Sua estação",
+        "body": "Seu indicativo e a frequência do rádio. Clique aqui para abrir o painel da estação."
+      },
+      "frequency": {
+        "title": "Mudar de frequência",
+        "body": "Com o rádio conectado, aponte para um dígito e gire a roda ou pressione ↑ ↓, ou digite uma frequência. A banda e a lista de frequências ficam ao lado."
+      },
+      "answering": {
+        "title": "Atende chamadas",
+        "body": "Enquanto isto está desligado, o MercuryChat atende as estações que chamam você. Ligue Somente recepção para ouvir sem transmitir."
+      },
+      "cq": {
+        "title": "Chamar CQ",
+        "body": "Envia um CQ: um convite para qualquer estação na escuta chamar você."
+      },
+      "beacons": {
+        "title": "Beacons",
+        "body": "Ligue os beacons periódicos para que outras estações saibam que você está aí, ou envie um agora."
+      },
+      "broadcast": {
+        "title": "Difusão",
+        "body": "Envia uma mensagem curta para todas as estações na escuta, sem enlace."
+      },
+      "heard": {
+        "title": "Estações ouvidas",
+        "body": "Estações ouvidas no ar. Escolha uma para abrir um chat com ela."
+      },
+      "call": {
+        "title": "Chamar e Desconectar",
+        "body": "Chamar inicia um enlace com esta estação. Desconectar o encerra."
+      },
+      "compose": {
+        "title": "Enviar mensagens",
+        "body": "Digite sua mensagem aqui e envie. Cada mensagem mostra quando foi entregue."
+      },
+      "startChat": {
+        "title": "Começar um chat",
+        "body": "Escolha uma estação aqui, pressione Chamar e depois digite sua mensagem abaixo."
+      },
+      "chats": {
+        "title": "Suas conversas",
+        "body": "Todas as suas conversas. Escolha uma para mudar para ela."
+      },
+      "map": {
+        "title": "Mapa",
+        "body": "Mostra sua estação e as estações que você ouviu ou contatou."
+      },
+      "more": {
+        "title": "Todo o resto",
+        "body": "Arquivos, Transmissões, Logbook e Configurações ficam aqui. Refaça o tour quando quiser em Configurações → Sobre."
+      },
+      "done": {
+        "title": "É isso",
+        "body": "Você está pronto para ir ao ar. 73!"
+      }
+    }
   }
 }
