@@ -1776,6 +1776,7 @@
     "done": "Listo",
     "skip": "Saltar recorrido",
     "about": "Hacer el recorrido",
+    "aboutBusy": "No durante una llamada o un enlace: el recorrido taparía Desconectar.",
     "aboutHint": "Un vistazo rápido a dónde está todo en MercuryChat.",
     "step": {
       "welcome": {

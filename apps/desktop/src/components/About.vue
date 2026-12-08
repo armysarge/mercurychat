@@ -10,6 +10,7 @@ import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import { builtin } from "../builtin";
 import { startTour } from "../tourState";
+import { canAbort } from "../store";
 
 const { t } = useI18n();
 const version = ref("");
@@ -54,7 +55,7 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
     <p class="muted small">{{ t("about.updatesNote") }}</p>
     <!-- The app tour (app-tour design, 8 Dec 2026): offered once, always here. -->
     <div class="row take-tour">
-      <button type="button" class="start-tour" @click="startTour">{{ t("tour.about") }}</button>
+      <button type="button" class="start-tour" :disabled="canAbort" :title="canAbort ? t('tour.aboutBusy') : undefined" @click="startTour">{{ t("tour.about") }}</button>
       <span class="muted small">{{ t("tour.aboutHint") }}</span>
     </div>
     <h3>{{ t("about.credits") }}</h3>

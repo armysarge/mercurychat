@@ -182,6 +182,11 @@ watch(
   () => tour.open,
   (open) => {
     if (!open || steps.value.length) return;
+    // Never over a call or a link: it would cover Disconnect (About disables its button then too).
+    if (linkCutsTour(modemState.value, !!session.value)) {
+      tour.open = false;
+      return;
+    }
     emit("begin");
     steps.value = tourSteps(chat.conversations.length > 0);
     window.addEventListener("resize", layout);

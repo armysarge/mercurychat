@@ -2,6 +2,7 @@
 // simulator. A debug build: no Mercury, no audio, no rig, no RF.
 //   T1 after setup the tour is offered once: "Take the tour" and "Not now";
 //      Not now hides it and sets the flag; after a restart it is not offered
+//   T1b a tour taken from About before the offer was answered answers it
 //   T4 with no conversation yet: 14 steps, Call and the composer as one step
 //   T2 every step at 768, 1024, 1366 and 1440 px: its control found, in the
 //      window and in the spotlight, the card in the window and clear of it
@@ -9,7 +10,8 @@
 //      Escape mid-tour does too, keyboard focus stays in the tour, and a
 //      conversation's draft survives the tour opening another
 //   T5 nothing goes on the air during the walks
-//   T6 a link starting closes the tour and shows the call
+//   T6 a link starting closes the tour and shows the call; during a link
+//      Take the tour is disabled, with the reason (T6b)
 //   T7 the spotlight follows its control when the window changes size
 //   T8 under reduced motion the spotlight jumps
 //   T9 no console errors
@@ -196,8 +198,11 @@ try {
   mkdirSync(outDir, { recursive: true });
   app = launch(exe, dataDir, port);
   s = await firstUse(port, "Use simulator", 40000);
-  // The lab's WebView profile is kept per port between runs: start with the tour never offered.
-  await s.eval("localStorage.removeItem('mc.tourOffered')");
+  // The lab's WebView profile is kept per port between runs: start with the tour never offered,
+  // as the page loads (the flag is read then), so clear it and load the page again.
+  await s.eval("localStorage.removeItem('mc.tourOffered'); location.reload()");
+  s.close();
+  s = await firstUse(port, "Use simulator", 40000);
   await s.eval(watchErrors);
   await s.eval(setInput('form.simulator input[name="callsign"]', CALL));
   await s.eval(click("Use simulator"));
@@ -217,6 +222,16 @@ try {
   await until(s, workspace, "the workspace after a restart", 30000);
   await absent(".tour-offer", 5000, "T1 after a restart");
   results.push(`PASS T1 offered once after setup (${buttons.join(", ")}); Not now set the flag; not offered after a restart`);
+
+  // ---- T1b: the tour taken from About before the offer was answered: no offer afterwards.
+  await s.eval("localStorage.removeItem('mc.tourOffered'); location.reload()");
+  await sleep(1000);
+  await s.eval(watchErrors);
+  await until(s, workspace, "the workspace after a reload", 30000);
+  await until(s, has(".tour-offer"), "the offer after the flag was cleared", 8000);
+  const offerWalk = await walk("about-first");
+  await absent(".tour-offer", 4000, "T1b after a tour taken from About");
+  results.push(`PASS T1b a tour taken from About (${offerWalk.length} steps) answers the offer: it does not come back`);
 
   // ---- T4: with no conversation yet, Call and the composer are one step on the Heard list.
   await setSize(1366, 768);
@@ -278,8 +293,11 @@ try {
   await until(s, `!${has(".tour")}`, "the tour closed by Escape", 3000);
   const home = await s.eval(`({ home: !!document.querySelector('.station-home'), header: !!document.querySelector('.peer-header'), side: document.querySelector('.sidebar')?.dataset.side })`);
   if (!home.home || home.header || home.side !== "heard") throw new Error(`T3b: after Escape the window is ${JSON.stringify(home)}`);
-  await until(s, `!!${pick}`, "SIM1 in the Heard list after the reload", 30000);
-  await s.eval(`${pick}.click()`);
+  // Back to SIM1's conversation the operator's way, from Chats (the Heard list is empty until SIM1 is heard again).
+  await s.eval(`document.querySelector('[data-rail="chats"]').click()`);
+  const convRow = `document.querySelector('.conv-row[data-callsign="SIM1"] button.item')`;
+  await until(s, `!!${convRow}`, "SIM1 in Chats", 10000);
+  await s.eval(`${convRow}.click()`);
   await until(s, "document.querySelector('.peer-header h1')?.textContent.trim() === 'SIM1'", "SIM1's conversation again");
   const draft = await s.eval("document.querySelector('textarea.composer').value");
   if (draft !== DRAFT) throw new Error(`T3b: the draft reads ${JSON.stringify(draft)}`);
@@ -292,6 +310,11 @@ try {
   await until(s, "document.querySelector('.peer-header h1')?.textContent.trim() === 'SIM1'", "SIM1's call on screen", 5000);
   results.push("PASS T6 a call starting closed the tour and showed SIM1's conversation");
   await until(s, `${pill} === 'connected'`, "connected to SIM1", 30000);
+  // ---- T6b: during a link the tour cannot be started (it would cover Disconnect).
+  await openAbout();
+  const busy = await s.eval("(() => { const b = document.querySelector('.start-tour'); return { disabled: b.disabled, title: b.title }; })()");
+  if (!busy.disabled || !busy.title) throw new Error(`T6b: during a link Take the tour is ${JSON.stringify(busy)}`);
+  results.push(`PASS T6b during a link Take the tour is disabled ("${busy.title}")`);
   await s.eval(`${appCall({ type: "disconnect" })}.catch((e) => console.error('disconnect', JSON.stringify(e)))`);
   await until(s, `['ready','listening'].includes(${pill})`, "the link ended", 30000);
 

@@ -1776,6 +1776,7 @@
     "done": "Terminé",
     "skip": "Passer la visite",
     "about": "Faire la visite",
+    "aboutBusy": "Pas pendant un appel ou une liaison : la visite masquerait Déconnecter.",
     "aboutHint": "Un rapide coup d’œil à l’emplacement de chaque chose dans MercuryChat.",
     "step": {
       "welcome": {

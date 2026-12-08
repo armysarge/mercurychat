@@ -1776,6 +1776,7 @@
     "done": "Concluir",
     "skip": "Pular tour",
     "about": "Fazer o tour",
+    "aboutBusy": "Não durante uma chamada ou um enlace: o tour cobriria Desconectar.",
     "aboutHint": "Uma olhada rápida em onde fica cada coisa no MercuryChat.",
     "step": {
       "welcome": {

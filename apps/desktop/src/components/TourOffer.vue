@@ -5,16 +5,14 @@
 // offered again; the tour stays in Settings → About. It never takes focus, and
 // a modal box covers it (z-index below Modal's), so it cannot start the tour
 // over one.
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeProfile, discovery, modemState, session, txWait } from "../store";
 import { linkCutsTour, shouldOffer } from "../tour";
-import { markOffered, offered, startTour, tour } from "../tourState";
+import { markOffered, startTour, tour } from "../tourState";
 
 const props = defineProps<{ setup: boolean }>();
 const { t } = useI18n();
-/** Answered in this window: gone at once. */
-const answered = ref(offered());
 
 const idle = computed(
   () =>
@@ -24,17 +22,11 @@ const idle = computed(
     !linkCutsTour(modemState.value, !!session.value),
 );
 const shown = computed(() =>
-  shouldOffer({ offered: answered.value, setup: props.setup, hasStation: !!activeProfile.value, idle: idle.value, tourOpen: tour.open }),
+  shouldOffer({ offered: tour.offered, setup: props.setup, hasStation: !!activeProfile.value, idle: idle.value, tourOpen: tour.open }),
 );
 
-function take() {
-  answered.value = true;
-  startTour();
-}
-function later() {
-  answered.value = true;
-  markOffered();
-}
+const take = startTour;
+const later = markOffered;
 </script>
 
 <template>
