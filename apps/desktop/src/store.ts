@@ -152,6 +152,9 @@ watch(
   },
   { immediate: true },
 );
+/** When the link that is up came up (UTC), for the station ID notice;
+ *  null with no link (station-id design, 8 Dec 2026). */
+export const linkSince = computed(() => snapshot.value?.stationId.linkSinceUtc ?? null);
 /** A kind of broadcast with a gap: every kind but the station ID. */
 export type GappedKind = keyof BroadcastGaps;
 /** What is left of `kind`'s gap as m:ss, or "" once it may go. */

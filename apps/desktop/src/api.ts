@@ -211,6 +211,9 @@ export class Mirror {
       case "broadcastGaps":
         v.snapshot.broadcastGaps = ev.gaps;
         break;
+      case "stationId":
+        v.snapshot.stationId = ev.view;
+        break;
       case "telemetry":
         v.snapshot.telemetry = ev.telemetry;
         break;

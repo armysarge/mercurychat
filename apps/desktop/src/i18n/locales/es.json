@@ -1480,6 +1480,11 @@
     "dismiss": "Descartar",
     "search": "Buscar en el historial"
   },
+  "stationId": {
+    "notice": "Tu indicativo lleva {time} sin salir al aire. Mercury no lo envía durante un enlace.",
+    "noticeAnswered": "Tu indicativo no ha salido al aire durante este enlace ({time}). Mercury no lo envía durante un enlace.",
+    "end": "Terminar e identificar"
+  },
   "header": {
     "beaconIn": "Baliza en {time}",
     "beaconInTitle": "Próxima baliza periódica. Cámbiala en la tarjeta Baliza de la estación."
