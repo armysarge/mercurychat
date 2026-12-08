@@ -31,6 +31,7 @@ mod rigconfig;
 pub mod schedule;
 mod service;
 mod snr_match;
+pub mod station_id;
 mod telemetry;
 mod wizard;
 
@@ -72,6 +73,7 @@ pub use rigconfig::{
 };
 pub use schedule::{Schedule, ScheduleNext, ScheduleSlot, MAX_SLOTS};
 pub use service::{spawn_app, AppHandle, AppOptions, PTT_RESEND_GAP, SIMULATOR_UNAVAILABLE};
+pub use station_id::{IdTiming, StationId, StationIdView};
 pub use telemetry::{
     AudioView, TelemetryLinkView, TelemetryView, Tuning, CONTROL_SOURCE, EVENT_GAP, FREQ_FRESH_MS, OFFSET_FRESH_MS,
     TELEMETRY_SOURCE,
