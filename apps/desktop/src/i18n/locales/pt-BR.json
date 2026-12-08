@@ -1806,6 +1806,10 @@
         "title": "Difusão",
         "body": "Envia uma mensagem curta para todas as estações na escuta, sem enlace."
       },
+      "onAir": {
+        "title": "No ar",
+        "body": "Tudo o que esta estação enviou e ouviu nesta execução: CQs, beacons, difusões, chats e identificações, cada um com hora, modo e resultado. A linha de cima mostra o que acontece agora. Tudo, Enviado e Ouvido filtram a lista; Pausar a congela enquanto você lê."
+      },
       "heard": {
         "title": "Estações ouvidas",
         "body": "Estações ouvidas no ar. Escolha uma para abrir um chat com ela."

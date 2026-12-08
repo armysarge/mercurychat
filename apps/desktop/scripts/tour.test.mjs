@@ -22,11 +22,11 @@ test("a link ends the tour; idle states and waits do not", () => {
   assert.equal(linkCutsTour("ready", true), true);
 });
 
-test("fourteen steps with a conversation, thirteen without", () => {
+test("fifteen steps with a conversation, fourteen without", () => {
   const withChat = tourSteps(true).map((s) => s.id);
-  assert.deepEqual(withChat, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "heard", "call", "compose", "chats", "map", "more", "done"]);
+  assert.deepEqual(withChat, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "call", "compose", "chats", "map", "more", "done"]);
   const without = tourSteps(false).map((s) => s.id);
-  assert.deepEqual(without, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "heard", "startChat", "chats", "map", "more", "done"]);
+  assert.deepEqual(without, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "startChat", "chats", "map", "more", "done"]);
   assert.equal(new Set(withChat).size, withChat.length);
   assert.equal(tourSteps(true).find((s) => s.id === "frequency").strip, true);
   assert.ok(tourSteps(true).filter((s) => s.id !== "frequency").every((s) => !s.strip));

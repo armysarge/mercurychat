@@ -1806,6 +1806,10 @@
         "title": "Diffusion",
         "body": "Envoie un court message à toutes les stations à l’écoute, sans liaison."
       },
+      "onAir": {
+        "title": "À l'antenne",
+        "body": "Tout ce que cette station a émis et entendu depuis le lancement : CQ, balises, diffusions, discussions et identifications, chacun avec son heure, son mode et son résultat. La ligne au-dessus montre ce qui se passe maintenant. Tout, Envoyé et Entendu filtrent la liste ; Pause la fige pendant que vous lisez."
+      },
       "heard": {
         "title": "Stations entendues",
         "body": "Les stations entendues sur l’air. Choisissez-en une pour ouvrir une discussion."

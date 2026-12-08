@@ -1805,6 +1805,10 @@
         "title": "Broadcast",
         "body": "Sends a short message to every station listening, with no link."
       },
+      "onAir": {
+        "title": "On air",
+        "body": "Everything this station sent and heard this run: CQs, beacons, broadcasts, chats and station IDs, each with its time, mode and result. The row above shows what is happening now. All, Sent and Heard filter the list; Pause holds it still while you read."
+      },
       "heard": {
         "title": "Stations heard",
         "body": "Stations heard on the air. Pick one to open a chat with it."

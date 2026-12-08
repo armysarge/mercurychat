@@ -12,7 +12,7 @@ export type TourView = "keep" | "home" | "heard" | "chats" | "latestChat" | "map
 
 export type TourStepId =
   | "welcome" | "station" | "frequency" | "answering" | "cq" | "beacons" | "broadcast"
-  | "heard" | "call" | "compose" | "startChat" | "chats" | "map" | "more" | "done";
+  | "onAir" | "heard" | "call" | "compose" | "startChat" | "chats" | "map" | "more" | "done";
 
 export interface TourStep {
   id: TourStepId;
@@ -33,6 +33,7 @@ const START: TourStep[] = [
   step("cq", ".send-cq", "home"),
   step("beacons", ".open-beacons", "home"),
   step("broadcast", ".open-broadcast", "home"),
+  step("onAir", ".on-air", "home"),
   step("heard", "#side-pane-heard", "heard"),
 ];
 const WITH_CHAT: TourStep[] = [step("call", ".peer-header .actions", "latestChat"), step("compose", ".composer-box", "latestChat")];

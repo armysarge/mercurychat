@@ -88,13 +88,39 @@ async function show(n: number) {
     el?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   target = el;
-  if (el) {
-    observer = new ResizeObserver(layout);
-    observer.observe(el);
-  }
   await nextTick();
+  // The control's size and the card's own (its text settles after the first measure) both move the layout.
+  observer = new ResizeObserver(layout);
+  if (el) observer.observe(el);
+  if (card.value) observer.observe(card.value);
   layout();
-  nextBtn.value?.focus();
+  // Only once the card is shown: a hidden button takes no focus.
+  await nextTick();
+  if (mine === run) nextBtn.value?.focus();
+  settle(mine);
+}
+
+/** A control can still be moving (the station panel slides open, a list
+ *  scrolls into view), and a ResizeObserver sees sizes only: follow it frame
+ *  by frame until it has held still for a few frames, for at most SETTLE_MS. */
+const SETTLE_MS = 800;
+function settle(mine: number) {
+  const until = performance.now() + SETTLE_MS;
+  let lastBox = "";
+  let still = 0;
+  const frame = () => {
+    if (mine !== run || !target) return;
+    const r = target.getBoundingClientRect();
+    const box = `${r.left},${r.top},${r.width},${r.height}`;
+    if (box === lastBox) still++;
+    else {
+      still = 0;
+      lastBox = box;
+      layout();
+    }
+    if (still < 3 && performance.now() < until) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 function finish(restore: boolean) {
@@ -102,6 +128,8 @@ function finish(restore: boolean) {
   unwatchTarget();
   window.removeEventListener("resize", layout);
   window.removeEventListener("scroll", layout, true);
+  document.removeEventListener("keydown", onKey, true);
+  document.removeEventListener("focusin", keepFocus);
   steps.value = [];
   spot.value = null;
   cardPos.value = null;
@@ -116,8 +144,10 @@ function move(to: number | "end" | null) {
 }
 
 const FOCUSABLE = "button:not([disabled])";
+/** While the tour is open every key is the tour's (listened for on the document, before
+ *  anything behind the overlay): App.vue's Escape must not also act, and nothing typed
+ *  may reach the composer underneath, wherever focus happens to be. */
 function onKey(e: KeyboardEvent) {
-  // The tour's keys stay here: App.vue's Escape (drawers, the station panel) must not also act.
   e.stopPropagation();
   if (e.key === "Tab") {
     const items = [...(card.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
@@ -137,7 +167,15 @@ function onKey(e: KeyboardEvent) {
   if (to !== null) {
     e.preventDefault();
     move(to);
+  } else if (!card.value?.contains(e.target as Node)) {
+    // Any other key aimed at the window behind the overlay does nothing.
+    e.preventDefault();
   }
+}
+
+/** Focus that lands behind the overlay (a view opening, a control focusing itself) comes back to the card. */
+function keepFocus(e: FocusEvent) {
+  if (card.value && !card.value.contains(e.target as Node)) nextBtn.value?.focus();
 }
 
 watch(
@@ -148,6 +186,8 @@ watch(
     steps.value = tourSteps(chat.conversations.length > 0);
     window.addEventListener("resize", layout);
     window.addEventListener("scroll", layout, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", keepFocus);
     void show(0);
   },
   { immediate: true },
@@ -174,7 +214,7 @@ const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`
 
 <template>
   <Teleport to="body">
-    <div v-if="tour.open && step" class="tour" @keydown="onKey">
+    <div v-if="tour.open && step" class="tour">
       <div v-if="spot" class="tour-spot" :style="spotStyle" aria-hidden="true"></div>
       <div v-else class="tour-dim" aria-hidden="true"></div>
       <section
@@ -204,12 +244,14 @@ const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`
 
 <style scoped>
 /* Above every drawer, menu and modal; it takes every click. */
-.tour { position: fixed; inset: 0; z-index: 200; }
-.tour-dim { position: fixed; inset: 0; background: var(--scrim); }
+/* The window behind fades into the theme's own canvas, enough for the spotlit control to stand out in every theme
+   (the drawers' scrim is too light for that on the dark themes). */
+.tour { position: fixed; inset: 0; z-index: 200; --tour-dim: color-mix(in srgb, var(--canvas) 72%, transparent); }
+.tour-dim { position: fixed; inset: 0; background: var(--tour-dim); }
 /* The spotlight: the dimming is its shadow, so the control shows through the hole. */
 .tour-spot {
   position: fixed; border-radius: 12px; pointer-events: none;
-  box-shadow: 0 0 0 200vmax var(--scrim), 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax var(--tour-dim);
   transition: left 280ms ease, top 280ms ease, width 280ms ease, height 280ms ease;
 }
 .tour-card {

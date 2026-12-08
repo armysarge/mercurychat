@@ -171,7 +171,12 @@ function tourBegin() {
 async function tourEnd(restore: boolean) {
   const p = tourFrom;
   tourFrom = null;
-  if (!restore || !p) return;
+  // A link ended it: Operate shows that link's conversation, wherever the tour had got to.
+  if (!restore) {
+    goRail(railItem("operate"));
+    return;
+  }
+  if (!p) return;
   if (chat.open !== p.open) await openPeer(p.open);
   app.page = p.page;
   app.sideTab = p.sideTab;
