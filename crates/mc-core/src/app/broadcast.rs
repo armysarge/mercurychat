@@ -33,6 +33,9 @@ pub enum BroadcastKind {
     /// The operator's general broadcast, `CALL: message`, on the broadcast
     /// port.
     Message,
+    /// The station's identification after a link, `DE <CALL>`, on the
+    /// broadcast port (station-id design, 8 Dec 2026).
+    Id,
 }
 
 impl BroadcastKind {
@@ -42,6 +45,7 @@ impl BroadcastKind {
             BroadcastKind::Beacon => "beacon",
             BroadcastKind::Qsy => "QSY suggestion",
             BroadcastKind::Message => "message",
+            BroadcastKind::Id => "station ID",
         }
     }
 }
@@ -296,7 +300,7 @@ impl Tracker {
         let Some(f) = self.in_flight.as_mut().filter(|f| !f.left_idle) else { return Vec::new() };
         let (begin, end) = match f.kind {
             BroadcastKind::Cq => (matches!(o, Observation::Pending), matches!(o, Observation::CancelPending)),
-            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message => {
+            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message | BroadcastKind::Id => {
                 (matches!(o, Observation::Ptt(true)), matches!(o, Observation::Ptt(false)))
             }
         };
@@ -327,7 +331,7 @@ impl Tracker {
     /// idle is named: the modem never transmitted it.
     pub fn expired(&mut self, now: Instant) -> Outcomes {
         let Some(f) = self.in_flight.filter(|f| now >= f.deadline) else { return Vec::new() };
-        let wrapped = matches!(f.kind, BroadcastKind::Beacon | BroadcastKind::Message);
+        let wrapped = matches!(f.kind, BroadcastKind::Beacon | BroadcastKind::Message | BroadcastKind::Id);
         let silent = wrapped && f.submitted && !f.started && !f.left_idle;
         let reason = silent.then_some(NotConfirmedReason::BroadcastPortSilent);
         self.finish(BroadcastOutcome::NotConfirmed { reason })
@@ -552,18 +556,20 @@ mod tests {
         }
     }
 
-    /// The UI places "CQ transmitted" / "Beacon transmitted" rows in the
-    /// transcript from these activity lines (Transcript.vue, store.ts
-    /// `transmitted`); only a transmitted broadcast may match.
+    /// The UI places "CQ transmitted" / "Beacon transmitted" / "Station ID
+    /// transmitted" rows in the transcript from these activity lines
+    /// (Transcript.vue, store.ts `transmitted`); only a transmitted broadcast
+    /// may match.
     #[test]
     fn transmitted_lines_keep_the_wording_the_transcript_reads() {
         let reads = |line: &str| {
             let l = line.to_lowercase();
-            l.starts_with("cq transmitted") || l.starts_with("beacon transmitted")
+            ["cq transmitted", "beacon transmitted", "station id transmitted"].iter().any(|p| l.starts_with(p))
         };
         assert!(activity_text(BroadcastKind::Cq, &BroadcastOutcome::Transmitted).starts_with("CQ transmitted"));
         assert!(activity_text(BroadcastKind::Beacon, &BroadcastOutcome::Transmitted).starts_with("beacon transmitted"));
-        for kind in [BroadcastKind::Cq, BroadcastKind::Beacon] {
+        assert!(activity_text(BroadcastKind::Id, &BroadcastOutcome::Transmitted).starts_with("station ID transmitted"));
+        for kind in [BroadcastKind::Cq, BroadcastKind::Beacon, BroadcastKind::Id] {
             for o in [
                 BroadcastOutcome::Submitted,
                 BroadcastOutcome::NOT_CONFIRMED,
@@ -588,6 +594,29 @@ mod tests {
         let line = activity_text(BroadcastKind::Beacon, &SILENT);
         assert!(line.contains("another program may be using Mercury's broadcast port"), "{line}");
         assert_eq!(NotConfirmedReason::BroadcastPortSilent.key(), "broadcast.notConfirmed.broadcastPortSilent");
+    }
+
+    #[test]
+    fn an_id_is_transmitted_on_ptt() {
+        let mut t = Tracker::default();
+        t.start(BroadcastKind::Id, Instant::now());
+        assert_eq!(kinds(&t.submitted(BroadcastKind::Id)), [BroadcastOutcome::Submitted]);
+        assert!(t.observe(&Observation::Pending).is_empty());
+        assert!(t.observe(&Observation::CancelPending).is_empty(), "a CQ's evidence is not an ID's");
+        assert!(t.observe(&Observation::Ptt(true)).is_empty());
+        assert_eq!(kinds(&t.observe(&Observation::Ptt(false))), [BroadcastOutcome::Transmitted]);
+        let line = activity_text(BroadcastKind::Id, &BroadcastOutcome::Transmitted);
+        assert!(line.starts_with("station ID transmitted"), "{line}");
+    }
+
+    #[test]
+    fn an_unkeyed_id_is_named_silent() {
+        let mut t = Tracker::default();
+        let t0 = Instant::now();
+        t.start(BroadcastKind::Id, t0);
+        t.submitted(BroadcastKind::Id);
+        assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [SILENT]);
+        assert!(t.take_unkeyed(), "it may still be waiting on the port");
     }
 
     #[test]

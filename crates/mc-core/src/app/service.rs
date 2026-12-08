@@ -1331,7 +1331,7 @@ impl App {
         }
         let cmd = match kind {
             BroadcastKind::Cq => ModemCmd::Cq,
-            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message => {
+            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message | BroadcastKind::Id => {
                 ModemCmd::Broadcast { kind, payload }
             }
         };

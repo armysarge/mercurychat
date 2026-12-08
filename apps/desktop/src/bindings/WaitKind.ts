@@ -3,4 +3,4 @@
 /**
  * What is waiting for a clear channel.
  */
-export type WaitKind = "call" | "cq" | "beacon" | "message" | "qsy" | "tune";
+export type WaitKind = "call" | "cq" | "beacon" | "message" | "qsy" | "tune" | "id";

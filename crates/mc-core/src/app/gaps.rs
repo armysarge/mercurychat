@@ -60,12 +60,15 @@ pub struct SendGaps {
     last: [Option<(Instant, DateTime<Utc>)>; 4],
 }
 
-fn slot(kind: BroadcastKind) -> usize {
+/// The kind's clock; `None` for the station ID, which the rules require: it
+/// neither waits for a gap nor starts one (station-id design).
+fn slot(kind: BroadcastKind) -> Option<usize> {
     match kind {
-        BroadcastKind::Cq => 0,
-        BroadcastKind::Beacon => 1,
-        BroadcastKind::Qsy => 2,
-        BroadcastKind::Message => 3,
+        BroadcastKind::Cq => Some(0),
+        BroadcastKind::Beacon => Some(1),
+        BroadcastKind::Qsy => Some(2),
+        BroadcastKind::Message => Some(3),
+        BroadcastKind::Id => None,
     }
 }
 
@@ -76,6 +79,7 @@ fn noun(kind: BroadcastKind) -> &'static str {
         BroadcastKind::Beacon => "beacon",
         BroadcastKind::Qsy => "QSY suggestion",
         BroadcastKind::Message => "broadcast message",
+        BroadcastKind::Id => "station ID",
     }
 }
 
@@ -108,19 +112,23 @@ impl SendGaps {
 
     /// The modem took a `kind` at `now`: its gap starts.
     pub fn sent(&mut self, kind: BroadcastKind, now: Instant) {
-        self.last[slot(kind)] = Some((now, Utc::now()));
+        if let Some(i) = slot(kind) {
+            self.last[i] = Some((now, Utc::now()));
+        }
     }
 
     /// The modem took a `kind` but provably never keyed it (a silent
     /// broadcast port): it was not on the air, so it holds nothing back.
     pub fn unsent(&mut self, kind: BroadcastKind) {
-        self.last[slot(kind)] = None;
+        if let Some(i) = slot(kind) {
+            self.last[i] = None;
+        }
     }
 
     /// Why a `kind` may not go at `now`, while its gap runs. `beacon_every`
     /// is the beacon interval.
     pub fn refusal(&self, kind: BroadcastKind, now: Instant, beacon_every: Duration) -> Option<String> {
-        let (at, _) = self.last[slot(kind)]?;
+        let (at, _) = self.last[slot(kind)?]?;
         let gap = self.gap(kind, beacon_every);
         let left = (at + gap).checked_duration_since(now).filter(|d| !d.is_zero())?;
         Some(format!("not sent: one {} {}; the next can go in {}", noun(kind), every(gap), clock(left)))
@@ -129,7 +137,7 @@ impl SendGaps {
     /// The end of each kind's gap, for the snapshot and the UI.
     pub fn view(&self, beacon_every: Duration) -> BroadcastGaps {
         let end = |kind| {
-            let (_, wall) = self.last[slot(kind)]?;
+            let (_, wall) = self.last[slot(kind)?]?;
             let gap = chrono::Duration::from_std(self.gap(kind, beacon_every)).unwrap_or_default();
             Some(utc_text(wall + gap))
         };
@@ -241,10 +249,25 @@ mod tests {
     }
 
     #[test]
+    fn the_station_id_has_no_gap() {
+        let t0 = Instant::now();
+        let mut g = gaps();
+        g.sent(BroadcastKind::Id, t0);
+        assert_eq!(g.refusal(BroadcastKind::Id, t0, BEACON_EVERY), None, "an ID is never held back");
+        assert_eq!(g.view(BEACON_EVERY), BroadcastGaps::default(), "and starts no gap");
+        g.unsent(BroadcastKind::Id);
+        for kind in [BroadcastKind::Cq, BroadcastKind::Beacon, BroadcastKind::Qsy, BroadcastKind::Message] {
+            assert_eq!(g.refusal(kind, t0, BEACON_EVERY), None, "{kind:?} is not held back by an ID");
+        }
+    }
+
+    #[test]
     fn off_never_refuses() {
         let t0 = Instant::now();
         let mut g = SendGaps::new(GapTiming::OFF);
-        for kind in [BroadcastKind::Cq, BroadcastKind::Beacon, BroadcastKind::Qsy, BroadcastKind::Message] {
+        for kind in
+            [BroadcastKind::Cq, BroadcastKind::Beacon, BroadcastKind::Qsy, BroadcastKind::Message, BroadcastKind::Id]
+        {
             g.sent(kind, t0);
             assert_eq!(g.refusal(kind, t0, BEACON_EVERY), None, "{kind:?}");
         }
