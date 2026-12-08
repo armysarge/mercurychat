@@ -64,6 +64,8 @@ pub enum WaitKind {
     Message,
     Qsy,
     Tune,
+    /// The station's identification after a link.
+    Id,
 }
 
 impl WaitKind {
@@ -73,6 +75,7 @@ impl WaitKind {
             BroadcastKind::Beacon => WaitKind::Beacon,
             BroadcastKind::Message => WaitKind::Message,
             BroadcastKind::Qsy => WaitKind::Qsy,
+            BroadcastKind::Id => WaitKind::Id,
         }
     }
 
@@ -85,6 +88,7 @@ impl WaitKind {
             WaitKind::Message => "a broadcast message",
             WaitKind::Qsy => "a QSY suggestion",
             WaitKind::Tune => "Tune",
+            WaitKind::Id => "the station ID",
         }
     }
 }
@@ -114,10 +118,15 @@ pub fn span(d: Duration) -> String {
     format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
 }
 
+/// A moment as the UTC text the snapshot carries.
+pub(crate) fn utc_text(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
 /// `d` from now, as the UTC text the snapshot carries.
 pub(crate) fn utc_in(d: Duration) -> String {
     let ahead = chrono::Duration::from_std(d).unwrap_or_default();
-    (chrono::Utc::now() + ahead).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    utc_text(chrono::Utc::now() + ahead)
 }
 
 /// The channel, and when what waits for it may go.
@@ -340,5 +349,11 @@ mod tests {
         assert_eq!(span(secs(7200)), "2 hours");
         assert_eq!(span(secs(2)), "2 seconds");
         assert_eq!(span(secs(1)), "1 second");
+    }
+
+    #[test]
+    fn the_id_waits_as_the_station_id() {
+        assert_eq!(WaitKind::of(BroadcastKind::Id), WaitKind::Id);
+        assert_eq!(WaitKind::Id.text(), "the station ID");
     }
 }

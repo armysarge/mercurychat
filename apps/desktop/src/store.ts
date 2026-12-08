@@ -1,8 +1,9 @@
 // Shared window state: the core's mirrored snapshot, the open conversation
 // and the layout. Views read it; every change to the core goes through a
 // typed command (api.ts) and comes back as an event.
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
+import { gapLeft } from "./channelWait";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
@@ -11,6 +12,7 @@ import { isBusyRefusal, nextOnAir } from "./onAir";
 import { OnAirLog } from "./onAirLog";
 import { Chimes } from "./chimes";
 import { playSound } from "./sounds";
+import type { BroadcastGaps } from "./bindings/BroadcastGaps";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -126,6 +128,44 @@ export const txWait = computed(() => snapshot.value?.txWait ?? null);
 export const canCall = computed(() => (modemState.value === "ready" || modemState.value === "listening") && !txWait.value);
 export const inSession = computed(() => modemState.value === "negotiating" || modemState.value === "connected");
 export const canAbort = computed(() => inSession.value || ["calling", "draining"].includes(modemState.value));
+
+/** When each kind of broadcast may go again (send gaps, 7 Dec 2026): the UTC
+ *  end of its gap, from the core, which refuses anything sooner. */
+export const broadcastGaps = computed(() => snapshot.value?.broadcastGaps ?? null);
+/** Now, ticking each second while any gap runs, so the countdowns move. */
+const gapNow = ref(Date.now());
+let gapTick: ReturnType<typeof setInterval> | undefined;
+const gapRunning = () => Object.values(broadcastGaps.value ?? {}).some((end) => gapLeft(end, Date.now()) !== "");
+watch(
+  broadcastGaps,
+  () => {
+    gapNow.value = Date.now();
+    if (gapRunning() && !gapTick) {
+      gapTick = setInterval(() => {
+        gapNow.value = Date.now();
+        if (!gapRunning()) {
+          clearInterval(gapTick);
+          gapTick = undefined;
+        }
+      }, 1000);
+    }
+  },
+  { immediate: true },
+);
+/** When the link that is up came up (UTC), for the station ID notice;
+ *  null with no link (station-id design, 8 Dec 2026). */
+export const linkSince = computed(() => snapshot.value?.stationId.linkSinceUtc ?? null);
+/** A kind of broadcast with a gap: every kind but the station ID. */
+export type GappedKind = keyof BroadcastGaps;
+/** What is left of `kind`'s gap as m:ss, or "" once it may go. */
+export function gapLeftFor(kind: GappedKind): string {
+  return gapLeft(broadcastGaps.value?.[kind], gapNow.value);
+}
+/** Why `kind`'s buttons are off while its gap runs, or "". */
+export function gapTitle(kind: GappedKind): string {
+  const time = gapLeftFor(kind);
+  return time ? t(`gap.${kind}`, { time, n: snapshot.value?.beacon.intervalMin ?? 30 }) : "";
+}
 
 const eventListeners: ((e: AppEvent) => void)[] = [];
 /** Be told of every core event as it is applied (desktop notifications). */
@@ -581,13 +621,19 @@ export const modemLabel = computed(() => t(`modem.${modemState.value}`));
 
 /** Records the Logbook reads (the core keeps at most 500 newest). */
 const LOGBOOK_MAX = 500;
-/** CQs and beacons transmitted, oldest first, from the core's activity log (it
- *  outlives a window reload): the transcript's inline rows (docs/04 §8.1). The
- *  core pins this wording (broadcast.rs, transmitted_lines_keep_the_wording_the_transcript_reads). */
+/** CQs, beacons and station IDs transmitted, oldest first, from the core's
+ *  activity log (it outlives a window reload): the transcript's inline rows
+ *  (docs/04 §8.1). The core pins this wording (broadcast.rs,
+ *  transmitted_lines_keep_the_wording_the_transcript_reads). */
+const TRANSMITTED: [RegExp, "cq" | "beacon" | "id"][] = [
+  [/^cq transmitted/i, "cq"],
+  [/^beacon transmitted/i, "beacon"],
+  [/^station id transmitted/i, "id"],
+];
 export const transmitted = computed(() =>
   discovery.activity
-    .filter((e) => e.kind === "broadcast" && /^(cq|beacon) transmitted/i.test(e.text))
-    .map((e) => ({ kind: (e.text.toLowerCase().startsWith("cq") ? "cq" : "beacon") as "cq" | "beacon", utc: e.atUtc }))
+    .filter((e) => e.kind === "broadcast")
+    .flatMap((e) => TRANSMITTED.filter(([re]) => re.test(e.text)).map(([, kind]) => ({ kind, utc: e.atUtc })))
     .reverse(),
 );
 

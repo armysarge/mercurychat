@@ -7,6 +7,7 @@
 use super::broadcast_text;
 use super::events::{AppEvent, ModemState};
 use super::snr_match::Matcher;
+use super::station_id;
 use super::telemetry::Tuning;
 use crate::band::band_for;
 use crate::station::Observation;
@@ -68,6 +69,8 @@ pub enum HeardSource {
     Cq,
     Beacon,
     Session,
+    /// Its `DE <CALL>` after a link (station-id design, 8 Dec 2026).
+    Id,
 }
 
 impl HeardSource {
@@ -76,6 +79,7 @@ impl HeardSource {
             "cq" => Some(HeardSource::Cq),
             "beacon" => Some(HeardSource::Beacon),
             "session" => Some(HeardSource::Session),
+            "id" => Some(HeardSource::Id),
             _ => None,
         }
     }
@@ -713,9 +717,14 @@ impl Discovery {
         // The modem reports every wrapped broadcast, whatever is in it, so
         // each one counts when the reports are matched to frames.
         if f.cmd <= CMD_WRAPPED_MAX {
-            let general = matches!(beacon::classify(&f.payload), Received::Foreign)
-                .then(|| broadcast_text::parse(&f.payload))
-                .flatten();
+            let foreign = matches!(beacon::classify(&f.payload), Received::Foreign);
+            // A station's ID after its link: it is heard by it, and it is
+            // never a broadcast message. Its report matches nothing stored.
+            if let Some(call) = foreign.then(|| station_id::parse(&f.payload)).flatten() {
+                self.matcher.frame(None, tokio::time::Instant::now());
+                return self.record(store, row(&call, "id"), "station ID", tuning);
+            }
+            let general = foreign.then(|| broadcast_text::parse(&f.payload)).flatten();
             let recorded = match (general, store.as_deref_mut()) {
                 (Some((call, message)), Some(store)) => self.general(store, call, message, tuning),
                 _ => None,

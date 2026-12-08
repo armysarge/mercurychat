@@ -25,6 +25,17 @@ export function ignoreLeft(untilUtc: string | null, nowMs: number): string | nul
   return left > 0 ? clock(Math.ceil(left / 1000) * 1000) : null;
 }
 
+/** What is left at `nowMs` of a broadcast's gap ending at `untilUtc` (send
+ *  gaps, 7 Dec 2026), as m:ss (minutes, never hours: a beacon interval reads
+ *  60:00), or "" once it may go. A part second still left counts as one. */
+export function gapLeft(untilUtc: string | null | undefined, nowMs: number): string {
+  if (!untilUtc) return "";
+  const left = Date.parse(untilUtc) - nowMs;
+  if (!(left > 0)) return "";
+  const s = Math.ceil(left / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 export type NowCell = "tx" | "waiting" | "busy" | "connected" | "listening";
 
 /** What the Now cell says, first match wins: on the air, a send waiting for

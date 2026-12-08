@@ -1,5 +1,13 @@
 # Planning changes
 
+## Unreleased: station ID
+
+- **When a link ends, MercuryChat sends your callsign** as a short broadcast, `DE <yourcall>`, that any Mercury station can read, even with encryption on. The station that hung up goes first, the other about 10 seconds later. It waits for a clear channel like everything else, and gives up after 2 minutes; the activity log says so if it does.
+- **Mercury identifies only the calling station**, once, in its call, and the station that answers not at all. So 9 minutes into a link a notice says your callsign has not gone out, with **End and identify**.
+- **A heard ID updates that station in the Heard list**, which has an ID filter.
+- We asked Mercury to identify during a link: Rhizomatica/mercury#754.
+- Not tested on the air.
+
 ## Unreleased: listen before transmit
 
 - **MercuryChat waits for a clear channel before it transmits.** A call, a CQ, Beacon now, a broadcast message, a QSY suggestion and Tune now wait until the channel has been clear for 3 seconds, as Mercury's busy detector hears it (Listen before transmit in the modem settings, on by default). Before, only the automatic beacon listened, and for at most 10 seconds; everything else keyed at once, over whoever was already on the channel.

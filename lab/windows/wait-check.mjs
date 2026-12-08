@@ -85,7 +85,10 @@ async function stationPanel(open) {
   if ((await s.eval(panelShown)) !== open) await s.eval("document.querySelector('header .station-pill').click()");
   await until(s, open ? panelShown : `!(${panelShown})`, open ? "the station panel open" : "the station panel closed");
 }
-const idleAgain = (what) => until(s, `!${has(BANNER)} && !document.querySelector('.banner.on-air') && !document.querySelector('.live .now.tx') && !document.querySelector(${JSON.stringify(CQ)})?.disabled`, what, 30000);
+const quiet = `!${has(BANNER)} && !document.querySelector('.banner.on-air') && !document.querySelector('.live .now.tx')`;
+/** Quiet, and Call CQ usable: after a CQ that went, its gap (one CQ a minute,
+ *  send gaps) keeps it off for up to a minute. */
+const idleAgain = (what, ms = 30000) => until(s, `${quiet} && !document.querySelector(${JSON.stringify(CQ)})?.disabled`, what, ms);
 
 try {
   if (existsSync(dataDir)) rmSync(dataDir, { recursive: true, force: true });
@@ -147,7 +150,7 @@ try {
   results.push(`PASS W4 Send now: the CQ goes with the channel busy; last CQ "${await s.eval(lastCq)}"`);
 
   // ---- W5: Tune waits on its button; pressing it again cancels.
-  await idleAgain("the CQ gone out");
+  await until(s, quiet, "the CQ gone out", 30000);
   await stationPanel(true);
   // The simulator's rig reads PTT by polling, and the core refuses Tune ("not
   // while transmitting") until it has read the CQ's PTT off; the window may
@@ -235,7 +238,7 @@ try {
   if ((await s.eval(text(".live .channel .state"))) !== "Busy") throw new Error("W7: the channel no longer shows Busy while ignored");
   await channelFits("W7");
   await fits("ignore-busy-on");
-  await idleAgain("Call CQ usable with Ignore busy on");
+  await idleAgain("Call CQ usable with Ignore busy on, a minute after W4's CQ", 75000);
   await s.eval(`document.querySelector(${JSON.stringify(CQ)}).click()`);
   const end = Date.now() + 1500;
   while (Date.now() < end) {

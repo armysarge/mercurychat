@@ -26,6 +26,25 @@ pactl load-module module-null-sink sink_name=a_to_b rate=$RATE channels=2 >/dev/
 pactl load-module module-null-sink sink_name=b_to_a rate=$RATE channels=2 >/dev/null
 pactl set-default-sink auto_null 2>/dev/null || true
 
+# Receiver noise on both crossed channels, as a radio's audio always carries.
+# Without it the channel is digital silence once nobody transmits, and
+# Mercury's busy detector leaves its state as it was on digital silence
+# (channel_busy.c, BUSY_SILENCE_DB), so a BUSY ON never ends. About -70 dBFS,
+# far below a station's signal: a 1 s buffer of Gaussian noise, looped.
+noise() { # sink
+  python3 -c '
+import random, struct, sys
+random.seed(1)
+frames = 48000
+buf = b"".join(struct.pack("<hh", *(max(-32768, min(32767, int(random.gauss(0, 10)))) for _ in range(2))) for _ in range(frames))
+out = sys.stdout.buffer
+while True:
+    out.write(buf)
+' | pacat --device="$1" --format=s16le --rate=$RATE --channels=2 --latency-msec=100 &
+}
+noise a_to_b
+noise b_to_a
+
 # Session encryption (1.9.27): each station has its own key and the other's
 # public key; both run `[crypto] mode = optional`. Mercury's key files are the
 # 32 raw bytes of an X25519 key: the last 32 bytes of openssl's DER. (A bundle,

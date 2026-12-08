@@ -13,6 +13,7 @@ use super::events::{ModemDetail, ModemState, SessionInfo};
 use super::export::ExportFormat;
 use super::files::{FileSettings, PreparedView, TransferView};
 use super::frequencies::FrequencyEntry;
+use super::gaps::BroadcastGaps;
 use super::info::ShareConfig;
 use super::logbook::{Qso, QsoEdit};
 use super::notify::NotifyPrefs;
@@ -20,6 +21,7 @@ use super::qsy::QsyView;
 use super::rig::{RigBanner, RigChange, RigTestStep, RigView, TuneView};
 use super::rigconfig::{BandLevels, HamlibModelView, RigConfig};
 use super::schedule::{Schedule, ScheduleNext};
+use super::station_id::StationIdView;
 use super::telemetry::TelemetryView;
 use super::wizard::WizardState;
 use crate::macros::MacroDef;
@@ -95,6 +97,13 @@ pub struct AppSnapshot {
     pub tx_wait: Option<Box<TxWaitView>>,
     /// Busy is ignored until then (UTC), while Ignore busy is on.
     pub ignore_busy_until_utc: Option<String>,
+    /// When each kind of broadcast may go again: the UTC end of its gap (send
+    /// gaps, 7 Dec 2026). One CQ, broadcast message and QSY suggestion a
+    /// minute; no two beacons closer than the beacon interval.
+    pub broadcast_gaps: Box<BroadcastGaps>,
+    /// When the link that is up came up, for the station ID notice; `null`
+    /// with no link (station-id design, 8 Dec 2026).
+    pub station_id: StationIdView,
     /// The interface language the operator chose: `system`, `en`, `es`,
     /// `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
     pub ui_language: String,
@@ -193,7 +202,8 @@ pub enum AppCommand {
     SetBeacon {
         on: bool,
     },
-    /// The beacon interval in minutes, 5 to 60 (default 10), kept per profile.
+    /// The beacon interval in minutes, 15 to 60 (default 30), kept per
+    /// profile. It is the least time between two beacons, Beacon now included.
     SetBeaconInterval {
         minutes: u32,
     },

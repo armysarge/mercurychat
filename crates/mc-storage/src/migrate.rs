@@ -28,7 +28,35 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 9, sql: MIGRATION_9 },
     Migration { to: 10, sql: MIGRATION_10 },
     Migration { to: 11, sql: MIGRATION_11 },
+    Migration { to: 12, sql: MIGRATION_12 },
 ];
+
+/// Station ID (8 Dec 2026): a station heard by its `DE <CALL>` after a link.
+/// SQLite cannot change a CHECK, so the table is rebuilt with every column
+/// and row as MIGRATION_4 made them, and its index made again.
+const MIGRATION_12: &str = r#"
+CREATE TABLE heard_observations_new (
+  id           INTEGER PRIMARY KEY,
+  callsign     TEXT NOT NULL,
+  observed_utc TEXT NOT NULL,
+  kind         TEXT CHECK (kind IN ('cq','beacon','session','id')),
+  bandwidth    TEXT,
+  grid         TEXT,
+  caps         INTEGER,
+  snr_db       REAL,
+  snr_source   TEXT,
+  freq_hz      INTEGER,
+  freq_source  TEXT,
+  freq_age_ms  INTEGER
+);
+INSERT INTO heard_observations_new
+  (id, callsign, observed_utc, kind, bandwidth, grid, caps, snr_db, snr_source, freq_hz, freq_source, freq_age_ms)
+SELECT id, callsign, observed_utc, kind, bandwidth, grid, caps, snr_db, snr_source, freq_hz, freq_source, freq_age_ms
+FROM heard_observations;
+DROP TABLE heard_observations;
+ALTER TABLE heard_observations_new RENAME TO heard_observations;
+CREATE INDEX heard_callsign_time ON heard_observations (callsign, observed_utc);
+"#;
 
 /// General broadcasts heard, kept as long as heard observations.
 const MIGRATION_11: &str = r#"

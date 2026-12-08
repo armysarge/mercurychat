@@ -18,6 +18,7 @@ mod events;
 pub mod export;
 pub mod files;
 mod frequencies;
+mod gaps;
 pub mod info;
 mod logbook;
 pub mod map;
@@ -30,6 +31,7 @@ mod rigconfig;
 pub mod schedule;
 mod service;
 mod snr_match;
+pub mod station_id;
 mod telemetry;
 mod wizard;
 
@@ -53,6 +55,7 @@ pub use events::{
     Since,
 };
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
+pub use gaps::{BroadcastGaps, GapTiming, SendGaps};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
 pub use map::MapStation;
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
@@ -70,6 +73,7 @@ pub use rigconfig::{
 };
 pub use schedule::{Schedule, ScheduleNext, ScheduleSlot, MAX_SLOTS};
 pub use service::{spawn_app, AppHandle, AppOptions, PTT_RESEND_GAP, SIMULATOR_UNAVAILABLE};
+pub use station_id::{IdTiming, StationId, StationIdView};
 pub use telemetry::{
     AudioView, TelemetryLinkView, TelemetryView, Tuning, CONTROL_SOURCE, EVENT_GAP, FREQ_FRESH_MS, OFFSET_FRESH_MS,
     TELEMETRY_SOURCE,

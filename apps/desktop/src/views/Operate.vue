@@ -9,6 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Composer from "../components/Composer.vue";
+import IdNotice from "../components/IdNotice.vue";
 import LinkSecurity from "../components/LinkSecurity.vue";
 import { openFrom } from "../stationMenu";
 import SessionPanel from "../components/SessionPanel.vue";
@@ -94,6 +95,8 @@ const subtitle = computed(() => {
           >…</button>
         </div>
       </div>
+      <!-- With or without a conversation open: the link is what matters. -->
+      <IdNotice v-if="inSession" />
       <ol v-if="progress" class="progress small" :aria-label="t('operate.progressAria')">
         <li v-for="s in STEPS" :key="s" :class="{ done: reached(s), now: s === progress }">
           <!-- Waiting for a clear channel, with Send now; Cancel is the header's. -->
