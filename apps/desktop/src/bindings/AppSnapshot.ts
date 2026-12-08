@@ -12,6 +12,7 @@ import type { QsyView } from "./QsyView";
 import type { RigView } from "./RigView";
 import type { ScheduleNext } from "./ScheduleNext";
 import type { SessionInfo } from "./SessionInfo";
+import type { StationIdView } from "./StationIdView";
 import type { StationProfile } from "./StationProfile";
 import type { TelemetryView } from "./TelemetryView";
 import type { TuneView } from "./TuneView";
@@ -96,6 +97,11 @@ ignoreBusyUntilUtc: string | null,
  * minute; no two beacons closer than the beacon interval.
  */
 broadcastGaps: BroadcastGaps, 
+/**
+ * When the link that is up came up, for the station ID notice; `null`
+ * with no link (station-id design, 8 Dec 2026).
+ */
+stationId: StationIdView, 
 /**
  * The interface language the operator chose: `system`, `en`, `es`,
  * `pt-BR` or `fr` (default `system`). The UI maps `system` itself.

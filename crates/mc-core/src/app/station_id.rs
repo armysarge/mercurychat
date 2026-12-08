@@ -132,9 +132,14 @@ impl StationId {
         self.pending.take().is_some()
     }
 
-    /// When the actor must look again: the ID's turn, then its give-up.
+    /// When the actor must look again: the ID's turn, then its give-up, and
+    /// never past the give-up.
     pub fn wake(&self, now: Instant) -> Option<Instant> {
-        self.pending.map(|p| if now < p.due { p.due } else { p.gives_up })
+        self.pending.map(|p| if now < p.due { p.due.min(p.gives_up) } else { p.gives_up })
+    }
+
+    pub fn timing(&self) -> IdTiming {
+        self.timing
     }
 
     pub fn view(&self) -> StationIdView {
@@ -292,5 +297,15 @@ mod tests {
         assert_eq!(s.wake(t1 + 10 * SEC), Some(t1 + 120 * SEC));
         s.taken();
         assert_eq!(s.wake(t1 + 10 * SEC), None);
+    }
+
+    #[test]
+    fn wake_never_sleeps_past_the_give_up() {
+        let t1 = Instant::now();
+        let mut s = StationId::new(IdTiming { other_after: 5 * SEC, gives_up: SEC });
+        s.link_up(t1);
+        s.link_down(false, t1);
+        assert_eq!(s.wake(t1), Some(t1 + SEC), "its turn would come after it gave up");
+        assert!(s.expire(t1 + SEC));
     }
 }
