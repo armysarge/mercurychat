@@ -12,9 +12,9 @@ import type { HeardStation } from "./bindings/HeardStation";
 import type { TransferView } from "./bindings/TransferView";
 
 export const AIR_DIRS = ["tx", "rx"] as const;
-export const AIR_KINDS = ["cq", "beacon", "broadcast", "qsy", "chat", "file"] as const;
+export const AIR_KINDS = ["cq", "beacon", "broadcast", "qsy", "chat", "file", "id"] as const;
 /** What can be sent with no peer, and heard as a station (check-i18n reads these). */
-export const SENT_KINDS = ["cq", "beacon", "broadcast", "qsy"] as const;
+export const SENT_KINDS = ["cq", "beacon", "broadcast", "qsy", "id"] as const;
 export const HEARD_KINDS = ["cq", "beacon"] as const;
 /** A broadcast row's states. */
 export const TX_STATUSES = ["sending", "sent", "notConfirmed"] as const;

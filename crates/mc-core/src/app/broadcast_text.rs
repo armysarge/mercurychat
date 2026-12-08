@@ -13,7 +13,7 @@ const SEPARATOR: &str = ": ";
 
 /// A callsign as the list accepts one. `Callsign::parse` also takes words
 /// such as `NOTE`, so a letter and a digit are required.
-fn callsign(s: &str) -> Option<Callsign> {
+pub(crate) fn callsign(s: &str) -> Option<Callsign> {
     let call = Callsign::parse(s).ok()?;
     let has = |f: fn(&u8) -> bool| call.as_str().bytes().any(|b| f(&b));
     (has(u8::is_ascii_alphabetic) && has(u8::is_ascii_digit)).then_some(call)
@@ -21,7 +21,7 @@ fn callsign(s: &str) -> Option<Callsign> {
 
 /// One line of plain text: no control characters, and none of the invisible
 /// ones that reorder or hide what is shown.
-fn plain(s: &str) -> bool {
+pub(crate) fn plain(s: &str) -> bool {
     !s.chars().any(|c| {
         c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
     })
@@ -56,12 +56,18 @@ pub fn compose(call: &str, text: &str, listen_mode: u8) -> Result<Vec<u8>, Strin
     Ok(payload)
 }
 
+/// A broadcast's text with another program's padding and line ending
+/// trimmed; `None` if nothing is left or it is not UTF-8.
+pub(crate) fn trimmed(payload: &[u8]) -> Option<&str> {
+    let end = payload.iter().rposition(|b| !matches!(b, 0 | b'\r' | b'\n'))? + 1;
+    std::str::from_utf8(&payload[..end]).ok()
+}
+
 /// (callsign, message) if `payload` is `CALL: message`. The callsign is what
 /// the text claims: nothing proves who sent it. Another program's padding and
 /// line ending are trimmed.
 pub fn parse(payload: &[u8]) -> Option<(String, String)> {
-    let end = payload.iter().rposition(|b| !matches!(b, 0 | b'\r' | b'\n'))? + 1;
-    let (call, message) = std::str::from_utf8(&payload[..end]).ok()?.split_once(SEPARATOR)?;
+    let (call, message) = trimmed(payload)?.split_once(SEPARATOR)?;
     // Exactly the callsign before the colon: parse() would trim spaces.
     let call = (call == call.trim()).then(|| callsign(call))??;
     let message = message.trim();

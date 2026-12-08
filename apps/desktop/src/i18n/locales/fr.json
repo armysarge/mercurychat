@@ -93,7 +93,8 @@
       "cq": "Envoi de votre CQ… Les autres diffusions attendent qu'il soit parti.",
       "beacon": "Envoi de votre balise… Les autres diffusions attendent qu'elle soit partie.",
       "message": "Envoi de votre message de diffusion… Les autres diffusions attendent qu'il soit parti.",
-      "qsy": "Envoi du changement de fréquence… Les autres diffusions attendent qu'il soit parti."
+      "qsy": "Envoi du changement de fréquence… Les autres diffusions attendent qu'il soit parti.",
+      "id": "Envoi de votre identification… Les autres diffusions attendent qu'elle soit partie."
     },
     "voiceMode": "La radio est en {mode}, un mode phonie : elle émettrait son micro, pas l'audio de Mercury. Passez-la en USB-D (données). MercuryChat le fait lui-même avant ses propres CQ, balises, diffusions, Accord et appels quand la radio est reliée par Hamlib, mais pas pour un appel auquel il répond.",
     "retry": "Réessayer"
@@ -238,7 +239,8 @@
       "sessionEnd": "Session terminée · {freq} · {duration} · {bytes}",
       "cq": "CQ émis {time} UTC",
       "beacon": "Balise émise {time} UTC",
-      "qsy": "Suggestion de QSY émise {time} UTC"
+      "qsy": "Suggestion de QSY émise {time} UTC",
+      "id": "Identification émise {time} UTC"
     }
   },
   "session": {
@@ -517,13 +519,15 @@
       "cq": "CQ",
       "beacon": "Balise",
       "session": "Session",
+      "id": "ID",
       "favourite": "Favorites"
     },
     "listAria": "Stations entendues",
     "source": {
       "cq": "CQ",
       "beacon": "Balise",
-      "session": "Session"
+      "session": "Session",
+      "id": "ID"
     },
     "age": {
       "s": "il y a {n} s",
@@ -575,7 +579,8 @@
       "beacon": "balise",
       "message": "message de diffusion",
       "qsy": "suggestion de QSY",
-      "tune": "Accord"
+      "tune": "Accord",
+      "id": "identification"
     },
     "sendNow": "Envoyer maintenant",
     "cancel": "Annuler",
@@ -1475,6 +1480,11 @@
     "dismiss": "Fermer",
     "search": "Chercher dans l'historique"
   },
+  "stationId": {
+    "notice": "Votre indicatif n'a pas été émis depuis {time}. Mercury ne l'envoie pas pendant une liaison.",
+    "noticeAnswered": "Votre indicatif n'a pas été émis pendant cette liaison ({time}). Mercury ne l'envoie pas pendant une liaison.",
+    "end": "Terminer et s'identifier"
+  },
   "header": {
     "beaconIn": "Balise dans {time}",
     "beaconInTitle": "Prochaine balise périodique. Modifiez-la dans la carte Balise de la station."
@@ -1544,7 +1554,8 @@
       "broadcast": "Diffusion",
       "qsy": "QSY",
       "chat": "Chat",
-      "file": "Fichier"
+      "file": "Fichier",
+      "id": "Identification"
     },
     "detail": {
       "chatTo": "À {peer} : {text}",
@@ -1556,7 +1567,8 @@
         "cq": "Appel CQ",
         "beacon": "Balise",
         "broadcast": "Message diffusé",
-        "qsy": "Suggestion de QSY"
+        "qsy": "Suggestion de QSY",
+        "id": "Identification"
       },
       "heard": {
         "cq": "{callsign} lance appel CQ",

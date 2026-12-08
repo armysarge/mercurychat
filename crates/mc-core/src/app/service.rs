@@ -25,6 +25,7 @@ pub const BUSY_DETECT_SETTING: &str = "channel.busy_detect";
 use super::encryption::OLD_KEY_PREFIX;
 use super::modem::{self, ModemCmd, ModemHandle, ModemOptions, ModemReport, ReportKind};
 use super::notify::{NotifyPrefs, NOTIFY_SETTING};
+use super::station_id::{IdTiming, StationId, StationIdView};
 use super::telemetry::{Telemetry, Tuning};
 use super::wizard::{WizardState, WIZARD_SETTING};
 use crate::macros::{self, MacroDef};
@@ -46,6 +47,7 @@ mod freq;
 mod info;
 mod qsy;
 mod rig;
+mod station_id;
 mod wait;
 use freq::FreqSide;
 use rig::RigSide;
@@ -123,6 +125,10 @@ pub struct AppOptions {
     /// CQ, broadcast message and QSY suggestion a minute, and no two beacons
     /// closer than the beacon interval (send gaps, 7 Dec 2026).
     pub gap_timing: Option<GapTiming>,
+    /// When the station ID goes after a link (tests); `None` is at once for
+    /// the station that ended it, 10 s later for the other, and given up
+    /// after 2 minutes (station-id design, 8 Dec 2026).
+    pub id_timing: Option<IdTiming>,
 }
 
 impl Default for AppOptions {
@@ -148,6 +154,7 @@ impl Default for AppOptions {
             psk_endpoint: None,
             wait_timing: None,
             gap_timing: None,
+            id_timing: None,
         }
     }
 }
@@ -281,6 +288,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
         gaps: SendGaps::new(opts.gap_timing.unwrap_or_default()),
         gaps_shown: BroadcastGaps::default(),
+        station_id: StationId::new(opts.id_timing.unwrap_or_default()),
+        station_id_shown: StationIdView::default(),
         wait: None,
         telemetry: Telemetry::default(),
         qso: None,
@@ -321,6 +330,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let due = app.broadcasts.deadline();
             let beacon_wake = app.beacon.sched.deadline();
             let wait_wake = app.wait_wake();
+            let id_wake = app.station_id.wake(tokio::time::Instant::now());
             let telemetry_wake = app.telemetry.wake();
             let qsy_wake = app.qsy_wake();
             let snr_wake = app.discovery.snr_wake();
@@ -422,6 +432,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 }
                 // What waits for the channel may go, or gives up: handled just below.
                 _ = tokio::time::sleep_until(wait_wake.unwrap_or_else(tokio::time::Instant::now)), if wait_wake.is_some() => {}
+                // The station ID's turn, or its give-up: handled just below.
+                _ = tokio::time::sleep_until(id_wake.unwrap_or_else(tokio::time::Instant::now)), if id_wake.is_some() => {}
                 // A throttled telemetry change is due: published just below.
                 _ = tokio::time::sleep_until(telemetry_wake.unwrap_or_else(tokio::time::Instant::now)), if telemetry_wake.is_some() => {}
                 // A broadcast's S/N window has closed.
@@ -434,6 +446,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
             }
             app.sync_wait();
+            app.sync_station_id();
             app.sync_beacon();
             app.sync_gaps();
             app.sync_telemetry();
@@ -501,6 +514,10 @@ struct App {
     /// what was last published of it.
     gaps: SendGaps,
     gaps_shown: BroadcastGaps,
+    /// The link that is up and the ID owed for the last one (station-id
+    /// design, 8 Dec 2026), and what was last published of it.
+    station_id: StationId,
+    station_id_shown: StationIdView,
     /// The one transmission waiting for a clear channel, if any.
     wait: Option<wait::TxWait>,
     /// Link quality and Mercury's telemetry (OBS-01), and its event throttle.
@@ -1331,7 +1348,7 @@ impl App {
         }
         let cmd = match kind {
             BroadcastKind::Cq => ModemCmd::Cq,
-            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message => {
+            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message | BroadcastKind::Id => {
                 ModemCmd::Broadcast { kind, payload }
             }
         };
@@ -1736,6 +1753,7 @@ impl App {
         let line = self.discovery.state(state, detail.as_deref());
         self.emit(AppEvent::ModemState { state, detail });
         self.emit(line);
+        self.station_id_link(before, state);
         self.wait_state_changed(state);
         self.beacon.sched.on_state(state, tokio::time::Instant::now());
         let out = self.broadcasts.state(state);
@@ -1771,6 +1789,7 @@ impl App {
         self.task = None;
         self.call_unseen = false;
         self.drop_wait("the station changed");
+        self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
@@ -2201,6 +2220,7 @@ impl App {
             tx_wait: self.wait_view().map(Box::new),
             ignore_busy_until_utc: self.channel.ignore_until_utc(),
             broadcast_gaps: Box::new(self.gaps.view(self.beacon_every())),
+            station_id: self.station_id.view(),
             ui_language: self.ui_language(),
             notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
             encryption: Box::new(self.encryption_state()),

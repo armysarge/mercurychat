@@ -12,6 +12,7 @@ import { isBusyRefusal, nextOnAir } from "./onAir";
 import { OnAirLog } from "./onAirLog";
 import { Chimes } from "./chimes";
 import { playSound } from "./sounds";
+import type { BroadcastGaps } from "./bindings/BroadcastGaps";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
@@ -151,12 +152,17 @@ watch(
   },
   { immediate: true },
 );
+/** When the link that is up came up (UTC), for the station ID notice;
+ *  null with no link (station-id design, 8 Dec 2026). */
+export const linkSince = computed(() => snapshot.value?.stationId.linkSinceUtc ?? null);
+/** A kind of broadcast with a gap: every kind but the station ID. */
+export type GappedKind = keyof BroadcastGaps;
 /** What is left of `kind`'s gap as m:ss, or "" once it may go. */
-export function gapLeftFor(kind: BroadcastKind): string {
+export function gapLeftFor(kind: GappedKind): string {
   return gapLeft(broadcastGaps.value?.[kind], gapNow.value);
 }
 /** Why `kind`'s buttons are off while its gap runs, or "". */
-export function gapTitle(kind: BroadcastKind): string {
+export function gapTitle(kind: GappedKind): string {
   const time = gapLeftFor(kind);
   return time ? t(`gap.${kind}`, { time, n: snapshot.value?.beacon.intervalMin ?? 30 }) : "";
 }
@@ -615,13 +621,19 @@ export const modemLabel = computed(() => t(`modem.${modemState.value}`));
 
 /** Records the Logbook reads (the core keeps at most 500 newest). */
 const LOGBOOK_MAX = 500;
-/** CQs and beacons transmitted, oldest first, from the core's activity log (it
- *  outlives a window reload): the transcript's inline rows (docs/04 §8.1). The
- *  core pins this wording (broadcast.rs, transmitted_lines_keep_the_wording_the_transcript_reads). */
+/** CQs, beacons and station IDs transmitted, oldest first, from the core's
+ *  activity log (it outlives a window reload): the transcript's inline rows
+ *  (docs/04 §8.1). The core pins this wording (broadcast.rs,
+ *  transmitted_lines_keep_the_wording_the_transcript_reads). */
+const TRANSMITTED: [RegExp, "cq" | "beacon" | "id"][] = [
+  [/^cq transmitted/i, "cq"],
+  [/^beacon transmitted/i, "beacon"],
+  [/^station id transmitted/i, "id"],
+];
 export const transmitted = computed(() =>
   discovery.activity
-    .filter((e) => e.kind === "broadcast" && /^(cq|beacon) transmitted/i.test(e.text))
-    .map((e) => ({ kind: (e.text.toLowerCase().startsWith("cq") ? "cq" : "beacon") as "cq" | "beacon", utc: e.atUtc }))
+    .filter((e) => e.kind === "broadcast")
+    .flatMap((e) => TRANSMITTED.filter(([re]) => re.test(e.text)).map(([, kind]) => ({ kind, utc: e.atUtc })))
     .reverse(),
 );
 

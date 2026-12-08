@@ -93,7 +93,8 @@
       "cq": "Enviando seu CQ… As outras transmissões aguardam até ele sair.",
       "beacon": "Enviando seu beacon… As outras transmissões aguardam até ele sair.",
       "message": "Enviando sua mensagem de transmissão… As outras transmissões aguardam até ela sair.",
-      "qsy": "Enviando a mudança de frequência… As outras transmissões aguardam até ela sair."
+      "qsy": "Enviando a mudança de frequência… As outras transmissões aguardam até ela sair.",
+      "id": "Enviando sua identificação… As outras transmissões aguardam até ela sair."
     },
     "voiceMode": "O rádio está em {mode}, um modo de voz: assim ele transmitiria o microfone, não o áudio do Mercury. Coloque-o em USB-D (dados). O MercuryChat faz isso sozinho antes dos próprios CQs, beacons, transmissões, Sintonia e chamadas quando o rádio está ligado pelo Hamlib, mas não para uma chamada que ele atende.",
     "retry": "Tentar de novo"
@@ -238,7 +239,8 @@
       "sessionEnd": "Sessão encerrada · {freq} · {duration} · {bytes}",
       "cq": "CQ transmitido {time} UTC",
       "beacon": "Beacon transmitido {time} UTC",
-      "qsy": "Sugestão de QSY transmitida {time} UTC"
+      "qsy": "Sugestão de QSY transmitida {time} UTC",
+      "id": "Identificação transmitida {time} UTC"
     }
   },
   "session": {
@@ -517,13 +519,15 @@
       "cq": "CQ",
       "beacon": "Beacon",
       "session": "Sessão",
+      "id": "ID",
       "favourite": "Marcadas"
     },
     "listAria": "Estações ouvidas",
     "source": {
       "cq": "CQ",
       "beacon": "Beacon",
-      "session": "Sessão"
+      "session": "Sessão",
+      "id": "ID"
     },
     "age": {
       "s": "há {n} s",
@@ -575,7 +579,8 @@
       "beacon": "beacon",
       "message": "mensagem de transmissão",
       "qsy": "sugestão de QSY",
-      "tune": "Sintonia"
+      "tune": "Sintonia",
+      "id": "identificação"
     },
     "sendNow": "Enviar agora",
     "cancel": "Cancelar",
@@ -1475,6 +1480,11 @@
     "dismiss": "Dispensar",
     "search": "Pesquisar no histórico"
   },
+  "stationId": {
+    "notice": "Seu indicativo não é transmitido há {time}. O Mercury não o envia durante um enlace.",
+    "noticeAnswered": "Seu indicativo não foi transmitido durante este enlace ({time}). O Mercury não o envia durante um enlace.",
+    "end": "Encerrar e identificar"
+  },
   "header": {
     "beaconIn": "Beacon em {time}",
     "beaconInTitle": "Próximo beacon periódico. Altere no cartão Beacon da estação."
@@ -1544,7 +1554,8 @@
       "broadcast": "Difusão",
       "qsy": "QSY",
       "chat": "Chat",
-      "file": "Arquivo"
+      "file": "Arquivo",
+      "id": "Identificação"
     },
     "detail": {
       "chatTo": "Para {peer}: {text}",
@@ -1556,7 +1567,8 @@
         "cq": "Chamada CQ",
         "beacon": "Baliza",
         "broadcast": "Mensagem de difusão",
-        "qsy": "Sugestão de QSY"
+        "qsy": "Sugestão de QSY",
+        "id": "Identificação"
       },
       "heard": {
         "cq": "{callsign} chamando CQ",

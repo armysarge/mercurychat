@@ -294,3 +294,43 @@ fn migration_10_adds_builtin_ports() {
     let r = s.profiles().unwrap().into_iter().find(|r| r.id == "p1").unwrap();
     assert_eq!((r.ui_port, r.rigctld_port), (None, None));
 }
+
+/// Station ID (8 Dec 2026): migration 12 lets a heard row say the station was
+/// heard by its `DE <CALL>`. Rows already there are kept, with their ids and
+/// values, and a kind nobody knows is still refused.
+#[test]
+fn migration_12_heard_takes_station_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let insert =
+        "INSERT INTO heard_observations (callsign, observed_utc, kind) VALUES (?1, '2026-12-08T10:00:00.000Z', ?2)";
+    {
+        let _s = Store::open_with_migrations(&path, &MIGRATIONS[..11]).unwrap();
+        let c = Connection::open(&path).unwrap();
+        c.execute(
+            "INSERT INTO heard_observations (id, callsign, observed_utc, kind, snr_db, freq_hz)
+             VALUES (41, 'ZS1XYZ', '2026-12-08T09:00:00.000Z', 'cq', -3.5, 7105000)",
+            [],
+        )
+        .unwrap();
+        assert!(c.execute(insert, ["ZS6ABC", "id"]).is_err(), "version 11 refuses an ID row");
+    }
+    assert_eq!(version(&path), 11);
+    drop(Store::open(&path).unwrap());
+    assert!(version(&path) >= 12);
+    let c = Connection::open(&path).unwrap();
+    let kept: (i64, String, String, f64, i64) = c
+        .query_row("SELECT id, callsign, kind, snr_db, freq_hz FROM heard_observations", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .unwrap();
+    assert_eq!(kept, (41, "ZS1XYZ".to_string(), "cq".to_string(), -3.5, 7_105_000));
+    c.execute(insert, ["ZS6ABC", "id"]).unwrap();
+    assert!(c.execute(insert, ["ZS6ABC", "bogus"]).is_err(), "an unknown kind is still refused");
+    let index: i64 = c
+        .query_row("SELECT count(*) FROM sqlite_master WHERE type='index' AND name='heard_callsign_time'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(index, 1, "the callsign-and-time index is back");
+}

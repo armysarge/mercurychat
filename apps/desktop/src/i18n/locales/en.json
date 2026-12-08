@@ -92,7 +92,8 @@
       "cq": "Sending your CQ… Other broadcasts wait until it has gone out.",
       "beacon": "Sending your beacon… Other broadcasts wait until it has gone out.",
       "message": "Sending your broadcast message… Other broadcasts wait until it has gone out.",
-      "qsy": "Sending the frequency change… Other broadcasts wait until it has gone out."
+      "qsy": "Sending the frequency change… Other broadcasts wait until it has gone out.",
+      "id": "Sending your station ID… Other broadcasts wait until it has gone out."
     },
     "voiceMode": "The radio is on {mode}, a voice mode: on it the radio would send its microphone, not Mercury's audio. Set it to USB-D (data). MercuryChat does this itself before its own CQs, beacons, broadcasts, Tune and calls when the radio is linked through Hamlib, but not for a call it answers.",
     "retry": "Retry"
@@ -237,7 +238,8 @@
       "sessionEnd": "Session ended · {freq} · {duration} · {bytes}",
       "cq": "CQ transmitted {time} UTC",
       "beacon": "Beacon transmitted {time} UTC",
-      "qsy": "QSY suggestion transmitted {time} UTC"
+      "qsy": "QSY suggestion transmitted {time} UTC",
+      "id": "Station ID transmitted {time} UTC"
     }
   },
   "session": {
@@ -516,13 +518,15 @@
       "cq": "CQ",
       "beacon": "Beacon",
       "session": "Session",
+      "id": "ID",
       "favourite": "Starred"
     },
     "listAria": "Heard stations",
     "source": {
       "cq": "CQ",
       "beacon": "Beacon",
-      "session": "Session"
+      "session": "Session",
+      "id": "ID"
     },
     "age": {
       "s": "{n} s ago",
@@ -574,7 +578,8 @@
       "beacon": "beacon",
       "message": "broadcast message",
       "qsy": "QSY suggestion",
-      "tune": "Tune"
+      "tune": "Tune",
+      "id": "station ID"
     },
     "sendNow": "Send now",
     "cancel": "Cancel",
@@ -1474,6 +1479,11 @@
     "dismiss": "Dismiss",
     "search": "Search history"
   },
+  "stationId": {
+    "notice": "Your callsign has not gone out for {time}. Mercury does not send it during a link.",
+    "noticeAnswered": "Your callsign has not gone out during this link ({time}). Mercury does not send it during a link.",
+    "end": "End and identify"
+  },
   "header": {
     "beaconIn": "Beacon in {time}",
     "beaconInTitle": "Next periodic beacon. Change it in the Beacon card on the station home."
@@ -1543,7 +1553,8 @@
       "broadcast": "Broadcast",
       "qsy": "QSY",
       "chat": "Chat",
-      "file": "File"
+      "file": "File",
+      "id": "Station ID"
     },
     "detail": {
       "chatTo": "To {peer}: {text}",
@@ -1555,7 +1566,8 @@
         "cq": "CQ call",
         "beacon": "Beacon",
         "broadcast": "Broadcast message",
-        "qsy": "QSY suggestion"
+        "qsy": "QSY suggestion",
+        "id": "Station ID"
       },
       "heard": {
         "cq": "{callsign} calling CQ",

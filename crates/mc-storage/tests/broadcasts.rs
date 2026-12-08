@@ -82,7 +82,7 @@ fn a_version_10_database_upgrades_with_its_data() {
     .unwrap();
     drop(old);
     let mut s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 11);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
     assert_eq!(s.heard_summary().unwrap().len(), 1);
     assert_eq!(s.latest_broadcasts(10).unwrap(), []);
     s.record_broadcast(&row(1, &minute(2))).unwrap();
