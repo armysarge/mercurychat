@@ -725,3 +725,43 @@ async fn heard_older_than_30_days_is_purged_while_running() {
     .await;
     assert!(ago(31) < before && before < ago(29), "{before}");
 }
+
+/// Station ID (8 Dec 2026): another station's `DE <CALL>` after a link makes
+/// it heard, by its ID; it is not a broadcast message.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_heard_id_updates_the_heard_list() {
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, _) = ready(dir.path(), &net).await;
+    let port = peer_broadcast(&net).await;
+    sync_broadcast(&mut rx, &port, "ZS6SYNC").await;
+    port.send(b"DE ZS1XYZ\r\n").await.unwrap();
+    let st = wait_for(&mut rx, 10, |e| match e {
+        AppEvent::BroadcastHeard { broadcast } => panic!("an ID is not a broadcast message: {broadcast:?}"),
+        AppEvent::Heard { station } if station.callsign == "ZS1XYZ" => Some(station.clone()),
+        _ => None,
+    })
+    .await;
+    assert_eq!(st.source, Some(HeardSource::Id));
+    let lines = activity(&h).await;
+    assert!(lines.iter().any(|e| e.kind == "heard" && e.text == "heard ZS1XYZ (station ID)"), "{lines:?}");
+    let snap = snapshot(&h).await;
+    assert_eq!((snap.discovery.unsupported, snap.discovery.malformed), (0, 0));
+}
+
+/// Only an exact `DE <CALL>` is an ID: anything after the callsign makes it
+/// another application's broadcast, and nobody is heard.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lookalike_is_not_an_id() {
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, _) = ready(dir.path(), &net).await;
+    let port = peer_broadcast(&net).await;
+    sync_broadcast(&mut rx, &port, "ZS6SYNC").await;
+    port.send(b"DE ZS1XYZ 73").await.unwrap();
+    let line = activity_event(&mut rx, "unsupported", 10).await;
+    assert_eq!(line.text, "another application's broadcast (12 bytes)");
+    assert!(heard(&h).await.iter().all(|s| s.callsign != "ZS1XYZ"));
+}

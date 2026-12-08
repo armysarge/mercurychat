@@ -518,13 +518,15 @@
       "cq": "CQ",
       "beacon": "Beacon",
       "session": "Session",
+      "id": "ID",
       "favourite": "Starred"
     },
     "listAria": "Heard stations",
     "source": {
       "cq": "CQ",
       "beacon": "Beacon",
-      "session": "Session"
+      "session": "Session",
+      "id": "ID"
     },
     "age": {
       "s": "{n} s ago",

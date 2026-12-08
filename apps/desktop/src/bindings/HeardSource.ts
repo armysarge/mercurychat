@@ -3,4 +3,4 @@
 /**
  * How a station was last heard.
  */
-export type HeardSource = "cq" | "beacon" | "session";
+export type HeardSource = "cq" | "beacon" | "session" | "id";

@@ -519,13 +519,15 @@
       "cq": "CQ",
       "beacon": "Balise",
       "session": "Session",
+      "id": "ID",
       "favourite": "Favorites"
     },
     "listAria": "Stations entendues",
     "source": {
       "cq": "CQ",
       "beacon": "Balise",
-      "session": "Session"
+      "session": "Session",
+      "id": "ID"
     },
     "age": {
       "s": "il y a {n} s",

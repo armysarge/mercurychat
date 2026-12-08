@@ -20,7 +20,7 @@ const { t } = useI18n();
 const emit = defineEmits<{ opened: [peer: string] }>();
 const query = ref("");
 const filter = ref<"all" | HeardSource | "favourite">("all");
-const FILTERS = ["all", "cq", "beacon", "session", "favourite"] as const;
+const FILTERS = ["all", "cq", "beacon", "session", "id", "favourite"] as const;
 
 // The ages tick once a second while the list is on screen.
 const now = ref(Date.now());

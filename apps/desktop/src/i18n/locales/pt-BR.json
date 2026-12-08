@@ -519,13 +519,15 @@
       "cq": "CQ",
       "beacon": "Beacon",
       "session": "Sessão",
+      "id": "ID",
       "favourite": "Marcadas"
     },
     "listAria": "Estações ouvidas",
     "source": {
       "cq": "CQ",
       "beacon": "Beacon",
-      "session": "Sessão"
+      "session": "Sessão",
+      "id": "ID"
     },
     "age": {
       "s": "há {n} s",
