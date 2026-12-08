@@ -48,6 +48,7 @@ import { badgeText, type BadgeItem } from "./badges";
 import { showDiagnostics } from "./buildKind";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 import Tour from "./components/Tour.vue";
+import TourOffer from "./components/TourOffer.vue";
 import type { TourView } from "./tour";
 
 const startupError = ref("");
@@ -541,6 +542,7 @@ onUnmounted(() => {
   <SendFileDialog />
   <BroadcastDetail />
   <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
+  <TourOffer v-if="snapshot && !setup && !startupError" :setup="setup" />
 </template>
 
 <style scoped>
