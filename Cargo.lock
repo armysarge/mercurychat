@@ -2460,7 +2460,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "m0-client"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2538,7 +2538,7 @@ dependencies = [
 
 [[package]]
 name = "mc-core"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "chrono",
  "filetime",
@@ -2571,7 +2571,7 @@ dependencies = [
 
 [[package]]
 name = "mc-storage"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "mch-protocol"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "hex",
  "rand 0.9.5",
@@ -2607,7 +2607,7 @@ dependencies = [
 
 [[package]]
 name = "mercury-adapter"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "futures-util",
  "libc",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "mercury-contract"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "futures-util",
  "hex",
@@ -2639,7 +2639,7 @@ dependencies = [
 
 [[package]]
 name = "mercurychat"
-version = "0.5.0-beta.1"
+version = "0.5.0-beta.2"
 dependencies = [
  "cpal",
  "mc-core",
