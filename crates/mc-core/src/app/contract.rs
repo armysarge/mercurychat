@@ -21,6 +21,7 @@ use super::qsy::QsyView;
 use super::rig::{RigBanner, RigChange, RigTestStep, RigView, TuneView};
 use super::rigconfig::{BandLevels, HamlibModelView, RigConfig};
 use super::schedule::{Schedule, ScheduleNext};
+use super::station_id::StationIdView;
 use super::telemetry::TelemetryView;
 use super::wizard::WizardState;
 use crate::macros::MacroDef;
@@ -100,6 +101,9 @@ pub struct AppSnapshot {
     /// gaps, 7 Dec 2026). One CQ, broadcast message and QSY suggestion a
     /// minute; no two beacons closer than the beacon interval.
     pub broadcast_gaps: Box<BroadcastGaps>,
+    /// When the link that is up came up, for the station ID notice; `null`
+    /// with no link (station-id design, 8 Dec 2026).
+    pub station_id: StationIdView,
     /// The interface language the operator chose: `system`, `en`, `es`,
     /// `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
     pub ui_language: String,
