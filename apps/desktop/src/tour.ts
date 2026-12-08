@@ -62,6 +62,14 @@ export function linkCutsTour(modem: string, hasSession: boolean): boolean {
   return hasSession || ["calling", "negotiating", "connected", "draining"].includes(modem);
 }
 
+/** Where a key takes the tour from step `i` of `total`: another step, the end, or nothing (any other key). */
+export function nextIndex(i: number, key: string, total: number): number | "end" | null {
+  if (key === "Escape") return "end";
+  if (key === "ArrowRight" || key === "Enter") return i + 1 >= total ? "end" : i + 1;
+  if (key === "ArrowLeft") return Math.max(0, i - 1);
+  return null;
+}
+
 export interface Rect { x: number; y: number; w: number; h: number }
 type Size = { w: number; h: number };
 

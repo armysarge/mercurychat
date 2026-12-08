@@ -3,7 +3,7 @@
 // mode, navigation rail, persistent recovery banners and the views. Every
 // action is a typed command (api.ts); state comes back as events (store.ts).
 import { invoke } from "@tauri-apps/api/core";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { call, describeError } from "./api";
 import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
@@ -47,6 +47,8 @@ import { stripOpen } from "./stripState";
 import { badgeText, type BadgeItem } from "./badges";
 import { showDiagnostics } from "./buildKind";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
+import Tour from "./components/Tour.vue";
+import type { TourView } from "./tour";
 
 const startupError = ref("");
 const now = ref(new Date());
@@ -121,6 +123,63 @@ function goRail(r: RailItem) {
     return;
   }
   go(r.page);
+}
+
+// ---- the app tour (app-tour design, 8 Dec 2026): it opens views the way the
+// rail does, and puts the operator back where they were when it ends.
+const railItem = (id: string) => RAIL.find((r) => r.id === id)!;
+const NARROW = "(max-width: 960px)";
+async function tourGo(view: TourView) {
+  switch (view) {
+    case "keep":
+      return;
+    case "home":
+      goRail(railItem("operate"));
+      return;
+    case "heard":
+      app.sideTab = "heard";
+      // Below 960 px the list is a drawer.
+      app.drawer = window.matchMedia(NARROW).matches ? "peers" : null;
+      return;
+    case "chats":
+      goRail(railItem("chats"));
+      return;
+    case "latestChat": {
+      // The conversation itself, not the list: below 960 px the drawer would cover it.
+      viaOperate.value = false;
+      app.sideTab = "chats";
+      app.page = "operate";
+      app.drawer = null;
+      const latest = chat.conversations[0]?.peer;
+      if (latest && chat.open !== latest) await openPeer(latest);
+      return;
+    }
+    case "map":
+      go("map");
+      return;
+  }
+}
+type Place = { page: ViewName; sideTab: "chats" | "heard"; drawer: typeof app.drawer; strip: boolean; open: string; viaOperate: boolean; focus: HTMLElement | null };
+let tourFrom: Place | null = null;
+function tourBegin() {
+  tourFrom = {
+    page: app.page, sideTab: app.sideTab, drawer: app.drawer, strip: stripOpen.value, open: chat.open, viaOperate: viaOperate.value,
+    focus: document.activeElement as HTMLElement | null,
+  };
+}
+async function tourEnd(restore: boolean) {
+  const p = tourFrom;
+  tourFrom = null;
+  if (!restore || !p) return;
+  if (chat.open !== p.open) await openPeer(p.open);
+  app.page = p.page;
+  app.sideTab = p.sideTab;
+  app.drawer = p.drawer;
+  stripOpen.value = p.strip;
+  // After the conversation: closing one sets viaOperate on its own.
+  viaOperate.value = p.viaOperate;
+  await nextTick();
+  if (p.focus?.isConnected) p.focus.focus();
 }
 
 /** The rig's banners (M3b): each is dismissible only once it is safe to. */
@@ -481,6 +540,7 @@ onUnmounted(() => {
   <StationMenu />
   <SendFileDialog />
   <BroadcastDetail />
+  <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
 </template>
 
 <style scoped>

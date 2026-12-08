@@ -1,0 +1,234 @@
+<script setup lang="ts">
+// The app tour (app-tour design, 8 Dec 2026): the window dims, a spotlight
+// sits on one real control with a card beside it, and Next moves it on. Each
+// step asks App.vue to open what it needs (the rail's own navigation), then
+// finds its control and measures it. The overlay takes every click, so
+// nothing behind it can be pressed: the tour never puts anything on the air.
+// A link starting ends it at once and leaves the link on screen.
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { chat, modemState, session } from "../store";
+import { stripOpen } from "../stripState";
+import { bodyKey, linkCutsTour, nextIndex, placeCard, spotlight, titleKey, tourSteps, type Rect, type TourStep, type TourView } from "../tour";
+import { tour } from "../tourState";
+
+const props = defineProps<{ go: (view: TourView) => Promise<void> }>();
+const emit = defineEmits<{ begin: []; end: [restore: boolean] }>();
+const { t } = useI18n();
+
+const MARGIN = 6;
+const GAP = 12;
+const FIND_MS = 500;
+
+const steps = ref<TourStep[]>([]);
+const index = ref(0);
+const step = computed(() => steps.value[index.value] ?? null);
+const spot = ref<Rect | null>(null);
+const cardPos = ref<{ x: number; y: number } | null>(null);
+const card = ref<HTMLElement | null>(null);
+const nextBtn = ref<HTMLButtonElement | null>(null);
+const last = computed(() => index.value === steps.value.length - 1);
+
+let target: HTMLElement | null = null;
+let observer: ResizeObserver | null = null;
+/** Each step's run; a newer one makes an older one stop where it is. */
+let run = 0;
+
+const win = () => ({ w: window.innerWidth, h: window.innerHeight });
+
+function layout() {
+  const c = card.value;
+  const size = { w: c?.offsetWidth ?? 340, h: c?.offsetHeight ?? 180 };
+  if (target?.isConnected) {
+    const r = target.getBoundingClientRect();
+    spot.value = spotlight({ x: r.left, y: r.top, w: r.width, h: r.height }, MARGIN, win());
+    const p = placeCard(spot.value, size, win(), GAP);
+    cardPos.value = { x: p.x, y: p.y };
+  } else {
+    spot.value = null;
+    cardPos.value = { x: Math.max(0, (window.innerWidth - size.w) / 2), y: Math.max(0, (window.innerHeight - size.h) / 2) };
+  }
+}
+
+function unwatchTarget() {
+  observer?.disconnect();
+  observer = null;
+  target = null;
+}
+
+/** The step's control, once it is on the page with a size; null if it never comes. */
+async function find(selector: string, mine: number): Promise<HTMLElement | null> {
+  const until = Date.now() + FIND_MS;
+  for (;;) {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+    if (Date.now() >= until || mine !== run) return null;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+async function show(n: number) {
+  const mine = ++run;
+  index.value = n;
+  const s = steps.value[n];
+  unwatchTarget();
+  // The card waits out of sight until its step is measured; the spotlight glides on from where it was.
+  cardPos.value = null;
+  await props.go(s.view);
+  stripOpen.value = s.strip;
+  await nextTick();
+  if (mine !== run || !tour.open) return;
+  let el: HTMLElement | null = null;
+  if (s.target) {
+    el = await find(s.target, mine);
+    if (mine !== run || !tour.open) return;
+    el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  target = el;
+  if (el) {
+    observer = new ResizeObserver(layout);
+    observer.observe(el);
+  }
+  await nextTick();
+  layout();
+  nextBtn.value?.focus();
+}
+
+function finish(restore: boolean) {
+  run++;
+  unwatchTarget();
+  window.removeEventListener("resize", layout);
+  window.removeEventListener("scroll", layout, true);
+  steps.value = [];
+  spot.value = null;
+  cardPos.value = null;
+  tour.open = false;
+  emit("end", restore);
+}
+
+function move(to: number | "end" | null) {
+  if (to === null) return;
+  if (to === "end") finish(true);
+  else if (to !== index.value) void show(to);
+}
+
+const FOCUSABLE = "button:not([disabled])";
+function onKey(e: KeyboardEvent) {
+  // The tour's keys stay here: App.vue's Escape (drawers, the station panel) must not also act.
+  e.stopPropagation();
+  if (e.key === "Tab") {
+    const items = [...(card.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    if (!items.length) return;
+    const first = items[0];
+    const lastItem = items[items.length - 1];
+    const here = document.activeElement;
+    if (e.shiftKey ? here === first : here === lastItem) {
+      e.preventDefault();
+      (e.shiftKey ? lastItem : first).focus();
+    }
+    return;
+  }
+  // Enter on a button is that button's click.
+  if (e.key === "Enter" && (e.target as HTMLElement).tagName === "BUTTON") return;
+  const to = nextIndex(index.value, e.key, steps.value.length);
+  if (to !== null) {
+    e.preventDefault();
+    move(to);
+  }
+}
+
+watch(
+  () => tour.open,
+  (open) => {
+    if (!open || steps.value.length) return;
+    emit("begin");
+    steps.value = tourSteps(chat.conversations.length > 0);
+    window.addEventListener("resize", layout);
+    window.addEventListener("scroll", layout, true);
+    void show(0);
+  },
+  { immediate: true },
+);
+
+// A call, an answer or a session: the link is what the operator must see.
+watch(
+  () => linkCutsTour(modemState.value, !!session.value),
+  (cut) => {
+    if (cut && tour.open) finish(false);
+  },
+);
+
+onUnmounted(() => {
+  if (tour.open) finish(false);
+});
+
+const spotStyle = computed(() => {
+  const s = spot.value;
+  return s ? { left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` } : undefined;
+});
+const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`, top: `${cardPos.value.y}px` } : { visibility: "hidden" as const }));
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="tour.open && step" class="tour" @keydown="onKey">
+      <div v-if="spot" class="tour-spot" :style="spotStyle" aria-hidden="true"></div>
+      <div v-else class="tour-dim" aria-hidden="true"></div>
+      <section
+        ref="card"
+        :key="step.id"
+        class="tour-card card"
+        :data-step="step.id"
+        :style="cardStyle"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-title"
+        aria-describedby="tour-body"
+      >
+        <p class="tour-count small muted">{{ t("tour.count", { n: index + 1, total: steps.length }) }}</p>
+        <h2 id="tour-title">{{ t(titleKey(step.id)) }}</h2>
+        <p id="tour-body">{{ t(bodyKey(step.id)) }}</p>
+        <div class="tour-buttons">
+          <button type="button" class="quiet tour-skip" @click="finish(true)">{{ t("tour.skip") }}</button>
+          <span class="grow"></span>
+          <button type="button" class="tour-back" :disabled="index === 0" @click="move(index - 1)">{{ t("tour.back") }}</button>
+          <button ref="nextBtn" type="button" class="primary tour-next" @click="move(last ? 'end' : index + 1)">{{ t(last ? "tour.done" : "tour.next") }}</button>
+        </div>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+/* Above every drawer, menu and modal; it takes every click. */
+.tour { position: fixed; inset: 0; z-index: 200; }
+.tour-dim { position: fixed; inset: 0; background: var(--scrim); }
+/* The spotlight: the dimming is its shadow, so the control shows through the hole. */
+.tour-spot {
+  position: fixed; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 200vmax var(--scrim), 0 0 0 2px var(--accent);
+  transition: left 280ms ease, top 280ms ease, width 280ms ease, height 280ms ease;
+}
+.tour-card {
+  position: fixed; width: min(340px, calc(100vw - 32px)); display: grid; gap: var(--space);
+  padding: calc(var(--space) * 2); border-radius: 12px; background: var(--raised);
+  box-shadow: 0 12px 32px var(--shadow);
+  animation: tour-card-in 220ms ease-out;
+}
+.tour-card h2 { font-size: calc(17px * var(--font-scale)); margin: 0; }
+.tour-card p { margin: 0; }
+.tour-count { letter-spacing: 0.4px; }
+.tour-buttons { display: flex; flex-wrap: wrap; gap: var(--space); align-items: center; }
+.tour-buttons .grow { flex: 1; }
+@keyframes tour-card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot { transition: none; }
+  .tour-card { animation: none; }
+}
+</style>

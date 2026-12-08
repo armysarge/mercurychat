@@ -9,6 +9,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import { builtin } from "../builtin";
+import { startTour } from "../tourState";
 
 const { t } = useI18n();
 const version = ref("");
@@ -51,6 +52,11 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
       <button v-for="l in LINKS" :key="l" :data-link="l" @click="open(l)">{{ t(`about.link.${l}`) }}</button>
     </div>
     <p class="muted small">{{ t("about.updatesNote") }}</p>
+    <!-- The app tour (app-tour design, 8 Dec 2026): offered once, always here. -->
+    <div class="row take-tour">
+      <button type="button" class="start-tour" @click="startTour">{{ t("tour.about") }}</button>
+      <span class="muted small">{{ t("tour.aboutHint") }}</span>
+    </div>
     <h3>{{ t("about.credits") }}</h3>
     <ul class="credits small">
       <li v-for="c in CREDITS" :key="c">{{ t(`about.credit.${c}`) }}</li>
@@ -61,7 +67,8 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
 
 <style scoped>
 .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space); margin: 0; }
-.links { flex-wrap: wrap; }
+.links, .take-tour { flex-wrap: wrap; }
+.take-tour { align-items: center; }
 h3 { font-size: calc(14px * var(--font-scale)); margin: var(--space) 0 0; }
 .credits { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 </style>

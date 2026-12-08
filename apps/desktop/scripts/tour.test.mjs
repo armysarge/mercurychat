@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { OFFER_KEY, bodyKey, linkCutsTour, placeCard, shouldOffer, spotlight, titleKey, tourSteps } from "../src/tour.ts";
+import { OFFER_KEY, bodyKey, linkCutsTour, nextIndex, placeCard, shouldOffer, spotlight, titleKey, tourSteps } from "../src/tour.ts";
 
 const win = { w: 1366, h: 768 };
 const base = { offered: false, setup: false, hasStation: true, idle: true, tourOpen: false };
@@ -58,4 +58,14 @@ test("the card goes right, then left, below, above, else centre, never over the 
   assert.equal(placeCard({ x: 0, y: 0, w: 1366, h: 768 }, card, win, 12).side, "centre");
   const p = placeCard({ x: 100, y: 700, w: 80, h: 40 }, card, win, 12);
   assert.ok(p.y + card.h <= win.h && p.y >= 0, "clamped inside the window");
+});
+
+test("keys move through the steps and end it", () => {
+  assert.equal(nextIndex(0, "ArrowRight", 3), 1);
+  assert.equal(nextIndex(1, "Enter", 3), 2);
+  assert.equal(nextIndex(2, "Enter", 3), "end");
+  assert.equal(nextIndex(0, "ArrowLeft", 3), 0);
+  assert.equal(nextIndex(2, "ArrowLeft", 3), 1);
+  assert.equal(nextIndex(1, "Escape", 3), "end");
+  assert.equal(nextIndex(1, "a", 3), null);
 });
