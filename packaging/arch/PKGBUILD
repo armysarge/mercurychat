@@ -5,7 +5,7 @@
 # pkgver from it (a beta "0.5.0-beta.1" becomes 0.5.0beta.1: Arch versions
 # take no '-', and pacman sorts 0.5.0beta.1 before 0.5.0).
 pkgname=mercurychat
-pkgver=0.5.0beta.1
+pkgver=0.5.0beta.2
 pkgrel=1
 pkgdesc="Radio messaging over the Mercury HF modem, with a built-in Mercury and Hamlib"
 arch=('x86_64')

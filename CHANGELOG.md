@@ -8,11 +8,41 @@
 - We asked Mercury to identify during a link: Rhizomatica/mercury#754.
 - Not tested on the air.
 
+## Unreleased: listen before transmit
+
+- **MercuryChat waits for a clear channel before it transmits.** A call, a CQ, Beacon now, a broadcast message, a QSY suggestion and Tune now wait until the channel has been clear for 3 seconds, as Mercury's busy detector hears it (Listen before transmit in the modem settings, on by default). Before, only the automatic beacon listened, and for at most 10 seconds; everything else keyed at once, over whoever was already on the channel.
+- **While something waits,** "Waiting for a clear channel: CQ, 0:12" shows under the header with **Send now** and **Cancel**. One thing waits at a time, and it gives up after 2 minutes ("not sent: the channel stayed busy for 2 minutes"). A waiting call shows as Calling, and Tune's button reads Waiting.
+- **The automatic beacon** waits for a whole minute of clear channel, also counted from your own last transmission, so it does not land on the answers to your CQ. It never gives up.
+- **Ignore busy for 2 hours,** in the On air panel and the Beacons box, is for a channel where plain noise reads as busy. It changes only MercuryChat's waiting, not Mercury's detector, and it ends after 2 hours, when you switch station profile, when Listen before transmit is turned off, and when MercuryChat restarts. If noise reads as busy, a receive filter of 2.4 kHz or wider may help.
+- With Listen before transmit off, the channel shows **Off**.
+- Not tested on the air.
+
+## Unreleased: time between broadcasts
+
+- **One CQ, one broadcast message and one QSY suggestion a minute,** each on its own clock, so a CQ does not hold a message back. Before, nothing stopped them being sent again and again by hand.
+- **No two beacons closer than the beacon interval, Beacon now included.** Beacon now restarts the schedule: the next automatic beacon comes an interval after it.
+- **The beacon interval is 15 to 60 minutes, default 30** (it was 5 to 60, default 10). An interval of 5 or 10 minutes is raised to 15. The random spread only adds now, up to 15%, so the interval is the least time between two beacons.
+- **The buttons count down** while they wait ("Call CQ 0:42"), and a send that comes too soon is refused with the time left. One that was refused, cancelled or never transmitted does not count.
+- Calls and Tune are not limited. The times start again from nothing when MercuryChat restarts.
+- Not tested on the air.
+
+## Unreleased: Mercury recovery and callsigns
+
+- **A command Mercury never answers** no longer leaves the modem refusing calls, CQs and Tune until the connection happens to close: MercuryChat connects to Mercury again at once. A hang-up that could not get through (Disconnect or Abort during a session) now ends the link on both sides, instead of doing nothing.
+- **A mode change sent during a session,** which Mercury turns down, no longer makes MercuryChat refuse every later command.
+- **Callsigns with a `/`:** Mercury cannot place a call or send a CQ with one (a callsign there is A–Z, 0–9 and `-`, at most 14 characters, or 15 for a CQ). The call or CQ now fails saying why, and the setup forms warn while you type.
+- **A CQ that timed out** is reported as possibly sent, not as refused.
+- **Smaller fixes:** the activity log no longer says PENDING means "a transmission is queued"; a received file named like a Windows device (`COM¹`, `CONIN$`) gets a `_` in front, as `CON` already did.
+
 ## Unreleased: frequency suggestions
 
 - **The starting frequencies keep clear of the busy digital spots.** They no longer sit on the dial frequencies WSJT-X uses for FT8, FT4, JT65, JT9 and WSPR, or on the FT8 DXpedition spot on 20 m: 40 m (regions 1 and 3) moved to 7.042, 20 m to 14.085, 15 m to 21.085 and 12 m to 24.928. **17 m has no suggestion**, because its digital segment is full of those spots. They are still drafts from the IARU band plans, not official, and still editable. The "(suggested)" in their names and the "suggested" badge are gone. A list you already have keeps its old entries; delete them and use Restore suggested to get the new ones.
 
-## Unreleased: encryption
+## 0.5.0-beta.1 — 6 December 2026 (the first published beta)
+
+Its release notes were these sections.
+
+### encryption
 
 - **Chats and files can be encrypted**, by the Mercury modem itself, between two stations that hold each other's public key. It is off unless you turn it on. In most countries amateur radio rules forbid encrypting what you transmit: MercuryChat says so, asks you to acknowledge it, and lawful use is your responsibility.
 - **Settings → Encryption:** make a key for your station, save the public half as `<CALLSIGN>.pub` and give it to the other operator; add theirs and compare the fingerprint with them. The trusted list is shared by all your station profiles.
@@ -21,23 +51,23 @@
 - **Your own Mercury** needs to be 1.9.27 or newer: an older one is no longer asked to answer or place calls. Its keys are set up in its own settings, not yet in MercuryChat.
 - The passphrase key of earlier builds is gone, and what it stored is deleted.
 
-## Unreleased: Mercury 1.9.27
+### Mercury 1.9.27
 
 - **The built-in modem is Mercury 1.9.27.** It connects only to Mercury 1.9.27: **a station running 1.9.26 or older cannot connect**, in either direction, so the stations you talk to need 1.9.27 too. Broadcasts, beacons and CQ lists are not affected by that.
 - **Map:** lines join your station to each pin, solid for stations you have worked and dashed for stations you have only heard.
 
-## Unreleased: writing messages
+### writing messages
 
 - **Spell check:** the message box underlines misspelled words in the app’s language, using the computer’s own dictionary (Settings → Appearance → Writing messages; on by default; nothing is sent anywhere).
 - **Emoji:** a picker beside the message box inserts at the cursor. An emoji costs 4 or more bytes, which the byte counter shows.
 - **Delivered sound:** a short chime when the other station acknowledges your message (Settings → Notifications → Sound; on by default).
 
-## Unreleased: map and PSK Reporter
+### map and PSK Reporter
 
 - **Map:** a new page shows the stations you have heard and contacted as pins with their callsigns, on a world outline drawn in your theme's colours, with the Maidenhead grid (fields far out, squares when you zoom in). A pin is placed at the centre of the locator the station gave; your own station is shown too. Pick a day (it starts on today, UTC) and show that day, or 7 or 30 days up to it. The outline is built in, so the map works with no internet and fetches nothing. Stations that gave no locator are listed under the map.
 - **PSK Reporter (on by default):** MercuryChat reports the stations it hears to PSK Reporter (pskreporter.info), a public map of who hears whom: each callsign with its locator, frequency, signal strength and time, plus your own callsign and locator, at most once every 5 minutes. It needs your grid locator and a frequency read from your radio; the simulator is never reported. **This is the one thing MercuryChat sends over the internet by itself.** The setup guide's Station step says so and has the switch; Settings → Station has it too, with the state of the last report.
 
-## Unreleased: first-run fixes
+### first-run fixes
 
 - **Operate:** Broadcast and Beacons are greyed out, with the reason, when Mercury is not connected (Call CQ already was). The beacon box is gone from the Session panel; beacons are set under Settings → Beacons and from the Beacons button.
 - **A radio that is off** is no longer reported as a "modem fault": the message now says the radio did not answer and asks whether it is switched on and connected. Error banners for a station that could not start have a **Retry** button.
@@ -47,7 +77,7 @@
 - **Spectrum and waterfall** show empty panels with the reason when Mercury's spectrum link is down.
 - **Start-up:** the splash window is painted in the theme's colour before the page loads, instead of a white block.
 
-## Unreleased: pre-beta audit fixes
+### pre-beta audit fixes
 
 - **Web pages can no longer drive the modem or MercuryChat's own radio control.** A page open in your browser could send a request to port 4532 (the radio), 8100 or 8300 (Mercury) on your PC, and the lines inside it were run as commands: it could retune or key the radio. The built-in radio (CAT) control and the bundled Mercury now close such a connection before anything runs. **Hamlib's `rigctld` (the bundled one, and your own) does not yet turn such requests away.** Hamlib has been told, and MercuryChat will take their fix when it is released. Until then, if you control your radio through `rigctld`, close web pages you do not trust while you transmit, or use the built-in radio control, which is protected. The same applies to your own Mercury ("existing modem"): our protection covers only the Mercury we ship. Checked against Mercury with Chrome and Edge on Windows; Firefox was not tested.
 - **Linux:** the data folder (chats, log, the station's email address) is now readable only by you, also when it already existed.
@@ -58,7 +88,7 @@
 - **GitHub builds** have read-only access and run actions pinned to exact commits.
 - Still open: two moderate `npm audit` warnings in a development tool.
 
-## Unreleased: latest broadcasts
+### latest broadcasts
 
 - **Latest broadcasts on Operate:** the idle screen lists the last 10 general broadcasts heard, with callsign, date and time (UTC), S/N and the start of the message. A row opens the full details. CQ calls and beacons stay in the Heard list. The Broadcasts page shows the same list as its "Heard" column.
 - **The Broadcast button now sends a general broadcast**, `YOURCALL: message`, instead of a beacon. **Older copies of MercuryChat do not show these messages**: they log them as another program's broadcast. Other programs that send or read `CALL: message` text interoperate. The message is still up to 40 bytes, and less where the listen mode carries less with your callsign. A station whose callsign has no letter and digit cannot use it.
