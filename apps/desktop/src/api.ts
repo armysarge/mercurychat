@@ -208,6 +208,9 @@ export class Mirror {
       case "ignoreBusy":
         v.snapshot.ignoreBusyUntilUtc = ev.untilUtc;
         break;
+      case "broadcastGaps":
+        v.snapshot.broadcastGaps = ev.gaps;
+        break;
       case "telemetry":
         v.snapshot.telemetry = ev.telemetry;
         break;

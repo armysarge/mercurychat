@@ -582,6 +582,12 @@
     "ignoring": "Busy ignored, {left} left",
     "stopIgnoring": "Stop ignoring"
   },
+  "gap": {
+    "cq": "One CQ a minute. The next can go in {time}.",
+    "beacon": "One beacon every {n} minutes. The next can go in {time}.",
+    "message": "One broadcast message a minute. The next can go in {time}.",
+    "qsy": "One QSY suggestion a minute. The next can go in {time}."
+  },
   "telemetry": {
     "title": "Telemetry",
     "linkLabel": "Telemetry link",
@@ -664,7 +670,8 @@
     "nextQsy": "Next QSY {time} UTC: {name}",
     "chooseSoundCard": "Choose a sound card",
     "startingMercury": "Starting Mercury…",
-    "mercuryStopped": "Mercury stopped: {reason}"
+    "mercuryStopped": "Mercury stopped: {reason}",
+    "gapLabel": "{label} {time}"
   },
   "qso": {
     "title": "QSO record",

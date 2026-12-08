@@ -16,7 +16,8 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
 import {
-  activeProfile, app, discovery, discoveryError, inSession, modemState, selectProfile, sendBeaconNow, sendCq, snapshot, txWait,
+  activeProfile, app, discovery, discoveryError, gapLeftFor, gapTitle, inSession, modemState, selectProfile, sendBeaconNow, sendCq,
+  snapshot, txWait,
 } from "../store";
 import type { FrequencyEntry } from "../bindings/FrequencyEntry";
 import { stripOpen } from "../stripState";
@@ -26,6 +27,7 @@ import {
 import { countdown } from "./countdown";
 import type { WaitKind } from "../bindings/WaitKind";
 import WaitNotice from "./WaitNotice.vue";
+import GapTime from "./GapTime.vue";
 import FreqDigits from "./FreqDigits.vue";
 import Popover from "./Popover.vue";
 import RigPopover from "./RigPopover.vue";
@@ -192,8 +194,9 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 
       <div class="group actions">
         <div class="buttons">
-          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait" :title="t('strip.idleOnly')" @click="sendCq">{{ t("strip.cq") }}</button>
-          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait" :title="t('strip.idleOnly')" @click="sendBeaconNow">{{ t("strip.beaconNow") }}</button>
+          <!-- While a gap runs its time takes the label's place: a longer button would push Tune off the row at 768 px (send gaps). -->
+          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
+          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
           <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
           <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
           <span v-if="next" class="mono small next-beacon">{{ t("strip.nextBeacon", { time: next }) }}</span>
@@ -276,6 +279,9 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 .tag { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); line-height: 1.5; white-space: nowrap; }
 .profile-switch { max-width: 140px; padding: 0 4px; height: 24px; }
 .buttons { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* A gap's time over the label (GapTime cover): the button keeps its width. */
+.cq, .beacon-now { position: relative; }
+.covered { visibility: hidden; }
 .next-beacon { margin-left: 6px; white-space: nowrap; }
 .status { display: flex; gap: 12px; min-width: 0; height: 1.3em; }
 .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

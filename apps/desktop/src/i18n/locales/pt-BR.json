@@ -583,6 +583,12 @@
     "ignoring": "Ocupado ignorado, faltam {left}",
     "stopIgnoring": "Parar de ignorar"
   },
+  "gap": {
+    "cq": "Um CQ por minuto. O próximo pode sair em {time}.",
+    "beacon": "Um beacon a cada {n} minutos. O próximo pode sair em {time}.",
+    "message": "Uma mensagem de transmissão por minuto. A próxima pode sair em {time}.",
+    "qsy": "Uma sugestão de QSY por minuto. A próxima pode sair em {time}."
+  },
   "telemetry": {
     "title": "Telemetria",
     "linkLabel": "Link de telemetria",
@@ -665,7 +671,8 @@
     "nextQsy": "Próximo QSY {time} UTC: {name}",
     "chooseSoundCard": "Escolha uma placa de som",
     "startingMercury": "Iniciando o Mercury…",
-    "mercuryStopped": "O Mercury parou: {reason}"
+    "mercuryStopped": "O Mercury parou: {reason}",
+    "gapLabel": "{label} {time}"
   },
   "qso": {
     "title": "Registro do QSO",

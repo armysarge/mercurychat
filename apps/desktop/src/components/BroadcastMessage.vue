@@ -11,7 +11,8 @@ const text = ref("");
 // and by the station home's Broadcast card.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discovery, discoveryError, modemState, sendBroadcastMessage, txWait } from "../store";
+import { activeProfile, discovery, discoveryError, gapLeftFor, gapTitle, modemState, sendBroadcastMessage, txWait } from "../store";
+import GapTime from "./GapTime.vue";
 import InClear from "./InClear.vue";
 
 const emit = defineEmits<{ sent: [] }>();
@@ -20,8 +21,11 @@ const MAX = 40;
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
 const usable = computed(() => !!activeProfile.value && idle.value);
 const bytes = computed(() => new TextEncoder().encode(text.value.trim()).length);
-// One send at a time: not while another waits for a clear channel (wait-for-clear design).
-const canSend = computed(() => usable.value && !discovery.onAir && !txWait.value && bytes.value > 0 && bytes.value <= MAX);
+// One send at a time: not while another waits for a clear channel (wait-for-clear design),
+// and one message a minute (send gaps).
+const canSend = computed(
+  () => usable.value && !discovery.onAir && !txWait.value && !gapLeftFor("message") && bytes.value > 0 && bytes.value <= MAX,
+);
 /** What became of the latest message: "transmitted", never "delivered" (DSC-02). */
 const outcome = computed(() => {
   const o = discovery.outcome.message;
@@ -50,7 +54,7 @@ async function send() {
     <InClear />
     <div class="send-row">
       <span :class="['small', bytes > MAX ? 'err' : 'muted']">{{ t("broadcast.bytes", { n: bytes, max: MAX }) }}</span>
-      <button type="submit" class="primary broadcast-send" :disabled="!canSend">{{ t("broadcast.send") }}</button>
+      <button type="submit" class="primary broadcast-send" :disabled="!canSend" :title="gapTitle('message') || undefined">{{ t("broadcast.send") }}<GapTime kind="message" /></button>
     </div>
     <p v-if="discoveryError.message" class="err small" role="alert">{{ discoveryError.message }}</p>
     <p v-else-if="outcome" class="muted small broadcast-outcome" role="status">{{ outcome }}</p>

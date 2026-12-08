@@ -9,7 +9,10 @@ import { useI18n } from "vue-i18n";
 import InClear from "../components/InClear.vue";
 import LatestBroadcasts from "../components/LatestBroadcasts.vue";
 import { sentBroadcasts, type SentBroadcast } from "../broadcastList";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendBroadcastMessage, sendCq, txWait } from "../store";
+import GapTime from "../components/GapTime.vue";
+import {
+  activeProfile, discovery, discoveryError, gapLeftFor, gapTitle, modemState, sendBeaconNow, sendBroadcastMessage, sendCq, txWait,
+} from "../store";
 
 const { t } = useI18n();
 
@@ -46,10 +49,10 @@ const hm = (utc: string) => utc.slice(11, 16);
             <span v-if="s.text" class="text">{{ s.text }}</span>
             <button
               class="quiet small resend"
-              :disabled="!canSend"
-              :title="canSend ? t('broadcasts.resendTitle') : t('strip.idleOnly')"
+              :disabled="!canSend || !!gapLeftFor(s.kind)"
+              :title="gapTitle(s.kind) || (canSend ? t('broadcasts.resendTitle') : t('strip.idleOnly'))"
               @click="resend(s)"
-            >{{ t("broadcasts.resend") }}</button>
+            >{{ t("broadcasts.resend") }}<GapTime :kind="s.kind" /></button>
           </li>
         </ul>
         <p v-if="resendError" class="warn small resend-error" role="alert">{{ resendError }}</p>

@@ -8,6 +8,7 @@ use super::broadcast::{BroadcastKind, BroadcastOutcome};
 use super::channel::TxWaitView;
 use super::chat::ChatMessage;
 use super::discovery::{ActivityEntry, HeardBroadcast, HeardStation};
+use super::gaps::BroadcastGaps;
 use super::info::{PeerSnr, PeerStation};
 use super::logbook::Qso;
 use super::qsy::QsyView;
@@ -161,6 +162,11 @@ pub enum AppEvent {
     /// Ignore busy started (until then, UTC) or ended (`null`).
     IgnoreBusy {
         until_utc: Option<String>,
+    },
+    /// When a kind of broadcast may go again changed: a send, the beacon
+    /// interval, a profile switch (send gaps, 7 Dec 2026).
+    BroadcastGaps {
+        gaps: BroadcastGaps,
     },
     /// The telemetry view changed (OBS-01); at most 2 a second, and the
     /// snapshot always has the latest.

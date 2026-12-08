@@ -114,10 +114,15 @@ pub fn span(d: Duration) -> String {
     format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
 }
 
+/// A moment as the UTC text the snapshot carries.
+pub(crate) fn utc_text(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
 /// `d` from now, as the UTC text the snapshot carries.
 pub(crate) fn utc_in(d: Duration) -> String {
     let ahead = chrono::Duration::from_std(d).unwrap_or_default();
-    (chrono::Utc::now() + ahead).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    utc_text(chrono::Utc::now() + ahead)
 }
 
 /// The channel, and when what waits for it may go.

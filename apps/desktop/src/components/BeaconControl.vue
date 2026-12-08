@@ -20,7 +20,8 @@ const props = defineProps<{ now: number; bare?: boolean }>();
 const headId = useId();
 const beacon = computed(() => snapshot.value?.beacon ?? null);
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
-const INTERVALS = [5, 10, 15, 20, 30, 45, 60];
+/** 15 to 60 minutes (send gaps, 7 Dec 2026): the core refuses anything else. */
+const INTERVALS = [15, 20, 30, 45, 60];
 const next = computed(() => (beacon.value?.active && beacon.value.nextDueUtc ? countdown(beacon.value.nextDueUtc, props.now) : null));
 const channelKey = computed(() => `beacon.channel.${beacon.value?.channel.type ?? "unknown"}`);
 const hasGrid = computed(() => !!activeProfile.value?.grid);

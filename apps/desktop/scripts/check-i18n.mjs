@@ -318,6 +318,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "onAir.channel.": () => taggedOf("ChannelState.ts"),
     // Waiting for a clear channel (wait-for-clear design): what waits, from the contract.
     "wait.what.": () => unionOf("WaitKind.ts"),
+    // The gap between broadcasts of a kind (send gaps): each kind, from the contract.
+    "gap.": () => unionOf("BroadcastKind.ts"),
     // App sounds (owner, 1 Dec).
     "sounds.kind.": () => constOf("chimes.ts", "CHIME_KINDS"),
     "sounds.result.": () => constOf("components/SoundSettings.vue", "RESULTS"),
