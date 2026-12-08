@@ -189,6 +189,8 @@ const results = [];
 try {
   // A new install opens the setup wizard; this leaves it for the plain setup screen.
   const s = await firstUse(port, "Use simulator", 90000);
+  // No shot shows the app tour's one-time offer (app-tour design).
+  await s.eval("localStorage.setItem('mc.tourOffered', '1')");
   await s.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   for (const step of ["station"]) {
     await STEPS[step](s);

@@ -56,6 +56,8 @@ node --test apps/desktop/scripts/onAirLog.test.mjs
 node --test apps/desktop/scripts/channelWait.test.mjs
 # The station ID notice during a link: when it shows, and its clock (stationId.ts).
 node --test apps/desktop/scripts/stationId.test.mjs
+# The app tour: its steps, when it is offered, what ends it, and where its spotlight and card go (tour.ts).
+node --test apps/desktop/scripts/tour.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs

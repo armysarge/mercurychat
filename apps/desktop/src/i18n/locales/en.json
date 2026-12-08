@@ -1761,5 +1761,87 @@
     "open": "Insert an emoji",
     "title": "Emoji",
     "airtime": "An emoji costs 4 or more bytes of the message, so it takes more airtime than a letter."
+  },
+  "tour": {
+    "offer": {
+      "text": "New to MercuryChat? A quick tour shows where everything is.",
+      "aria": "Tour offer",
+      "start": "Take the tour",
+      "later": "Not now"
+    },
+    "count": "Step {n} of {total}",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "skip": "Skip tour",
+    "about": "Take the tour",
+    "aboutBusy": "Not during a call or a link: the tour would cover Disconnect.",
+    "aboutHint": "A quick look at where everything is in MercuryChat.",
+    "step": {
+      "welcome": {
+        "title": "A quick tour",
+        "body": "This shows where the main controls are. Nothing is sent while the tour runs: it only points."
+      },
+      "station": {
+        "title": "Your station",
+        "body": "Your callsign and the radio’s frequency. Click here to open the station panel."
+      },
+      "frequency": {
+        "title": "Changing frequency",
+        "body": "With your rig connected, point at a digit and turn the wheel or press ↑ ↓, or type a frequency. The band and the frequency list are beside it."
+      },
+      "answering": {
+        "title": "Answering calls",
+        "body": "While this is off, MercuryChat answers stations that call you. Turn on Receive only to listen without transmitting."
+      },
+      "cq": {
+        "title": "Call CQ",
+        "body": "Sends a CQ: an invitation for any station listening to call you."
+      },
+      "beacons": {
+        "title": "Beacons",
+        "body": "Turn on periodic beacons so other stations know you are there, or send one now."
+      },
+      "broadcast": {
+        "title": "Broadcast",
+        "body": "Sends a short message to every station listening, with no link."
+      },
+      "onAir": {
+        "title": "On air",
+        "body": "Everything this station sent and heard this run: CQs, beacons, broadcasts, chats and station IDs, each with its time, mode and result. The row above shows what is happening now. All, Sent and Heard filter the list; Pause holds it still while you read."
+      },
+      "heard": {
+        "title": "Stations heard",
+        "body": "Stations heard on the air. Pick one to open a chat with it."
+      },
+      "call": {
+        "title": "Call and Disconnect",
+        "body": "Call starts a link with this station. Disconnect ends it."
+      },
+      "compose": {
+        "title": "Sending messages",
+        "body": "Type your message here and send it. Each message shows when it was delivered."
+      },
+      "startChat": {
+        "title": "Starting a chat",
+        "body": "Pick a station here, press Call, then type your message below."
+      },
+      "chats": {
+        "title": "Your chats",
+        "body": "Every conversation you have had. Pick one to switch to it."
+      },
+      "map": {
+        "title": "Map",
+        "body": "Shows your station and the stations you have heard or worked."
+      },
+      "more": {
+        "title": "Everything else",
+        "body": "Files, Broadcasts, Logbook and Settings are here. Take the tour again any time from Settings → About."
+      },
+      "done": {
+        "title": "That’s it",
+        "body": "You are ready to go on the air. 73!"
+      }
+    }
   }
 }

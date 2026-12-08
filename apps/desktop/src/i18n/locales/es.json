@@ -1762,5 +1762,87 @@
     "open": "Insertar un emoji",
     "title": "Emojis",
     "airtime": "Un emoji ocupa 4 o más bytes del mensaje, así que usa más tiempo de aire que una letra."
+  },
+  "tour": {
+    "offer": {
+      "text": "¿Es tu primera vez en MercuryChat? Un recorrido rápido muestra dónde está todo.",
+      "aria": "Oferta de recorrido",
+      "start": "Hacer el recorrido",
+      "later": "Ahora no"
+    },
+    "count": "Paso {n} de {total}",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "done": "Listo",
+    "skip": "Saltar recorrido",
+    "about": "Hacer el recorrido",
+    "aboutBusy": "No durante una llamada o un enlace: el recorrido taparía Desconectar.",
+    "aboutHint": "Un vistazo rápido a dónde está todo en MercuryChat.",
+    "step": {
+      "welcome": {
+        "title": "Un recorrido rápido",
+        "body": "Muestra dónde están los controles principales. No se envía nada durante el recorrido: solo señala."
+      },
+      "station": {
+        "title": "Tu estación",
+        "body": "Tu indicativo y la frecuencia de la radio. Haz clic aquí para abrir el panel de la estación."
+      },
+      "frequency": {
+        "title": "Cambiar de frecuencia",
+        "body": "Con tu equipo conectado, apunta a un dígito y gira la rueda o pulsa ↑ ↓, o escribe una frecuencia. La banda y la lista de frecuencias están al lado."
+      },
+      "answering": {
+        "title": "Responde llamadas",
+        "body": "Mientras esto está apagado, MercuryChat responde a las estaciones que te llaman. Activa Solo recepción para escuchar sin transmitir."
+      },
+      "cq": {
+        "title": "Llamar CQ",
+        "body": "Envía un CQ: una invitación a cualquier estación que escuche para que te llame."
+      },
+      "beacons": {
+        "title": "Balizas",
+        "body": "Activa las balizas periódicas para que otras estaciones sepan que estás ahí, o envía una ahora."
+      },
+      "broadcast": {
+        "title": "Difusión",
+        "body": "Envía un mensaje corto a todas las estaciones que escuchan, sin enlace."
+      },
+      "onAir": {
+        "title": "En el aire",
+        "body": "Todo lo que esta estación envió y oyó en esta sesión: CQ, balizas, difusiones, chats e identificaciones, cada uno con su hora, modo y resultado. La fila de arriba muestra lo que pasa ahora. Todo, Enviado y Oído filtran la lista; Pausar la detiene mientras lees."
+      },
+      "heard": {
+        "title": "Estaciones escuchadas",
+        "body": "Estaciones escuchadas en el aire. Elige una para abrir un chat con ella."
+      },
+      "call": {
+        "title": "Llamar y Desconectar",
+        "body": "Llamar inicia un enlace con esta estación. Desconectar lo termina."
+      },
+      "compose": {
+        "title": "Enviar mensajes",
+        "body": "Escribe tu mensaje aquí y envíalo. Cada mensaje muestra cuándo se entregó."
+      },
+      "startChat": {
+        "title": "Empezar un chat",
+        "body": "Elige una estación aquí, pulsa Llamar y luego escribe tu mensaje abajo."
+      },
+      "chats": {
+        "title": "Tus chats",
+        "body": "Todas tus conversaciones. Elige una para cambiar a ella."
+      },
+      "map": {
+        "title": "Mapa",
+        "body": "Muestra tu estación y las estaciones que has oído o trabajado."
+      },
+      "more": {
+        "title": "Todo lo demás",
+        "body": "Archivos, Difusiones, Libro de guardia y Ajustes están aquí. Repite el recorrido cuando quieras desde Ajustes → Acerca de."
+      },
+      "done": {
+        "title": "Eso es todo",
+        "body": "Ya puedes salir al aire. ¡73!"
+      }
+    }
   }
 }

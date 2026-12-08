@@ -1,5 +1,12 @@
 # Planning changes
 
+## Unreleased: app tour
+
+- **A quick tour of the main controls:** your station and frequency, Answering calls, Call CQ, Beacons, Broadcast, the On air list, the Heard list, calling and sending messages, Chats, the map and the rest of the menu. A spotlight moves from control to control with a line or two about each, and Back, Next and Skip tour (or the arrow keys and Escape).
+- **Offered once** when your station is set up and idle: after first setup, or after updating for a station you already have. It's always under **Settings → About → Take the tour**.
+- **Nothing is sent during the tour:** it only points, and the controls behind it can't be pressed. If a call starts, the tour closes and shows the call. Otherwise it puts you back where you were when it ends.
+- In English, Spanish, French and Brazilian Portuguese. With reduced motion set in your system, the spotlight jumps instead of gliding.
+
 ## Unreleased: station ID
 
 - **When a link ends, MercuryChat sends your callsign** as a short broadcast, `DE <yourcall>`, that any Mercury station can read, even with encryption on. The station that hung up goes first, the other about 10 seconds later. It waits for a clear channel like everything else, and gives up after 2 minutes; the activity log says so if it does.
