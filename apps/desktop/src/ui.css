@@ -114,6 +114,8 @@ label:has(> .switch) { display: flex; flex-direction: row; align-items: center; 
 .badge.cq { color: var(--badge-cq); }
 .badge.beacon { color: var(--badge-beacon); }
 .badge.session { color: var(--badge-session); }
+/* Heard by its ID after a link (station ID): the link's colour. */
+.badge.id { color: var(--badge-session); }
 
 /* Visually hidden but read by screen readers (live regions). */
 .sr-only {
