@@ -14,6 +14,7 @@ import type { SessionInfo } from "./SessionInfo";
 import type { StationProfile } from "./StationProfile";
 import type { TelemetryView } from "./TelemetryView";
 import type { TuneView } from "./TuneView";
+import type { TxWaitView } from "./TxWaitView";
 
 export type AppSnapshot = { seq: number, generation: number, modem: ModemState, 
 /**
@@ -74,9 +75,20 @@ finaliseOnDisconnect: boolean,
 adifMode: string, 
 /**
  * Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
- * default): the channel reads Clear or Busy, and Mercury waits for clear.
+ * default): Mercury reports the channel Clear or Busy; MercuryChat waits
+ * for clear before it transmits.
  */
 busyDetect: boolean, 
+/**
+ * The transmission waiting for a clear channel, if any: it goes once the
+ * channel has been clear a moment, or by Send now, and gives up after
+ * two minutes.
+ */
+txWait: TxWaitView | null, 
+/**
+ * Busy is ignored until then (UTC), while Ignore busy is on.
+ */
+ignoreBusyUntilUtc: string | null, 
 /**
  * The interface language the operator chose: `system`, `en`, `es`,
  * `pt-BR` or `fr` (default `system`). The UI maps `system` itself.

@@ -7,6 +7,7 @@ mod broadcast;
 mod broadcast_text;
 pub mod builtin;
 pub mod catradios;
+mod channel;
 mod chat;
 mod contract;
 pub mod diagnostics;
@@ -35,12 +36,13 @@ mod wizard;
 pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
 pub use beacon::{
-    beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus,
-    ChannelState, Tick, BUSY_HOLD, DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
+    beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
+    DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
 };
 pub use broadcast::{
     broadcast_gate, BroadcastKind, BroadcastOutcome, GateRefusal, NotConfirmedReason, TRANSMIT_WINDOW,
 };
+pub use channel::{span, ChannelState, ChannelWatch, TxWaitView, WaitKind, WaitTiming};
 pub use chat::{ChatMessage, Conversation, MAX_TEXT_BYTES, QUEUE_BYTES, QUEUE_MESSAGES};
 pub use contract::{AppCommand, AppError, AppSnapshot, BuiltInView, CommandOk};
 pub use discovery::{ActivityEntry, DiscoveryStats, HeardBroadcast, HeardSource, HeardStation, Reading};

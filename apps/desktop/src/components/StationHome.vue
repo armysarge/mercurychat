@@ -10,7 +10,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, snapshot } from "../store";
+import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, snapshot, txWait } from "../store";
 import BeaconControl from "./BeaconControl.vue";
 import BroadcastMessage from "./BroadcastMessage.vue";
 import { countdown } from "./countdown";
@@ -29,7 +29,8 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
 const encrypting = computed(() => snapshot.value?.encryption.on ?? false);
 /** Mercury is not connected (not started, failed, or being reconnected): nothing can go on the air. */
 const modemDown = computed(() => ["unavailable", "attaching", "faulted", "recovering"].includes(modemState.value));
-const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
+// One send at a time: not while another waits for a clear channel (wait-for-clear design).
+const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir && !txWait.value);
 
 /** Which settings box is open. */
 const box = ref<"broadcast" | "beacons" | null>(null);
@@ -160,7 +161,7 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 .fact dd { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .channel.clear dd { color: var(--success); }
 .channel.busy dd { color: var(--warning); }
-.channel.unknown dd { color: var(--text-2); }
+.channel.unknown dd, .channel.off dd { color: var(--text-2); }
 
 .beacon-now { justify-self: start; }
 @media (max-width: 1100px) {

@@ -7,7 +7,7 @@ mod common;
 use mc_core::app::qsy::{QsyView, QsyWindows};
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
-    FrequencyEntry, ModemState, RigConfig, RigLinkView, RigPttView,
+    FrequencyEntry, ModemState, RigConfig, RigLinkView, RigPttView, WaitKind, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_core::station::{Station, StationConfig};
@@ -123,6 +123,9 @@ async fn app_with(
         sim_root: Some(root.join(call)),
         stations_root: Some(root.join(call).join("stations")),
         qsy_windows: Some(windows()),
+        // Sends right after the attach go at once: waiting for a clear
+        // channel is tests/wait.rs's subject.
+        wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
         ..AppOptions::default()
     };
     let h = spawn_app(Store::open_in_memory().unwrap(), opts);
@@ -222,6 +225,24 @@ async fn qsy_end_to_end() {
     // Well past both windows: nobody went back.
     tokio::time::sleep(windows().recall + windows().grace + Duration::from_secs(1)).await;
     assert_eq!((t.ra.freq(), t.rb.as_ref().unwrap().freq()), (NEW_HZ, NEW_HZ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_recall_after_a_qsy_waits_for_a_clear_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = two(dir.path(), 0, true).await;
+    let first = connect(&t.a, &t.b).await;
+    t.net.send_control(0, "BUSY ON"); // A hears the new frequency busy
+    propose_and_accept(&t.a, &t.b).await;
+    wait_freq(&t.ra, NEW_HZ, 10, "A retuned").await;
+    let s =
+        t.a.wait(25, "the re-call waiting", |s| s.tx_wait.as_ref().is_some_and(|w| w.peer.as_deref() == Some(B))).await;
+    assert_eq!(s.tx_wait.unwrap().what, WaitKind::Call);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let s = t.a.snap().await;
+    assert!(!s.session.as_ref().is_some_and(|x| x.session_id != first), "no new session while busy");
+    t.net.send_control(0, "BUSY OFF");
+    t.a.wait(25, "the re-call once clear", |s| s.session.as_ref().is_some_and(|x| x.session_id != first)).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

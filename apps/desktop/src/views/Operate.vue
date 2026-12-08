@@ -14,8 +14,9 @@ import { openFrom } from "../stationMenu";
 import SessionPanel from "../components/SessionPanel.vue";
 import StationHome from "../components/StationHome.vue";
 import Transcript from "../components/Transcript.vue";
+import WaitNotice from "../components/WaitNotice.vue";
 import {
-  abort, app, cancelCall, canAbort, canCall, chat, disconnect, inSession, linkPeer, modemState, placeCall, session,
+  abort, app, cancelCall, canAbort, canCall, chat, disconnect, inSession, linkPeer, modemState, placeCall, session, txWait,
 } from "../store";
 
 const { t } = useI18n();
@@ -50,6 +51,8 @@ const STEP_LABEL = {
   negotiating: "operate.steps.negotiating",
   connected: "operate.steps.connected",
 } as const;
+/** The call is waiting for a clear channel (wait-for-clear design): its Calling step says so. */
+const callWaiting = computed(() => txWait.value?.what === "call");
 const reached = (step: string) => progress.value !== null && STEPS.indexOf(step as never) <= STEPS.indexOf(progress.value as never);
 
 /** A link is up with the open conversation's station. */
@@ -93,7 +96,9 @@ const subtitle = computed(() => {
       </div>
       <ol v-if="progress" class="progress small" :aria-label="t('operate.progressAria')">
         <li v-for="s in STEPS" :key="s" :class="{ done: reached(s), now: s === progress }">
-          {{ t(STEP_LABEL[s]) }}
+          <!-- Waiting for a clear channel, with Send now; Cancel is the header's. -->
+          <WaitNotice v-if="s === 'calling' && callWaiting" :kinds="['call']" :cancel="false" />
+          <template v-else>{{ t(STEP_LABEL[s]) }}</template>
         </li>
       </ol>
       <p v-if="session && session.peer !== chat.open && chat.open" class="other small">

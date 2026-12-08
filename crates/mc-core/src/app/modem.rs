@@ -938,6 +938,8 @@ async fn simulator(
     r.send(ReportKind::ListenMode(sim.station.listen_mode())).await;
     r.state(ModemState::Ready, Some("simulator".into())).await;
     forwarders.observe(&mut sim.station, &r);
+    // `MC_SIM_BUSY=1`: the channel reads busy from a moment after Ready.
+    sim.hold_channel_busy();
     if on_air {
         sim.start_peer_broadcasts();
     }

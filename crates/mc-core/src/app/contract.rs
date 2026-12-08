@@ -4,6 +4,7 @@
 
 use super::audio::AudioSettingsView;
 use super::beacon::{BeaconContentView, BeaconStatus};
+use super::channel::TxWaitView;
 use super::chat::{ChatMessage, Conversation};
 use super::diagnostics::DiagEntryView;
 use super::discovery::{ActivityEntry, DiscoveryStats, HeardBroadcast, HeardStation};
@@ -70,7 +71,7 @@ pub struct AppSnapshot {
     pub listening: bool,
     /// Periodic beacons (DSC-03): the stored preference is shown, never
     /// applied by itself; `active` is for this run only.
-    pub beacon: BeaconStatus,
+    pub beacon: Box<BeaconStatus>,
     /// The MCH/1 session in progress, once negotiated.
     pub session: Option<SessionInfo>,
     /// Broadcast traffic that was not a station, since the app started.
@@ -85,8 +86,15 @@ pub struct AppSnapshot {
     /// The MODE an ADIF export writes (default DYNAMIC).
     pub adif_mode: String,
     /// Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
-    /// default): the channel reads Clear or Busy, and Mercury waits for clear.
+    /// default): Mercury reports the channel Clear or Busy; MercuryChat waits
+    /// for clear before it transmits.
     pub busy_detect: bool,
+    /// The transmission waiting for a clear channel, if any: it goes once the
+    /// channel has been clear a moment, or by Send now, and gives up after
+    /// two minutes.
+    pub tx_wait: Option<Box<TxWaitView>>,
+    /// Busy is ignored until then (UTC), while Ignore busy is on.
+    pub ignore_busy_until_utc: Option<String>,
     /// The interface language the operator chose: `system`, `en`, `es`,
     /// `pt-BR` or `fr` (default `system`). The UI maps `system` itself.
     pub ui_language: String,
@@ -176,7 +184,8 @@ pub enum AppCommand {
     /// The activity log, oldest first (the last 500 lines).
     Activity,
     /// Call CQ once (Mercury's CQFRAME), only while the modem is idle
-    /// (DSC-02). A refused CQ is never queued for later.
+    /// (DSC-02); with the channel busy it waits for clear (`txWait`). A
+    /// refused CQ is never queued for later.
     SendCq,
     /// Arm or disarm periodic beacons for this run, and remember the choice
     /// on the active profile. Arming needs an idle modem; a stored
@@ -197,6 +206,10 @@ pub enum AppCommand {
     SendBroadcastMessage {
         text: String,
     },
+    /// Send what waits for a clear channel now, with the channel busy.
+    SendNow,
+    /// Drop what waits for a clear channel: it is not sent, now or later.
+    CancelWait,
     /// Whether beacons carry the profile's locator (default yes), kept per
     /// profile. An MCB/1 beacon has only callsign, locator and capabilities.
     SetBeaconContent {
@@ -253,6 +266,14 @@ pub enum AppCommand {
     },
     /// Turn Mercury's busy detector on or off: at once, and on every attach.
     SetBusyDetect {
+        on: bool,
+    },
+    /// Ignore busy for 2 hours (VarAC's "Ignore DCD"), or stop: nothing waits
+    /// for a clear channel meanwhile. MercuryChat's side only (Mercury's
+    /// detector stays on); it ends by itself, at a profile switch and when
+    /// the app stops, and is never stored. Needs Listen before transmit on
+    /// and an attached modem.
+    SetIgnoreBusy {
         on: bool,
     },
     /// Choose the interface language: one of `system`, `en`, `es`, `pt-BR`,

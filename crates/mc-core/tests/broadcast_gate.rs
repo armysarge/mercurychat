@@ -7,7 +7,7 @@ mod common;
 
 use mc_core::app::{
     broadcast_gate, spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, BroadcastKind, BroadcastOutcome,
-    CommandOk, EventEnvelope, GateRefusal, HeardSource, ModemState,
+    CommandOk, EventEnvelope, GateRefusal, HeardSource, ModemState, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
@@ -109,6 +109,9 @@ fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
+        // A CQ right after the attach goes at once: waiting for a clear
+        // channel is tests/wait.rs's subject.
+        wait_timing: Some(WaitTiming { settle: std::time::Duration::ZERO, ..WaitTiming::default() }),
         ..AppOptions::default()
     }
 }

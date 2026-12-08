@@ -4,7 +4,7 @@
 // status line is the message, up to 40 bytes). Only while the modem is idle.
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq } from "../store";
+import { activeProfile, discovery, discoveryError, modemState, sendBeaconNow, sendCq, txWait } from "../store";
 import BroadcastMessage from "./BroadcastMessage.vue";
 
 const { t } = useI18n();
@@ -12,7 +12,8 @@ const open = ref(false);
 const root = ref<HTMLElement | null>(null);
 const idle = computed(() => modemState.value === "ready" || modemState.value === "listening");
 // One broadcast at a time: the others wait while one is on air (owner, 30 Nov).
-const usable = computed(() => !!activeProfile.value && idle.value && !discovery.onAir);
+// One send at a time: not while another waits for a clear channel (wait-for-clear design).
+const usable = computed(() => !!activeProfile.value && idle.value && !discovery.onAir && !txWait.value);
 const error = computed(() => discoveryError.cq || discoveryError.beacon);
 
 /** Open or close the panel: focus goes into it, and back to the button on close; old errors go. */

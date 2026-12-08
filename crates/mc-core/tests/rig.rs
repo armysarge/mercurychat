@@ -6,9 +6,9 @@ mod common;
 
 use chrono::NaiveTime;
 use mc_core::app::{
-    spawn_app, ActivityEntry, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk,
-    EventEnvelope, FrequencyEntry, ModemState, RigBanner, RigChange, RigConfig, RigLinkView, RigPttView, RigTestStep,
-    Schedule, ScheduleSlot, RIG_SOURCE,
+    spawn_app, ActivityEntry, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, ChannelState,
+    CommandOk, EventEnvelope, FrequencyEntry, ModemState, RigBanner, RigChange, RigConfig, RigLinkView, RigPttView,
+    RigTestStep, Schedule, ScheduleSlot, WaitKind, WaitTiming, RIG_SOURCE,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
@@ -24,6 +24,9 @@ fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
+        // Tune, a call or a CQ right after the attach goes at once: waiting
+        // for a clear channel has its own tests (`short`, tests/wait.rs).
+        wait_timing: Some(WaitTiming { settle: Duration::ZERO, ..WaitTiming::default() }),
         ..AppOptions::default()
     }
 }
@@ -1403,4 +1406,114 @@ async fn call_and_tune_wait_for_data_mode() {
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(snapshot(&h).await.modem, ModemState::Calling, "the call went on after the mode");
     h.call(AppCommand::CancelCall).await.unwrap();
+}
+
+// ---- Tune waits for a clear channel (wait-for-clear design, 7 Dec 2026) ----
+
+/// Short waits; nothing here gives up.
+fn short(dir: &Path) -> AppOptions {
+    AppOptions {
+        wait_timing: Some(WaitTiming {
+            settle: Duration::from_millis(300),
+            limit: Duration::from_secs(20),
+            ..WaitTiming::default()
+        }),
+        ..opts(dir)
+    }
+}
+
+/// As `tune_ready`, with [`short`] waits for the channel.
+async fn tune_waits_ready(dir: &Path, net: &FakeNet, rig: &FakeRigctld) -> (AppHandle, Receiver<EventEnvelope>) {
+    let (h, rx) = ready_opts(existing(net), rigctld(rig), short(dir)).await;
+    wait_for(&h, 5, "the TUNE probe", |s| s.tune.supported.is_some()).await;
+    (h, rx)
+}
+
+/// Mercury says `BUSY ON` (true) or `BUSY OFF`; back once the app has seen it.
+async fn busy(h: &AppHandle, net: &FakeNet, on: bool) {
+    net.send_control(0, if on { "BUSY ON" } else { "BUSY OFF" });
+    wait_for(h, 5, "the BUSY line", |s| matches!(s.beacon.channel, ChannelState::Busy { .. }) == on).await;
+}
+
+/// Tune has started. This fake radio does not key with Mercury, so the PTT
+/// cross-check may stop it again soon after: the event is what counts.
+async fn tune_started(rx: &mut Receiver<EventEnvelope>, secs: u64) {
+    let end = Instant::now() + common::secs(secs);
+    loop {
+        match tokio::time::timeout_at(end, rx.recv()).await.expect("Tune started in time") {
+            Ok(EventEnvelope { event: AppEvent::Tune { tune }, .. }) if tune.active => return,
+            Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+            Err(e) => panic!("{e}"),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tune_waits_for_a_clear_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, mut rx) = tune_waits_ready(dir.path(), &net, &rig).await;
+    busy(&h, &net, true).await;
+    tune(&h, true).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let s = snapshot(&h).await;
+    assert!(!s.tune.active, "no carrier while busy");
+    assert_eq!(s.tx_wait.map(|w| w.what), Some(WaitKind::Tune));
+    assert_eq!(net.tuning(0), None);
+    busy(&h, &net, false).await;
+    tune_started(&mut rx, 3).await;
+    tune(&h, false).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tune_off_cancels_a_waiting_tune() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = tune_waits_ready(dir.path(), &net, &rig).await;
+    busy(&h, &net, true).await;
+    tune(&h, true).await.unwrap();
+    tune(&h, false).await.unwrap();
+    busy(&h, &net, false).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let s = snapshot(&h).await;
+    assert!(!s.tune.active);
+    assert_eq!(s.tx_wait, None);
+    assert_eq!(net.tuning(0), None);
+    assert!(!net.log().iter().any(|l| l.starts_with("A> TUNE -")), "no carrier was asked for: {:?}", net.log());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_retuning_while_tune_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = tune_waits_ready(dir.path(), &net, &rig).await;
+    busy(&h, &net, true).await;
+    tune(&h, true).await.unwrap();
+    let s = snapshot(&h).await;
+    assert!(!s.tune.active && s.tx_wait.as_ref().is_some_and(|w| w.what == WaitKind::Tune), "Tune waits");
+    assert_eq!(refusal(&set(&h, RigChange::Frequency { hz: 14_105_000 }).await.unwrap_err()), "rig.refused.tuning");
+    tune(&h, false).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn data_mode_first_then_the_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, mut rx) = tune_waits_ready(dir.path(), &net, &rig).await;
+    rig.set_mode("USB", 2400);
+    wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+    busy(&h, &net, true).await;
+    tune(&h, true).await.unwrap();
+    let s = wait_for(&h, 5, "data mode, then the wait for the channel", |s| {
+        rig.mode().0 == "PKTUSB" && s.tx_wait.as_ref().is_some_and(|w| w.what == WaitKind::Tune)
+    })
+    .await;
+    assert!(!s.tune.active);
+    busy(&h, &net, false).await;
+    tune_started(&mut rx, 3).await;
+    tune(&h, false).await.unwrap();
 }

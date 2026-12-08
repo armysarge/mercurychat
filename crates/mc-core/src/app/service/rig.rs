@@ -3,6 +3,7 @@
 //! forwarded, holds a call while a frequency change is in flight, feeds the
 //! policy what the client and Mercury report, and carries out its actions.
 
+use super::wait::Waiting;
 use super::{conflict, storage, App};
 use crate::app::broadcast::BroadcastKind;
 use crate::app::contract::{AppError, CommandOk};
@@ -406,6 +407,10 @@ impl App {
             _ if self.rig.held_call.is_some() => Activity::Calling,
             _ if matches!(self.rig.held_tx, Some((HeldTx::Tune, _))) => Activity::Tuning,
             _ if self.rig.held_tx.is_some() => Activity::Broadcasting,
+            // What waits for a clear channel: no retuning under it. A waiting
+            // call is Calling already, through its modem state.
+            _ if self.wait.as_ref().is_some_and(|w| matches!(w.what, Waiting::Tune)) => Activity::Tuning,
+            _ if self.wait.is_some() => Activity::Broadcasting,
             _ if self.rig.tune.active => Activity::Tuning,
             _ if self.broadcasts.deadline().is_some() => Activity::Broadcasting,
             _ => Activity::Idle,
@@ -928,11 +933,13 @@ impl App {
         if let Some(h) = &mut self.rig.held_call {
             h.before = state;
         }
+        self.waiting_call_returns_to(state);
     }
 
-    /// Cancel a held call (CancelCall or Abort before it went out).
+    /// Cancel a held call, or one waiting for a clear channel (CancelCall or
+    /// Abort before it went out).
     pub(super) fn cancel_held_call(&mut self) -> bool {
-        let Some(h) = self.rig.held_call.take() else { return false };
+        let Some(h) = self.rig.held_call.take() else { return self.cancel_waiting_call() };
         self.call_unseen = false;
         self.set_modem(h.before, None);
         true
@@ -955,13 +962,12 @@ impl App {
             self.emit(AppEvent::CallFailed { peer: h.peer.as_str().to_string(), reason });
             return;
         }
-        if self.command_modem(ModemCmd::Call(h.peer.clone())).is_err() {
+        // Then the channel: the call waits for it if busy.
+        let peer = h.peer.as_str().to_string();
+        if self.send_when_clear(Waiting::Call { peer: h.peer, before: h.before }).is_err() {
             self.call_unseen = false;
             self.set_modem(h.before, None);
-            self.emit(AppEvent::CallFailed {
-                peer: h.peer.as_str().to_string(),
-                reason: "the modem is not accepting commands".into(),
-            });
+            self.emit(AppEvent::CallFailed { peer, reason: "the modem is not accepting commands".into() });
         }
     }
 
@@ -1017,12 +1023,13 @@ impl App {
                 let _ = self.refuse_broadcast(kind, format!("not sent: the radio did not take data mode ({why})"));
             }
             (HeldTx::Broadcast { kind, payload }, None) => {
-                let _ = self.dispatch_broadcast(kind, payload);
+                let _ = self.send_when_clear(Waiting::Broadcast { kind, payload });
             }
             (HeldTx::Tune, failed) => {
                 let result = match failed {
                     Some(why) => Err(format!("the radio did not take data mode ({why})")),
-                    None => self.start_tune().map(|_| ()).map_err(|e| e.to_string()),
+                    // Then the channel: with it busy, Tune waits.
+                    None => self.send_when_clear(Waiting::Tune).map_err(|e| e.to_string()),
                 };
                 if let Err(why) = result {
                     let line = self.discovery.note("rig", format!("Tune not started: {why}"));
@@ -1355,6 +1362,8 @@ impl App {
 
     pub(super) fn tune(&mut self, on: bool) -> Result<CommandOk, AppError> {
         if !on {
+            // A Tune waiting for a clear channel never starts.
+            self.cancel_waiting_tune();
             // Always allowed, and sent even if MercuryChat thinks it is off.
             self.command_modem(ModemCmd::Tune(TuneArg::Off))?;
             if self.rig.tune.active {
@@ -1365,26 +1374,34 @@ impl App {
         if self.rig.tune.active {
             return Err(conflict("Tune is already on".into()));
         }
-        rig_gate(self.activity(), &self.rig.policy, &RigChange::Tune, self.attached()).map_err(refused)?;
-        match self.rig.tune.supported {
-            Some(true) => {}
-            Some(false) => {
-                return Err(conflict("this Mercury has no TUNE: update Mercury to tune from MercuryChat".into()))
-            }
-            None => return Err(conflict("not yet: the modem has not said whether it can tune".into())),
-        }
+        self.tune_checks()?;
         if self.rig.held_tx.is_some() {
             return Err(conflict("Tune is starting: the radio is being set to data mode".into()));
+        }
+        if let Some(why) = self.waiting_refusal() {
+            return Err(conflict(why));
         }
         if self.ensure_data_mode() {
             self.rig.held_tx = Some((HeldTx::Tune, Instant::now() + DATA_MODE_HOLD));
             return Ok(CommandOk::Done);
         }
-        self.start_tune()
+        // Then the channel: with it busy, Tune waits.
+        self.send_when_clear(Waiting::Tune).map(|_| CommandOk::Done)
+    }
+
+    /// What stops Tune now, if anything: the rig gate, and whether this
+    /// Mercury can tune at all.
+    pub(super) fn tune_checks(&self) -> Result<(), AppError> {
+        rig_gate(self.activity(), &self.rig.policy, &RigChange::Tune, self.attached()).map_err(refused)?;
+        match self.rig.tune.supported {
+            Some(true) => Ok(()),
+            Some(false) => Err(conflict("this Mercury has no TUNE: update Mercury to tune from MercuryChat".into())),
+            None => Err(conflict("not yet: the modem has not said whether it can tune".into())),
+        }
     }
 
     /// Key Mercury's tuning carrier, its checks passed.
-    fn start_tune(&mut self) -> Result<CommandOk, AppError> {
+    pub(super) fn start_tune(&mut self) -> Result<CommandOk, AppError> {
         let (_, level) = self.band_tune_level();
         self.command_modem(ModemCmd::Tune(TuneArg::Level(level)))?;
         let limit = self.rig.tune_limit;
