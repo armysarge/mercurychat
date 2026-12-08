@@ -1480,6 +1480,11 @@
     "dismiss": "Fermer",
     "search": "Chercher dans l'historique"
   },
+  "stationId": {
+    "notice": "Votre indicatif n'a pas été émis depuis {time}. Mercury ne l'envoie pas pendant une liaison.",
+    "noticeAnswered": "Votre indicatif n'a pas été émis pendant cette liaison ({time}). Mercury ne l'envoie pas pendant une liaison.",
+    "end": "Terminer et s'identifier"
+  },
   "header": {
     "beaconIn": "Balise dans {time}",
     "beaconInTitle": "Prochaine balise périodique. Modifiez-la dans la carte Balise de la station."

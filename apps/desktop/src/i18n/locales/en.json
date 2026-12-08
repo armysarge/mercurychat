@@ -1479,6 +1479,11 @@
     "dismiss": "Dismiss",
     "search": "Search history"
   },
+  "stationId": {
+    "notice": "Your callsign has not gone out for {time}. Mercury does not send it during a link.",
+    "noticeAnswered": "Your callsign has not gone out during this link ({time}). Mercury does not send it during a link.",
+    "end": "End and identify"
+  },
   "header": {
     "beaconIn": "Beacon in {time}",
     "beaconInTitle": "Next periodic beacon. Change it in the Beacon card on the station home."

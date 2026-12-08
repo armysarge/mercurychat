@@ -54,6 +54,8 @@ node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/onAirLog.test.mjs
 # Waiting for a clear channel: its clocks and the Now cell (channelWait.ts).
 node --test apps/desktop/scripts/channelWait.test.mjs
+# The station ID notice during a link: when it shows, and its clock (stationId.ts).
+node --test apps/desktop/scripts/stationId.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs
