@@ -1,5 +1,13 @@
 # Planning changes
 
+## Unreleased: station ID
+
+- **When a link ends, MercuryChat sends your callsign** as a short broadcast, `DE <yourcall>`, that any Mercury station can read, even with encryption on. The station that hung up goes first, the other about 10 seconds later. It waits for a clear channel like everything else, and gives up after 2 minutes; the activity log says so if it does.
+- **Mercury identifies only the calling station**, once, in its call, and the station that answers not at all. So 9 minutes into a link a notice says your callsign has not gone out, with **End and identify**.
+- **A heard ID updates that station in the Heard list**, which has an ID filter.
+- We asked Mercury to identify during a link: Rhizomatica/mercury#754.
+- Not tested on the air.
+
 ## Unreleased: frequency suggestions
 
 - **The starting frequencies keep clear of the busy digital spots.** They no longer sit on the dial frequencies WSJT-X uses for FT8, FT4, JT65, JT9 and WSPR, or on the FT8 DXpedition spot on 20 m: 40 m (regions 1 and 3) moved to 7.042, 20 m to 14.085, 15 m to 21.085 and 12 m to 24.928. **17 m has no suggestion**, because its digital segment is full of those spots. They are still drafts from the IARU band plans, not official, and still editable. The "(suggested)" in their names and the "suggested" badge are gone. A list you already have keeps its old entries; delete them and use Restore suggested to get the new ones.
