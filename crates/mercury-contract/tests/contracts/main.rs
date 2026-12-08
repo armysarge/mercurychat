@@ -16,6 +16,7 @@ mod new_kinds;
 mod ptt;
 mod session;
 mod settings;
+mod station_id;
 mod telemetry;
 mod tune;
 mod zz_app_keys;
