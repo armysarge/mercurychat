@@ -147,14 +147,9 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 .action svg { width: 24px; height: 24px; margin-bottom: 4px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .action .name { font-weight: 700; }
 .action .sub { font-size: calc(12px * var(--font-scale)); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.action.send-cq { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.action.send-cq svg { stroke: currentColor; }
-.action.send-cq .sub { color: inherit; }
 .action:disabled { cursor: not-allowed; opacity: 0.6; }
-.action.send-cq:disabled { background: var(--surface); border-color: var(--border); color: var(--text-2); }
 .action.on .sub { color: var(--success); }
 .action .sub.clear { color: var(--warning); font-weight: 600; }
-.action.send-cq:not(:disabled) .sub.clear { color: inherit; }
 .cq-error { margin: 0; grid-column: 1 / -1; }
 
 .station-state { padding: var(--space) calc(var(--space) * 2); display: grid; align-content: center; }
