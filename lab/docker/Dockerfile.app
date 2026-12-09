@@ -12,7 +12,7 @@ RUN set -e; \
     if [ "$ARCH" = arm64 ]; then dpkg --add-architecture arm64; S=":arm64"; X="gcc-aarch64-linux-gnu g++-aarch64-linux-gnu"; else S=""; X=""; fi; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config file git xz-utils $X \
-      libwebkit2gtk-4.1-dev$S librsvg2-dev$S libssl-dev$S libxdo-dev$S libasound2-dev$S; \
+      libwebkit2gtk-4.1-dev$S librsvg2-dev$S libssl-dev$S libxdo-dev$S libasound2-dev$S libayatana-appindicator3-dev$S; \
     rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
