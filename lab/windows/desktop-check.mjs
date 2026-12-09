@@ -120,15 +120,16 @@ async function waitFor(test, what, ms = 10000) {
   }
   throw new Error(`timed out waiting for ${what}`);
 }
-/** A launch that must stay off screen: ready printed, and no window for `hold` ms after. */
+/** A launch that must stay off screen and running: ready printed, then for
+ *  `hold` ms no window, and the app still there (an exited app has no window either). */
 async function staysHidden(child, hold = 3000) {
   await waitFor(() => child.out.includes("MC_UI_READY_MS="), "the UI to report ready", 40000);
   const end = Date.now() + hold;
   while (Date.now() < end) {
-    if (mainShown(child.pid) || splashShown(child.pid)) return false;
+    if (child.exitCode !== null || mainShown(child.pid) || splashShown(child.pid)) return false;
     await sleep(300);
   }
-  return true;
+  return child.exitCode === null;
 }
 async function stop(child) {
   kill(child);
