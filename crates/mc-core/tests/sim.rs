@@ -463,3 +463,57 @@ async fn sim_busy_says_busy_on_after_the_attach() {
 async fn without_sim_busy_the_channel_is_never_busy() {
     assert!(!heard_busy(SimPeer::default(), 3).await, "BUSY ON without MC_SIM_BUSY");
 }
+
+// ---- Chat extras: SIM1 plays its side --------------------------------------
+
+use mc_core::session::PeerMsg;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sim1_types_then_echoes_and_reacts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut s, caps) = SimSession::start(dir.path(), SimPeer::default()).await;
+    assert!(caps.iter().any(|c| c == mch_protocol::CAP_EXTRAS), "{caps:?}");
+    let id = ObjectId::random();
+    s.cmds.send(SessionCommand::SendChat { id, text: "hello SIM1".into() }).await.unwrap();
+    let mut seen = Vec::new();
+    let end = tokio::time::Instant::now() + Duration::from_secs(15);
+    while seen.len() < 3 {
+        match tokio::time::timeout_at(end, s.events.recv()).await {
+            Ok(Some(SessionEvent::Peer(PeerMsg::Typing))) => seen.push("typing"),
+            Ok(Some(SessionEvent::Peer(PeerMsg::Reaction(mid, r)))) => {
+                assert_eq!((mid, r.emoji.as_deref()), (id, Some("👍")));
+                seen.push("👍");
+            }
+            Ok(Some(SessionEvent::ChatReceived { text, .. })) => {
+                assert_eq!(text, "hello SIM1");
+                seen.push("echo");
+            }
+            Ok(Some(_)) => {}
+            other => panic!("after {seen:?}: {other:?}"),
+        }
+    }
+    let typing = seen.iter().position(|w| *w == "typing").unwrap();
+    let echo = seen.iter().position(|w| *w == "echo").unwrap();
+    assert!(typing < echo, "typing comes before the echo: {seen:?}");
+    assert!(seen.contains(&"👍"), "{seen:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sim1_away_when_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = "SIM1 is out walking the dog";
+    let (mut s, _) = SimSession::start(dir.path(), SimPeer { away: Some(text.into()), ..SimPeer::default() }).await;
+    let e = s.next(10, "AWAY", |e| matches!(e, SessionEvent::Peer(PeerMsg::Away(_)))).await;
+    let SessionEvent::Peer(PeerMsg::Away(a)) = e else { unreachable!() };
+    assert_eq!(a.text, text);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sim1_not_away_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut s, _) = SimSession::start(dir.path(), SimPeer::default()).await;
+    let end = tokio::time::Instant::now() + Duration::from_secs(2);
+    while let Ok(Some(e)) = tokio::time::timeout_at(end, s.events.recv()).await {
+        assert!(!matches!(e, SessionEvent::Peer(PeerMsg::Away(_))), "AWAY without MC_SIM_PEER_AWAY");
+    }
+}

@@ -1,14 +1,15 @@
 //! The simulator modem: the fake Mercury pair from `mercury-adapter` running
 //! in-process on ephemeral loopback ports, with no audio and no RF. Our
 //! station attaches on side A. A peer station `SIM1` listens on side B,
-//! answers calls, runs MCH/1 sessions and echoes every chat it receives, so
+//! answers calls, runs MCH/1 sessions and echoes every chat it receives
+//! (saying "is typing" first and reacting 👍 to it, with `extras/1`), so
 //! the whole chat loop can be exercised without a radio. Each side has its own
 //! data directory, so their locks never meet the app's own.
 
 use crate::session::{PeerMsg, SessionCommand, SessionEvent};
 use crate::station::{Station, StationConfig, StationError};
 use mch_protocol::beacon::{Beacon, CAP_CHAT};
-use mch_protocol::payload::{InfoResponse, InfoWhat, QsyAnswer, SnrReport, StationShare};
+use mch_protocol::payload::{Away, InfoResponse, InfoWhat, QsyAnswer, Reaction, SnrReport, StationShare};
 use mch_protocol::ObjectId;
 use mercury_adapter::fake::FakeNet;
 use mercury_adapter::{Callsign, Endpoint};
@@ -36,7 +37,7 @@ const BUSY_AFTER: Duration = Duration::from_millis(1500);
 
 /// What SIM1 is like. The app reads it from the environment
 /// (`SimPeer::from_env`); tests set it directly.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SimPeer {
     /// `MC_SIM_PEER_MINOR0=1`: an older MercuryChat (MCH/1 minor 0, no `file/2`).
     pub minor0: bool,
@@ -56,6 +57,9 @@ pub struct SimPeer {
     /// moment after the attach ([`SimModem::hold_channel_busy`]), and never
     /// `BUSY OFF`.
     pub busy: bool,
+    /// `MC_SIM_PEER_AWAY=<text>`: SIM1 is away, and says so with this text at
+    /// the start of each link (chat extras).
+    pub away: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +83,7 @@ impl SimPeer {
             rate,
             crypto,
             busy: on("MC_SIM_BUSY"),
+            away: std::env::var("MC_SIM_PEER_AWAY").ok().filter(|t| !t.trim().is_empty()),
         }
     }
 }
@@ -137,7 +142,8 @@ impl SimModem {
         let mut peer = Station::open(cfg)?;
         peer.attach().await?;
         peer.set_listen(true).await?;
-        let peer = tokio::spawn(serve_peer_with(peer, true, None, sim_peer.offers)).abort_handle();
+        let play = PeerPlay { offers: sim_peer.offers, extras: true, away: sim_peer.away.clone() };
+        let peer = tokio::spawn(serve_peer_with(peer, true, None, play)).abort_handle();
         let mut station =
             Station::open(StationConfig::defaults(ours, Endpoint::base("127.0.0.1", net.a_base), station_dir))?;
         station.attach().await?;
@@ -313,18 +319,30 @@ pub type Received = (String, ObjectId, String);
 /// is already on the way); with `echo`, the same text is sent back.
 /// Returns when the modem's control connection is gone.
 pub async fn serve_peer(peer: Station, echo: bool, received: Option<mpsc::UnboundedSender<Received>>) {
-    serve_peer_with(peer, echo, received, false).await
+    serve_peer_with(peer, echo, received, PeerPlay::default()).await
+}
+
+/// What SIM1 does beyond answering, echoing and accepting files.
+#[derive(Debug, Clone, Default)]
+pub struct PeerPlay {
+    /// SIM1 offers its own two files in each session (M4).
+    pub offers: bool,
+    /// With `extras/1` negotiated: "is typing" before each echo, and a 👍
+    /// for each chat received.
+    pub extras: bool,
+    /// With `extras/1` negotiated: AWAY with this text at each link start.
+    pub away: Option<String>,
 }
 
 /// As `serve_peer`; every file offered is accepted after
-/// `PEER_ACCEPT_AFTER`, and with `offers` SIM1 offers its own two files
-/// in each session (M4).
+/// `PEER_ACCEPT_AFTER`, and SIM1 does what `play` says.
 pub async fn serve_peer_with(
     mut peer: Station,
     echo: bool,
     received: Option<mpsc::UnboundedSender<Received>>,
-    offers: bool,
+    play: PeerPlay,
 ) {
+    let offers = play.offers;
     loop {
         let info = match peer.wait_incoming(Duration::from_secs(3600)).await {
             Ok(info) => info,
@@ -347,7 +365,14 @@ pub async fn serve_peer_with(
             // SIM1's own offers: the notes first, the photo once they end.
             let mut next = offers.then_some(SimOffer::Notes);
             let mut offered: Option<ObjectId> = None;
+            let mut extras = false;
             while let Some(ev) = ev_rx.recv().await {
+                if let SessionEvent::Negotiated { caps, .. } = &ev {
+                    extras = caps.iter().any(|c| c == mch_protocol::CAP_EXTRAS);
+                    if let (true, Some(text)) = (extras, play.away.clone()) {
+                        let _ = cmd_tx.send(SessionCommand::Peer(PeerMsg::Away(Away { text }))).await;
+                    }
+                }
                 match &ev {
                     SessionEvent::Negotiated { caps, .. } if caps.iter().any(|c| c == mch_protocol::CAP_FILE) => {
                         if next == Some(SimOffer::Notes) {
@@ -391,7 +416,15 @@ pub async fn serve_peer_with(
                     if let Some(tx) = &received {
                         let _ = tx.send((from.clone(), id, text.clone()));
                     }
+                    let play_extras = extras && play.extras;
+                    if play_extras {
+                        let like = Reaction { emoji: Some("👍".into()) };
+                        let _ = cmd_tx.send(SessionCommand::Peer(PeerMsg::Reaction(id, like))).await;
+                    }
                     if echo {
+                        if play_extras {
+                            let _ = cmd_tx.send(SessionCommand::Peer(PeerMsg::Typing)).await;
+                        }
                         let _ = cmd_tx.send(SessionCommand::SendChat { id: ObjectId::random(), text }).await;
                     }
                 }
