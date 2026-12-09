@@ -188,6 +188,8 @@ async function pick(h: HeardStation) {
 .pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 10px; text-align: left; padding: 6px 8px; border-color: transparent; background: transparent; min-width: 0; }
 .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .call { overflow-wrap: anywhere; }
+/* The last ping's result (chat extras) wraps rather than being cut. */
+.ping-result { display: block; white-space: normal; overflow-wrap: anywhere; }
 .meta { gap: 2px 8px; }
 .meta > span { white-space: nowrap; }
 .more { min-height: 0; padding: 4px 8px; border-color: transparent; font-size: calc(16px * var(--font-scale)); line-height: 1; color: var(--text-2); }
