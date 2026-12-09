@@ -354,7 +354,8 @@
       "beacon": "Baliza",
       "files": "Archivos",
       "modem": "Módem",
-      "encryption": "Cifrado"
+      "encryption": "Cifrado",
+      "computer": "Este equipo"
     },
     "setup": {
       "title": "Configuración guiada",
@@ -1844,5 +1845,23 @@
         "body": "Ya puedes salir al aire. ¡73!"
       }
     }
+  },
+  "computer": {
+    "heading": "Este equipo",
+    "signIn": "Iniciar MercuryChat al iniciar sesión",
+    "signInHelp": "MercuryChat se inicia con tu equipo. Nunca activa la transmisión de la radio al iniciarse y nunca activa por sí solo la respuesta a llamadas.",
+    "background": "Iniciar en segundo plano",
+    "backgroundHelp": "Tras iniciarse con tu equipo, MercuryChat queda en la bandeja del sistema sin ventana. La ventana se abre igualmente si algo te necesita, como la configuración o un error.",
+    "close": "Al cerrar la ventana",
+    "closeQuit": "Salir de MercuryChat",
+    "closeTray": "Seguir ejecutándose en la bandeja",
+    "closeHelp": "En la bandeja, tu estación sigue escuchando y envía sus balizas programadas, y las notificaciones siguen llegando. Usa Salir en el menú del icono de la bandeja para detenerla. Si tu escritorio no muestra el icono de la bandeja, vuelve a iniciar MercuryChat para recuperar su ventana.",
+    "saveFailed": "No se pudo cambiar este ajuste: {reason}"
+  },
+  "tray": {
+    "show": "Mostrar MercuryChat",
+    "quit": "Salir de MercuryChat",
+    "hiddenTitle": "MercuryChat sigue en ejecución",
+    "hiddenBody": "Está en la bandeja y sigue escuchando. Sal desde el menú del icono de la bandeja."
   }
 }

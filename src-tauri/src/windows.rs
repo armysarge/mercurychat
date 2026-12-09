@@ -2,6 +2,7 @@
 //! which stays hidden until the UI has its first snapshot. The main window's
 //! position and size are remembered (`window_state`).
 
+use crate::desktop;
 use crate::window_state::{self, MonitorArea, Size, WindowRect};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -42,6 +43,9 @@ pub struct Splash {
     stage: Mutex<Stage>,
     opened: Instant,
     revealed: AtomicBool,
+    /// A background start (A1): no splash on screen, and the main window stays
+    /// in the tray, unless something needs the operator. A second launch clears it.
+    hidden: AtomicBool,
 }
 
 /// The theme's canvas colour (the saved appearance), else the default dark one:
@@ -71,8 +75,15 @@ fn parse_hex_rgb(v: &str) -> Option<(u8, u8, u8)> {
     }
 }
 
-pub fn open_splash(app: &AppHandle) -> tauri::Result<()> {
-    app.manage(Splash { stage: Mutex::new(Stage::Opening), opened: Instant::now(), revealed: AtomicBool::new(false) });
+/// The splash, on screen unless this is a background start (`hidden`): then it
+/// is built unseen, and shown only if start-up fails or times out.
+pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
+    app.manage(Splash {
+        stage: Mutex::new(Stage::Opening),
+        opened: Instant::now(),
+        revealed: AtomicBool::new(false),
+        hidden: AtomicBool::new(hidden),
+    });
     WebviewWindowBuilder::new(app, SPLASH, WebviewUrl::App("splash.html".into()))
         .title("MercuryChat")
         .inner_size(360.0, 180.0)
@@ -81,9 +92,45 @@ pub fn open_splash(app: &AppHandle) -> tauri::Result<()> {
         .decorations(false)
         .center()
         .always_on_top(true)
-        .focused(true)
+        .visible(!hidden)
+        .focused(!hidden)
         .build()?;
     Ok(())
+}
+
+/// Put the splash on screen (a failure or timeout the operator must read).
+fn show_splash(app: &AppHandle) {
+    if let Some(s) = app.get_webview_window(SPLASH) {
+        let _ = s.show();
+        let _ = s.set_focus();
+    }
+}
+
+/// Bring MercuryChat to the front: the tray's Show, a click on the tray icon,
+/// or a second launch. During start-up the splash stands in until the reveal.
+pub fn show_main(app: &AppHandle) {
+    let revealed = match app.try_state::<Splash>() {
+        Some(s) => {
+            s.hidden.store(false, Ordering::SeqCst);
+            s.revealed.load(Ordering::SeqCst)
+        }
+        None => true,
+    };
+    if !revealed {
+        show_splash(app);
+        return;
+    }
+    if let Some(main) = app.get_webview_window(MAIN) {
+        let _ = main.unminimize();
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+}
+
+/// The reveal shows the main window unless this is a background start and
+/// nothing needs the operator.
+fn reveal_shows_main(hidden: bool, attention: bool) -> bool {
+    !hidden || attention
 }
 
 /// A development build whose dev server is not running: one ordinary window
@@ -99,8 +146,13 @@ pub fn open_dev_server_missing(app: &AppHandle, page: tauri::Url) -> tauri::Resu
 }
 
 pub fn set_stage(app: &AppHandle, stage: Stage) {
+    let failed = matches!(stage, Stage::Failed { .. });
     if let Some(s) = app.try_state::<Splash>() {
         *s.stage.lock().unwrap_or_else(|e| e.into_inner()) = stage;
+    }
+    // A failure is read on the splash, also after a background start.
+    if failed {
+        show_splash(app);
     }
 }
 
@@ -219,12 +271,39 @@ pub fn create_main(app: &AppHandle, data_dir: &Path) -> tauri::Result<()> {
         timer: AtomicBool::new(false),
     });
     let watched = win.clone();
+    let dir = data_dir.to_path_buf();
     win.on_window_event(move |event| match event {
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => tracker.changed(&watched),
-        WindowEvent::CloseRequested { .. } => tracker.capture(&watched),
+        WindowEvent::CloseRequested { api, .. } => {
+            tracker.capture(&watched);
+            if desktop::on_close(&desktop::load(&dir)) == desktop::CloseAction::Hide {
+                api.prevent_close();
+                let _ = watched.hide();
+                tell_hidden_once(watched.app_handle(), &dir);
+            }
+        }
         _ => {}
     });
     Ok(())
+}
+
+/// The first time the window goes to the tray, one notice says MercuryChat is
+/// still running (in the window's language, from `tray_text`).
+fn tell_hidden_once(app: &AppHandle, dir: &Path) {
+    use tauri_plugin_notification::NotificationExt;
+    let mut prefs = desktop::load(dir);
+    if prefs.told_hidden {
+        return;
+    }
+    let text = app.try_state::<desktop::TrayTextState>().and_then(|s| s.get());
+    let (title, body) = match text {
+        Some(t) => (t.hidden_title, t.hidden_body),
+        None => ("MercuryChat is still running".into(), "It is in the tray, and still listening.".into()),
+    };
+    if app.notification().builder().title(title).body(body).show().is_ok() {
+        prefs.told_hidden = true;
+        let _ = desktop::save(dir, &prefs);
+    }
 }
 
 /// Arm the start-up timeout. It lives apart from `boot`, so it also covers a
@@ -242,22 +321,28 @@ pub fn arm_startup_timeout(app: &AppHandle) {
         if splash.revealed.load(Ordering::SeqCst) {
             return;
         }
-        let mut stage = splash.stage.lock().unwrap_or_else(|e| e.into_inner());
-        if !matches!(*stage, Stage::Failed { .. }) {
-            *stage = Stage::TimedOut;
+        {
+            let mut stage = splash.stage.lock().unwrap_or_else(|e| e.into_inner());
+            if !matches!(*stage, Stage::Failed { .. }) {
+                *stage = Stage::TimedOut;
+            }
         }
+        show_splash(&app);
     });
 }
 
-/// Show the main window and close the splash (once).
-pub fn reveal(app: &AppHandle) {
+/// Show the main window and close the splash (once). After a background start
+/// the window stays in the tray, unless `attention`: the operator is needed.
+pub fn reveal(app: &AppHandle, attention: bool) {
     let Some(splash) = app.try_state::<Splash>() else { return };
     if splash.revealed.swap(true, Ordering::SeqCst) {
         return;
     }
-    if let Some(main) = app.get_webview_window(MAIN) {
-        let _ = main.show();
-        let _ = main.set_focus();
+    if reveal_shows_main(splash.hidden.load(Ordering::SeqCst), attention) {
+        if let Some(main) = app.get_webview_window(MAIN) {
+            let _ = main.show();
+            let _ = main.set_focus();
+        }
     }
     if let Some(s) = app.get_webview_window(SPLASH) {
         let _ = s.close();
@@ -265,7 +350,7 @@ pub fn reveal(app: &AppHandle) {
 }
 
 /// The UI has its first snapshot: reveal the window once the splash has been up long enough.
-pub fn reveal_when_due(app: &AppHandle) {
+pub fn reveal_when_due(app: &AppHandle, attention: bool) {
     let min = std::env::var("MC_SPLASH_MIN_MS")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -275,7 +360,7 @@ pub fn reveal_when_due(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(wait);
-        reveal(&app);
+        reveal(&app, attention);
     });
 }
 
@@ -291,5 +376,19 @@ mod colour_tests {
         assert_eq!(parse_hex_rgb("0b1018"), None);
         assert_eq!(parse_hex_rgb("#12345"), None);
         assert_eq!(parse_hex_rgb("#gggggg"), None);
+    }
+}
+
+#[cfg(test)]
+mod reveal_tests {
+    use super::reveal_shows_main;
+
+    /// A background start keeps the window in the tray unless the operator is needed.
+    #[test]
+    fn reveal_rule() {
+        assert!(reveal_shows_main(false, false));
+        assert!(reveal_shows_main(false, true));
+        assert!(!reveal_shows_main(true, false));
+        assert!(reveal_shows_main(true, true));
     }
 }

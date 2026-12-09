@@ -2,7 +2,7 @@
 import { info } from "../diag";
 // Settings (docs/04 §4), in tabs (owner request, 18 Nov): Station (its
 // information, macros and the Logbook preference), Profiles (and new ones from
-// the same forms as first use), Rig (M3b), Notifications, Appearance and
+// the same forms as first use), Rig (M3b), Notifications, This computer (A1), Appearance and
 // About. The tab chosen is remembered in this window's storage. Areas built
 // after 1.0 (email, AI, GPS, EmComm) get their own tabs when they exist.
 import { computed, nextTick, ref, watch } from "vue";
@@ -16,6 +16,7 @@ import MacroEditor from "../components/MacroEditor.vue";
 import EncryptionSettings from "../components/EncryptionSettings.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
 import SoundSettings from "../components/SoundSettings.vue";
+import ThisComputer from "../components/ThisComputer.vue";
 import ChatSettings from "../components/ChatSettings.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
@@ -34,7 +35,7 @@ import { restartWizard, wizard } from "../wizardState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "encryption", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "encryption", "computer", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
 const tab = ref<Tab>(
@@ -280,6 +281,9 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'encryption'" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
       <EncryptionSettings />
+    </div>
+    <div v-show="tab === 'computer'" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
+      <ThisComputer v-if="tab === 'computer'" />
     </div>
     <div v-show="tab === 'about'" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />

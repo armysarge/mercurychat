@@ -47,6 +47,9 @@ fn main() {
         "sound_prefs_save",
         "sound_speakers",
         "play_sound",
+        "desktop_prefs_load",
+        "desktop_prefs_save",
+        "tray_text",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("tauri-build failed");
 }
