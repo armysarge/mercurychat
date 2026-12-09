@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import EmojiPicker from "./EmojiPicker.vue";
 import MacroPicker from "./MacroPicker.vue";
 import { spellcheck } from "../chatPrefs";
+import { draftChanged, messageSent } from "../chatExtrasState";
 import { currentLocale } from "../i18n";
 import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session } from "../store";
 
@@ -68,6 +69,14 @@ const waiting = computed(() => {
 });
 
 watch(
+  () => [chat.draft, chat.open] as const,
+  ([text, peer], old) => {
+    // Opening another conversation shows its draft: that is not typing.
+    if (old && old[1] === peer) draftChanged(old[0], text);
+  },
+);
+
+watch(
   () => chat.draft,
   (text, old) => {
     if (old !== undefined) saveDraft(text);
@@ -80,6 +89,7 @@ async function submit() {
   if (!sendable.value) return;
   const text = chat.draft;
   await send(text);
+  if (!chat.error) messageSent();
   if (chat.draft === text && !chat.error) chat.draft = "";
 }
 </script>

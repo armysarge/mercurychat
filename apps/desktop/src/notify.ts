@@ -93,7 +93,8 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
       return null;
     }
     case "session":
-      if (!event.session || event.session.direction !== "incoming") return null;
+      // A ping (chat extras) is a quick report, not a QSO: no notice.
+      if (!event.session || event.session.direction !== "incoming" || event.session.ping) return null;
       return { kind: "incoming", title: text("notify.incoming.title", { callsign: event.session.peer }), body: null, tag: `message:${event.session.peer}`, urgent: false };
     case "callFailed":
       return { kind: "callFailed", title: text("notify.callFailed.title", { callsign: event.peer }), body: text("notify.reason", { reason: event.reason }), tag: `message:${event.peer}`, urgent: false };

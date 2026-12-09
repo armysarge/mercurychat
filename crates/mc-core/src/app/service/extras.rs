@@ -52,6 +52,32 @@ fn refused(reason: &'static str, message: &str) -> AppError {
     AppError::Refused { reason, message: message.into() }
 }
 
+/// "+6 dB", "−3 dB" (a true minus), as the window shows them.
+fn db_text(d: Decibels) -> String {
+    let n = d.0.round() as i32;
+    if n < 0 {
+        format!("−{} dB", -n)
+    } else {
+        format!("+{n} dB")
+    }
+}
+
+/// The ping's line in the activity log.
+fn ping_note(peer: &str, outcome: &str, they: Option<Decibels>, we: Option<Decibels>, away: Option<&str>) -> String {
+    let mut text = match (outcome, they, we) {
+        ("report", Some(t), Some(w)) => {
+            format!("Ping {peer}: they hear you at {} · you hear them at {}", db_text(t), db_text(w))
+        }
+        ("report", Some(t), None) => format!("Ping {peer}: they hear you at {}", db_text(t)),
+        ("noAnswer", ..) => format!("Ping {peer}: no answer"),
+        _ => format!("Ping {peer}: no report"),
+    };
+    if let Some(a) = away {
+        text.push_str(&format!(" · away: {a}"));
+    }
+    text
+}
+
 fn has_extras(s: &SessionInfo) -> bool {
     s.caps.iter().any(|c| c == CAP_EXTRAS)
 }
@@ -99,6 +125,7 @@ impl App {
         let Some(run) = self.extras.ping.take() else { return };
         let linked = run.linked.is_some();
         let we = if linked { self.we_hear() } else { None };
+        let note = self.discovery.note("ping", ping_note(&run.peer, outcome, they, we, run.away.as_deref()));
         self.emit(AppEvent::PingResult {
             peer: run.peer,
             they_hear_db: they,
@@ -106,6 +133,7 @@ impl App {
             away: run.away,
             outcome: outcome.into(),
         });
+        self.emit(note);
         if linked {
             if hang_up {
                 if let Err(e) = self.command_modem(ModemCmd::Disconnect) {
@@ -171,7 +199,14 @@ impl App {
                 self.finish_ping("noReport", None);
             }
         } else if s.ping {
-            self.emit(AppEvent::PingedBy { peer: s.peer.clone(), we_hear_db: self.we_hear() });
+            let we = self.we_hear();
+            let text = match we {
+                Some(w) => format!("{} pinged you (you hear them at {})", s.peer, db_text(w)),
+                None => format!("{} pinged you", s.peer),
+            };
+            let note = self.discovery.note("ping", text);
+            self.emit(AppEvent::PingedBy { peer: s.peer.clone(), we_hear_db: we });
+            self.emit(note);
         }
         if !outgoing && self.extras.away.on && has_extras(s) {
             let text = self.away_text();

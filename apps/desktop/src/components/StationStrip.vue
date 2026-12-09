@@ -12,6 +12,7 @@
 // The spectrum is on the station home, not here (owner, 30 Nov). The panel
 // closes on a click anywhere outside it (owner, 30 Nov), on Escape and from
 // the header's station pill. One row no taller than 80 px (owner, 20 Nov).
+import { away, setAway } from "../chatExtrasState";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
@@ -198,6 +199,8 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
           <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
           <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
           <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
+          <!-- "I'm away" (chat extras): an incoming link hears the away message; answering is unchanged. -->
+          <button v-if="activeProfile" class="away-toggle small" :aria-pressed="away.on" :title="t('extras.away.toggleTitle')" @click="setAway(!away.on)">{{ t(away.on ? "extras.away.back" : "extras.away.go") }}</button>
           <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
           <span v-if="next" class="mono small next-beacon">{{ t("strip.nextBeacon", { time: next }) }}</span>
           <span v-else-if="beacon?.active && beacon.suppressed" class="warn small next-beacon line" :title="t('beacon.suppressed', { reason: beacon.suppressed })">{{ t("beacon.suppressed", { reason: beacon.suppressed }) }}</span>

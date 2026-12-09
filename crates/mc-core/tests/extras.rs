@@ -229,6 +229,14 @@ fn ping_result(e: &AppEvent) -> Option<AppEvent> {
     matches!(e, AppEvent::PingResult { .. }).then(|| e.clone())
 }
 
+/// The text of the next activity line of `kind`.
+fn activity(kind: &'static str) -> impl Fn(&AppEvent) -> Option<String> {
+    move |e| match e {
+        AppEvent::Activity { entry } if entry.kind == kind => Some(entry.text.clone()),
+        _ => None,
+    }
+}
+
 fn refusal(e: AppError) -> &'static str {
     match e {
         AppError::Refused { reason, .. } => reason,
@@ -255,6 +263,8 @@ async fn ping_reports_both_snrs_and_hangs_up() {
     assert_eq!((who.as_str(), outcome.as_str()), (PEER, "report"));
     assert_eq!(they_hear_db.map(|d| d.0), Some(6.0));
     assert_eq!(we_hear_db.map(|d| d.0), Some(4.5));
+    let note = app.event(Duration::from_secs(5), activity("ping")).await.expect("a log line");
+    assert_eq!(note, "Ping ZS6PEER: they hear you at +6 dB · you hear them at +5 dB");
     app.idle().await;
     assert_eq!(app.qsos().await, 0, "a ping is not a QSO");
 }
@@ -268,6 +278,8 @@ async fn ping_without_answer_hangs_up_after_the_answer_window() {
     assert!(matches!(peer.gets(Duration::from_secs(10)).await, Some(PeerMsg::InfoRequest(..))));
     let r = app.event(Duration::from_secs(15), ping_result).await.expect("a ping result");
     assert!(matches!(r, AppEvent::PingResult { ref outcome, .. } if outcome == "noReport"), "{r:?}");
+    let note = app.event(Duration::from_secs(5), activity("ping")).await.expect("a log line");
+    assert_eq!(note, "Ping ZS6PEER: no report");
     app.idle().await;
 }
 
@@ -304,6 +316,8 @@ async fn pinged_side_makes_no_qso_and_marks_the_session() {
         .await
         .expect("PingedBy");
     assert_eq!((by.0.as_str(), by.1), (PEER, Some(2.5)));
+    let note = app.event(Duration::from_secs(5), activity("ping")).await.expect("a log line");
+    assert_eq!(note, "ZS6PEER pinged you (you hear them at +3 dB)");
     assert!(app.snapshot().await.session.expect("a session").ping);
     assert_eq!(app.qsos().await, 0);
 }

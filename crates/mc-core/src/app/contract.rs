@@ -701,6 +701,7 @@ pub enum CommandOk {
     },
     Share(ShareConfig),
     /// The away message and auto-away minutes (0: off).
+    #[serde(rename_all = "camelCase")]
     Away {
         text: String,
         auto_minutes: u32,
@@ -819,6 +820,12 @@ mod tests {
             AppError::Conflict { message: "c".into() },
             AppError::Refused { reason: "rig.refused.connected", message: "r".into() },
         ]
+    }
+
+    #[test]
+    fn away_settings_are_camel_case() {
+        let v = serde_json::to_value(CommandOk::Away { text: "out".into(), auto_minutes: 15 }).unwrap();
+        assert_eq!(v, serde_json::json!({"type": "away", "text": "out", "autoMinutes": 15}));
     }
 
     #[test]

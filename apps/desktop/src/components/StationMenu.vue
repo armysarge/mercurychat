@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 import {
   callStation, closeChat, closeMenu, exportChat, hasHistory, menuNote, openChat, star, stationMenu, suggestQsy,
 } from "../stationMenu";
+import { extrasUi, pingStation } from "../chatExtrasState";
 import { activeProfile, app, canCall, discovery } from "../store";
 
 const { t } = useI18n();
@@ -23,6 +24,13 @@ const items = computed<Item[]>(() => {
     list.push({ action: "open", label: t("stationMenu.open"), run: () => openChat(c) });
     list.push({ action: "call", label: t("stationMenu.call", { callsign: c }), disabled: !canCall.value, run: () => callStation(c) });
   }
+  // Ping (get report): a short call for the SNR both ways (chat extras); allowed whenever Call is.
+  list.push({
+    action: "ping",
+    label: extrasUi.pinging === c ? t("extras.ping.running", { callsign: c }) : t("extras.ping.menu", { callsign: c }),
+    disabled: !canCall.value || !!extrasUi.pinging,
+    run: () => pingStation(c),
+  });
   list.push({ action: "suggest-qsy", label: t("qsy.suggestAria", { callsign: c }), disabled: !activeProfile.value, run: () => suggestQsy(c) });
   if (heard) {
     list.push({

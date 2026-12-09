@@ -1844,5 +1844,50 @@
         "body": "Ya puedes salir al aire. ¡73!"
       }
     }
+  },
+  "extras": {
+    "peerAway": "{peer} está ausente: {text}",
+    "typing": "{peer} está escribiendo…",
+    "typingSetting": "Enviar \"está escribiendo\"",
+    "typingHint": "Una estación enlazada que lo admita ve que está escribiendo. Se envía una vez por mensaje, y no en un enlace débil u ocupado.",
+    "react": {
+      "button": "Reaccionar",
+      "pick": "Elija una reacción",
+      "mine": "Su reacción",
+      "theirs": "Reacción de {peer}",
+      "noLink": "Las reacciones salen durante un enlace",
+      "unsupported": "Esta estación no admite reacciones"
+    },
+    "ping": {
+      "menu": "Ping a {callsign} (obtener reporte)",
+      "running": "Haciendo ping a {callsign}…",
+      "report": "le oyen a {they} · usted los oye a {we}",
+      "reportThey": "le oyen a {they}",
+      "noReport": "sin reporte",
+      "noAnswer": "sin respuesta",
+      "away": "ausente: {text}",
+      "lastTitle": "El último ping (obtener reporte)"
+    },
+    "away": {
+      "title": "Estoy ausente",
+      "message": "Mensaje de ausencia",
+      "count": "{n} de {max} caracteres",
+      "auto": "Ausente automático tras (minutos)",
+      "autoHint": "0 lo desactiva. Cualquier uso del teclado o del ratón termina la ausencia automática.",
+      "save": "Guardar",
+      "saved": "Guardado",
+      "minutesRange": "Indique de 0 a {max} minutos",
+      "badge": "Ausente",
+      "badgeAuto": "Ausente (auto)",
+      "badgeTitle": "Las estaciones que se enlazan con usted reciben su mensaje de ausencia. Haga clic para indicar que ha vuelto.",
+      "toggleTitle": "Mientras esté ausente, una estación que se enlace con usted recibe su mensaje de ausencia una vez. Las llamadas se contestan como antes.",
+      "go": "Estoy ausente",
+      "back": "He vuelto"
+    },
+    "refused": {
+      "noLink": "Las reacciones salen durante un enlace",
+      "unsupported": "Esta estación no lo admite",
+      "unknownEmoji": "Esa no es una de las reacciones"
+    }
   }
 }

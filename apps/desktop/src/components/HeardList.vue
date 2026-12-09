@@ -12,6 +12,7 @@ import type { HeardStation } from "../bindings/HeardStation";
 import type { Reading } from "../bindings/Reading";
 import QsyPropose from "./QsyPropose.vue";
 import { describeTuning, extras, tuneSuggested } from "../extras";
+import { extrasUi, pingLine } from "../chatExtrasState";
 import { APP_START, heardThisRun } from "../heardRun";
 import { openAt, openFrom, qsyTo } from "../stationMenu";
 import { activeProfile, app, chat, discovery, discoveryError, inSession, linkPeer, openPeer, setFavourite } from "../store";
@@ -134,6 +135,8 @@ async function pick(h: HeardStation) {
             <span v-if="h.qth" class="qth muted">{{ h.qth.value }}</span>
             <span v-if="h.status" class="status muted">“{{ h.status.value }}”</span>
           </span>
+          <span v-if="extrasUi.pings[h.callsign]" class="line small ping-result" :title="t('extras.ping.lastTitle')">{{ pingLine(extrasUi.pings[h.callsign], false) }}</span>
+          <span v-else-if="extrasUi.pinging === h.callsign" class="line small muted ping-result" role="status">{{ t("extras.ping.running", { callsign: h.callsign }) }}</span>
         </button>
         <button
           class="more quiet"

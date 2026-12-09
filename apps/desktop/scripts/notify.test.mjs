@@ -112,6 +112,7 @@ test("every kind is behind its own switch", () => {
   const session = { type: "session", session: { peer: "ZS1ABC", direction: "incoming", sinceUtc: "2026-11-17T10:00:00.000Z", peerApp: null, sessionId: "s", bandwidth: "2300" } };
   assert.equal(shouldNotify(session, ctx()).kind, "incoming");
   assert.equal(shouldNotify({ ...session, session: { ...session.session, direction: "outgoing" } }, ctx()), null, "our own call is not news");
+  assert.equal(shouldNotify({ ...session, session: { ...session.session, ping: true } }, ctx()), null, "a ping is not a QSO (chat extras)");
   assert.equal(shouldNotify(session, ctx({ prefs: off })), null);
   assert.equal(shouldNotify(msg({ direction: "out", state: "uncertain" }), ctx()).kind, "delivery");
   assert.equal(shouldNotify(msg({ direction: "out", state: "failed" }), ctx({ prefs: off })), null);
