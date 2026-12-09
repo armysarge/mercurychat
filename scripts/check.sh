@@ -59,6 +59,8 @@ node --test apps/desktop/scripts/channelWait.test.mjs
 node --test apps/desktop/scripts/stationId.test.mjs
 # The app tour: its steps, when it is offered, what ends it, and where its spotlight and card go (tour.ts).
 node --test apps/desktop/scripts/tour.test.mjs
+# This computer and the tray (A1): the settings rule and the tooltip (desktop.ts).
+node --test apps/desktop/scripts/desktop.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs

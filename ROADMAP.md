@@ -30,9 +30,9 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 ## Beta 2
 
-- **Automatic updates** (a check once a day, on by default, one switch to turn it off; installs only while the station is idle) and **start when I sign in**, with a **system tray icon** and a start-in-the-background option.
-- **When I close the window:** a setting to close the app or keep it in the tray, so notifications and sounds still come through.
-- **Chat extras that need a small protocol addition:** a typing indicator, message reactions, a link check (ping) and "I'm away". They go together behind a capability flag so older stations are unaffected. *Done, not yet released.*
+- **Automatic updates** (a check once a day, on by default, one switch to turn it off; installs only while the station is idle).
+- **Done:** **start when I sign in**, with a **system tray icon** and a start-in-the-background option, and **when I close the window**: a setting to quit or keep running in the tray, so notifications and sounds still come through (Settings → This computer).
+- **Done:** **chat extras** that need a small protocol addition: a typing indicator, message reactions, a link check (ping) and "I'm away". They go together behind a capability flag so older stations are unaffected.
 - **Wizard:** a "This computer" step (language, start with the computer, updates, sounds).
 
 ## Before 1.0
@@ -48,7 +48,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 In planned order. Each item needs its own protocol proposal and tests before it ships.
 
-1. **Animated tour** of the app for new users.
+1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
 2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
 3. **MercuryChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.

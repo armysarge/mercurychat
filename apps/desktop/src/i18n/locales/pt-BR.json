@@ -354,7 +354,8 @@
       "beacon": "Beacon",
       "files": "Arquivos",
       "modem": "Modem",
-      "encryption": "Criptografia"
+      "encryption": "Criptografia",
+      "computer": "Este computador"
     },
     "setup": {
       "title": "Configuração guiada",
@@ -1844,6 +1845,24 @@
         "body": "Você está pronto para ir ao ar. 73!"
       }
     }
+  },
+  "computer": {
+    "heading": "Este computador",
+    "signIn": "Iniciar o MercuryChat ao entrar na sessão",
+    "signInHelp": "O MercuryChat inicia com o seu computador. Ele nunca coloca o rádio em transmissão ao iniciar e nunca ativa sozinho o atendimento de chamadas.",
+    "background": "Iniciar em segundo plano",
+    "backgroundHelp": "Depois de iniciar com o seu computador, o MercuryChat fica na bandeja do sistema, sem janela. A janela abre mesmo assim se algo precisar de você, como a configuração ou um erro.",
+    "close": "Quando eu fechar a janela",
+    "closeQuit": "Sair do MercuryChat",
+    "closeTray": "Continuar rodando na bandeja",
+    "closeHelp": "Na bandeja, sua estação continua escutando e envia seus beacons programados, e as notificações continuam chegando. Use Sair no menu do ícone da bandeja para encerrá-lo. Se a sua área de trabalho não mostrar o ícone da bandeja, inicie o MercuryChat de novo para trazer a janela de volta.",
+    "saveFailed": "Não foi possível alterar esta configuração: {reason}"
+  },
+  "tray": {
+    "show": "Mostrar o MercuryChat",
+    "quit": "Sair do MercuryChat",
+    "hiddenTitle": "O MercuryChat continua rodando",
+    "hiddenBody": "Ele está na bandeja e continua escutando. Saia pelo menu do ícone da bandeja."
   },
   "extras": {
     "peerAway": "{peer} está ausente: {text}",

@@ -354,7 +354,8 @@
       "beacon": "Balise",
       "files": "Fichiers",
       "modem": "Modem",
-      "encryption": "Chiffrement"
+      "encryption": "Chiffrement",
+      "computer": "Cet ordinateur"
     },
     "setup": {
       "title": "Configuration guidée",
@@ -1844,6 +1845,24 @@
         "body": "Vous êtes prêt à émettre. 73 !"
       }
     }
+  },
+  "computer": {
+    "heading": "Cet ordinateur",
+    "signIn": "Lancer MercuryChat à l’ouverture de session",
+    "signInHelp": "MercuryChat démarre avec votre ordinateur. Il ne passe jamais la radio en émission au démarrage et n’active jamais de lui-même la réponse aux appels.",
+    "background": "Démarrer en arrière-plan",
+    "backgroundHelp": "Après un démarrage avec votre ordinateur, MercuryChat reste dans la zone de notification, sans fenêtre. La fenêtre s’ouvre quand même si quelque chose demande votre attention, comme la configuration ou une erreur.",
+    "close": "Quand je ferme la fenêtre",
+    "closeQuit": "Quitter MercuryChat",
+    "closeTray": "Le garder actif dans la zone de notification",
+    "closeHelp": "Dans la zone de notification, votre station reste à l’écoute et envoie ses balises programmées, et les notifications arrivent toujours. Utilisez Quitter dans le menu de l’icône pour l’arrêter. Si votre bureau n’affiche pas l’icône, relancez MercuryChat pour retrouver sa fenêtre.",
+    "saveFailed": "Impossible de modifier ce réglage : {reason}"
+  },
+  "tray": {
+    "show": "Afficher MercuryChat",
+    "quit": "Quitter MercuryChat",
+    "hiddenTitle": "MercuryChat est toujours actif",
+    "hiddenBody": "Il est dans la zone de notification et reste à l’écoute. Quittez-le depuis le menu de son icône."
   },
   "extras": {
     "peerAway": "{peer} est absent : {text}",

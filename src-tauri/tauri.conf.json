@@ -23,7 +23,7 @@
     "license": "GPL-3.0-or-later",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
     "linux": {
-      "deb": { "section": "hamradio", "depends": ["libwebkit2gtk-4.1-0", "libpulse0", "libasound2"] }
+      "deb": { "section": "hamradio", "depends": ["libwebkit2gtk-4.1-0", "libpulse0", "libasound2", "libayatana-appindicator3-1"] }
     },
     "windows": {
       "webviewInstallMode": { "type": "embedBootstrapper" },

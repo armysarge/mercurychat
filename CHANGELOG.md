@@ -9,6 +9,18 @@
 - **Both stations need this version.** Older MercuryChat stations get none of the extras, and a ping to them looks like a short chat there.
 - Not tested on the air.
 
+## Unreleased: start with the computer and the tray
+
+- **Settings → This computer** has three new settings, all off by default:
+  - **Start MercuryChat when I sign in.**
+  - **Start in the background:** after starting with your computer, MercuryChat stays in the tray with no window. The window still opens when something needs you: first-time setup, or a start-up error.
+  - **When I close the window:** Quit MercuryChat (as before), or Keep it running in the tray. In the tray your station keeps listening and sends its scheduled beacons, and notifications still come through. The first time, a notification says it is still running.
+- **Starting by itself is safe:** it never keys the radio and never turns on answering calls.
+- **A tray icon** shows while MercuryChat runs. Its tooltip names your station and what it is doing. Click it to bring the window back; its menu has Show and Quit.
+- **Starting MercuryChat again** brings back the copy that is already running, instead of saying the data folder is in use.
+- **Linux:** the tray needs `libayatana-appindicator3`, which the `.deb` and Arch packages now depend on. GNOME shows tray icons only with the AppIndicator extension; without it, start MercuryChat again to bring its window back.
+- Not tested yet: the second start and the sign-in start on an installed build, and anything on Linux.
+
 ## Unreleased: dependencies
 
 - **vue-i18n 11.4.20 → 11.4.25**, for GHSA-786j-gfwp-vhm5 (its `escapeParameter` sanitizer could leave HTML elements open on a page rendered on a server). MercuryChat renders no pages on a server and doesn't turn on `escapeParameter`, so it wasn't exposed; the update clears the 3 Dependabot alerts.

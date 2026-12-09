@@ -51,6 +51,7 @@ import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 import Tour from "./components/Tour.vue";
 import TourOffer from "./components/TourOffer.vue";
 import type { TourView } from "./tour";
+import { trayTooltip } from "./desktop";
 
 const startupError = ref("");
 const now = ref(new Date());
@@ -254,6 +255,23 @@ const where = computed(() => {
   return t("where.mercury", { host: p.modem.host, port: p.modem.controlPort });
 });
 
+/** The tray's words (A1), in this window's language: its tooltip follows the station's mode. */
+watch(
+  () => [snapshot.value ? (activeProfile.value?.callsign ?? null) : null, modeWord.value, t("tray.show")] as const,
+  ([call, mode]) => {
+    if (!snapshot.value) return;
+    const text = {
+      tooltip: trayTooltip(call, mode ?? ""),
+      show: t("tray.show"),
+      quit: t("tray.quit"),
+      hiddenTitle: t("tray.hiddenTitle"),
+      hiddenBody: t("tray.hiddenBody"),
+    };
+    invoke("tray_text", { text }).catch((e) => console.warn("tray text:", e));
+  },
+  { immediate: true },
+);
+
 /** The header's station pill (the design canvas): the dial frequency as the strip shows it. */
 const pillFreq = computed(() => formatDigits(shownFreq.value?.hz));
 
@@ -386,12 +404,13 @@ onMounted(async () => {
     void loadBuiltin();
     void reloadTransfers();
     void listenForDrops().catch((e) => console.warn("drag and drop unavailable:", e));
-    const selfMeasure = await invoke<boolean>("ui_ready");
+    // A background start (A1) stays in the tray unless the operator is needed here.
+    const selfMeasure = await invoke<boolean>("ui_ready", { attention: setup.value });
     if (selfMeasure) await measureIpc(200);
   } catch (e) {
     startupError.value = describeError(e);
     // The window is still hidden behind the splash: show it now, with the error.
-    void invoke("ui_ready").catch(() => {});
+    void invoke("ui_ready", { attention: true }).catch(() => {});
   }
 });
 onUnmounted(() => {
