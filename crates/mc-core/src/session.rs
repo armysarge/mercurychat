@@ -55,6 +55,9 @@ fn operator_content(t: FrameType) -> bool {
             | FrameType::QsyPropose
             | FrameType::QsyAnswer
             | FrameType::InfoResponse
+            | FrameType::Typing
+            | FrameType::Reaction
+            | FrameType::Away
     )
 }
 
@@ -85,6 +88,10 @@ pub struct SessionConfig {
     pub proto_minor: u8,
     /// The capabilities this side announces (`default_capabilities()`).
     pub capabilities: Vec<String>,
+    /// This side placed the call (an answering station never marks a ping).
+    pub outgoing: bool,
+    /// A ping (chat extras): our HELLO lists `PING_MARK` besides `capabilities`.
+    pub ping: bool,
     /// Where the link starts: `Plain`, or held until Mercury says.
     pub link: LinkState,
     /// How long Mercury has to say whether the link is encrypted. After that
@@ -96,10 +103,10 @@ pub struct SessionConfig {
 pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
-/// and info (M3c B1). The old `file` is not announced: no build before M4
-/// could accept a file.
+/// and info (M3c B1), and the chat extras (minor 3). The old `file` is not
+/// announced: no build before M4 could accept a file.
 pub fn default_capabilities() -> Vec<String> {
-    ["chat", mch_protocol::CAP_FILE, mch_protocol::CAP_QSY, mch_protocol::CAP_INFO]
+    ["chat", mch_protocol::CAP_FILE, mch_protocol::CAP_QSY, mch_protocol::CAP_INFO, mch_protocol::CAP_EXTRAS]
         .iter()
         .map(|c| c.to_string())
         .collect()
@@ -115,6 +122,12 @@ pub enum PeerMsg {
     InfoRequest(ObjectId, InfoRequest),
     /// Boxed: a station share is large next to the other messages.
     InfoResponse(ObjectId, Box<InfoResponse>),
+    /// The chat extras (minor 3, `extras/1`): the peer started writing.
+    Typing,
+    /// A reaction to the message with this id (`None` takes it back).
+    Reaction(ObjectId, Reaction),
+    /// The answering station's away message.
+    Away(Away),
 }
 
 impl PeerMsg {
@@ -124,6 +137,9 @@ impl PeerMsg {
             PeerMsg::QsyAnswer(..) => FrameType::QsyAnswer,
             PeerMsg::InfoRequest(..) => FrameType::InfoRequest,
             PeerMsg::InfoResponse(..) => FrameType::InfoResponse,
+            PeerMsg::Typing => FrameType::Typing,
+            PeerMsg::Reaction(..) => FrameType::Reaction,
+            PeerMsg::Away(..) => FrameType::Away,
         }
     }
 
@@ -134,6 +150,9 @@ impl PeerMsg {
             PeerMsg::QsyAnswer(..) => "QSY answer",
             PeerMsg::InfoRequest(..) => "information request",
             PeerMsg::InfoResponse(..) => "information",
+            PeerMsg::Typing => "typing notice",
+            PeerMsg::Reaction(..) => "reaction",
+            PeerMsg::Away(..) => "away message",
         }
     }
 
@@ -143,6 +162,9 @@ impl PeerMsg {
             PeerMsg::QsyAnswer(id, a) => a.to_frame(*id),
             PeerMsg::InfoRequest(id, r) => r.to_frame(*id),
             PeerMsg::InfoResponse(id, r) => r.to_frame(*id),
+            PeerMsg::Typing => Ok(typing_frame()),
+            PeerMsg::Reaction(id, r) => r.to_frame(*id),
+            PeerMsg::Away(a) => a.to_frame(),
         }
     }
 
@@ -153,6 +175,9 @@ impl PeerMsg {
             FrameType::QsyAnswer => QsyAnswer::from_frame(f).map(|a| PeerMsg::QsyAnswer(f.id, a)),
             FrameType::InfoRequest => InfoRequest::from_frame(f).map(|r| PeerMsg::InfoRequest(f.id, r)),
             FrameType::InfoResponse => InfoResponse::from_frame(f).map(|r| PeerMsg::InfoResponse(f.id, Box::new(r))),
+            FrameType::Typing => Ok(PeerMsg::Typing),
+            FrameType::Reaction => Reaction::from_frame(f).map(|r| PeerMsg::Reaction(f.id, r)),
+            FrameType::Away => Away::from_frame(f).map(PeerMsg::Away),
             _ => return None,
         })
     }
@@ -210,6 +235,8 @@ pub enum SessionEvent {
         caps: Vec<String>,
         /// The peer's HELLO `max_file`: the largest file it takes.
         max_file: u64,
+        /// The link is a ping (chat extras): a report only, no QSO.
+        ping: bool,
     },
     ChatSubmitted {
         id: ObjectId,
@@ -348,6 +375,8 @@ pub struct Session<'a> {
     decoder: Decoder,
     nonce: ObjectId,
     peer_hello_seen: bool,
+    /// The link is a ping: we marked it, or the caller did (chat extras).
+    ping: bool,
     ack_seen: bool,
     peer_max_chunk: u32,
     peer_info: Option<(String, String, u8)>,
@@ -387,6 +416,7 @@ impl<'a> Session<'a> {
     pub fn new(cfg: SessionConfig, store: &'a mut Store, events: mpsc::UnboundedSender<SessionEvent>) -> Self {
         let pacer = Pacer::new(cfg.nominal_bps, cfg.chunk as usize);
         let link = cfg.link;
+        let ping = cfg.ping;
         Session {
             link,
             link_timed_out: false,
@@ -397,6 +427,7 @@ impl<'a> Session<'a> {
             decoder: Decoder::new(),
             nonce: ObjectId::random(),
             peer_hello_seen: false,
+            ping,
             ack_seen: false,
             peer_max_chunk: 0,
             peer_info: None,
@@ -435,7 +466,16 @@ impl<'a> Session<'a> {
                 let chunk = self.agreed_chunk();
                 let caps = self.caps.clone();
                 let max_file = self.peer_max_file;
-                self.emit(SessionEvent::Negotiated { peer_app: app, peer_version: ver, minor, chunk, caps, max_file });
+                let ping = self.ping;
+                self.emit(SessionEvent::Negotiated {
+                    peer_app: app,
+                    peer_version: ver,
+                    minor,
+                    chunk,
+                    caps,
+                    max_file,
+                    ping,
+                });
             }
         }
     }
@@ -494,7 +534,13 @@ impl<'a> Session<'a> {
             proto_minor: self.cfg.proto_minor,
             nonce: self.nonce.to_hex(),
             callsign: self.cfg.local_call.clone(),
-            capabilities: self.cfg.capabilities.clone(),
+            capabilities: {
+                let mut caps = self.cfg.capabilities.clone();
+                if self.cfg.ping {
+                    caps.push(mch_protocol::PING_MARK.into());
+                }
+                caps
+            },
             max_frame: mch_protocol::MAX_PAYLOAD as u32,
             max_file: self.cfg.max_file,
             max_chunk: self.cfg.chunk,
@@ -887,6 +933,12 @@ impl<'a> Session<'a> {
                         h.callsign, self.cfg.peer_call
                     )));
                 }
+                if h.capabilities.iter().any(|c| c == mch_protocol::PING_MARK) {
+                    if self.cfg.outgoing {
+                        return Err(SessionEnd::Protocol("ping marker from the answering station".into()));
+                    }
+                    self.ping = true;
+                }
                 self.peer_hello_seen = true;
                 self.peer_max_chunk = h.max_chunk;
                 self.peer_max_file = h.max_file;
@@ -1000,8 +1052,14 @@ impl<'a> Session<'a> {
                 let r = Reason::from_frame(&f).map_err(proto_err)?;
                 self.emit(SessionEvent::PeerError { code: r.code, text: r.text });
             }
-            // A minor-1 type without its negotiated capability ends the session (B1).
-            FrameType::QsyPropose | FrameType::QsyAnswer | FrameType::InfoRequest | FrameType::InfoResponse => {
+            // A minor-1 or minor-3 type without its negotiated capability ends the session (B1).
+            FrameType::QsyPropose
+            | FrameType::QsyAnswer
+            | FrameType::InfoRequest
+            | FrameType::InfoResponse
+            | FrameType::Typing
+            | FrameType::Reaction
+            | FrameType::Away => {
                 if !self.negotiated(f.ftype) {
                     return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
                 }

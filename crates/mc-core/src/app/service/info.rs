@@ -86,6 +86,10 @@ impl App {
             PeerMsg::InfoRequest(id, req) => self.answer_info(id, req.what),
             PeerMsg::InfoResponse(id, r) => self.on_info_response(id, *r),
             m @ (PeerMsg::QsyPropose(..) | PeerMsg::QsyAnswer(..)) => self.on_peer_qsy(m),
+            // The chat extras: handled from Task 4 of the chat-extras plan.
+            m @ (PeerMsg::Typing | PeerMsg::Reaction(..) | PeerMsg::Away(..)) => {
+                tracing::debug!("the peer's {} is not handled yet", m.what())
+            }
         }
     }
 

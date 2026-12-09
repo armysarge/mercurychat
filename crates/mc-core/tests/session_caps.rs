@@ -70,6 +70,11 @@ fn run(mut st: Station, info: mc_core::ConnectInfo) -> Side {
 
 /// A calls B, which listens; both sessions run. B speaks `b_minor` with `b_caps`.
 async fn pair(dir: &Path, b_minor: u8, b_caps: &[&str]) -> (Arc<FakeNet>, Side, Side) {
+    pair_ping(dir, b_minor, b_caps, false).await
+}
+
+/// As `pair`; with `ping`, A's call is a ping (it lists the ping marker).
+async fn pair_ping(dir: &Path, b_minor: u8, b_caps: &[&str], ping: bool) -> (Arc<FakeNet>, Side, Side) {
     let net = FakeNet::start().await;
     let defaults = default_capabilities();
     let a_caps: Vec<&str> = defaults.iter().map(String::as_str).collect();
@@ -80,7 +85,9 @@ async fn pair(dir: &Path, b_minor: u8, b_caps: &[&str]) -> (Arc<FakeNet>, Side, 
     b.set_listen(true).await.unwrap();
     let callee = Callsign::parse(B).unwrap();
     let (ia, ib) = tokio::join!(a.call(&callee, Duration::from_secs(10)), b.wait_incoming(Duration::from_secs(10)));
-    (net, run(a, ia.unwrap()), run(b, ib.unwrap()))
+    let mut ia = ia.unwrap();
+    ia.ping = ping;
+    (net, run(a, ia), run(b, ib.unwrap()))
 }
 
 fn every_peer_msg(id: ObjectId) -> Vec<PeerMsg> {
@@ -97,6 +104,10 @@ fn every_peer_msg(id: ObjectId) -> Vec<PeerMsg> {
                 reason: None,
             }),
         ),
+        // The chat extras (extras/1, minor 3).
+        PeerMsg::Typing,
+        PeerMsg::Reaction(id, Reaction { emoji: Some("😎".into()) }),
+        PeerMsg::Away(Away { text: "Out walking the dog".into() }),
     ]
 }
 
@@ -135,7 +146,10 @@ async fn old_peer_never_receives_new_frames() {
     while let Some(f) = d.next_frame().unwrap() {
         types.push(f.ftype as u8);
     }
-    assert!(types.iter().all(|t| !(0x30..=0x41).contains(t)), "a new frame type reached the old peer: {types:x?}");
+    assert!(
+        types.iter().all(|t| !(0x30..=0x41).contains(t) && !(0x12..=0x14).contains(t)),
+        "a new frame type reached the old peer: {types:x?}"
+    );
     assert!(types.contains(&(FrameType::Chat as u8)), "{types:x?}");
     net.set_hold_from(0, false);
     net.inject(0, bytes);
@@ -217,4 +231,62 @@ async fn minor1_peer_never_receives_file_frames() {
     while let Some(f) = d.next_frame().unwrap() {
         assert!(!(0x20..=0x26).contains(&(f.ftype as u8)), "a file frame reached the minor-1 peer: {:?}", f.ftype);
     }
+}
+
+/// Chat extras: a peer that lists everything but extras/1 never gets TYPING,
+/// and a TYPING it is sent anyway ends its session.
+#[tokio::test(flavor = "multi_thread")]
+async fn extras_frame_without_capability_ends_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let (net, mut a, mut b) = pair(dir.path(), 2, &["chat", "file/2", "qsy/1", "info/1"]).await;
+    let (_, caps) = a.negotiated().await;
+    assert!(!caps.iter().any(|c| c == mch_protocol::CAP_EXTRAS), "{caps:?}");
+    b.negotiated().await;
+    net.inject(0, encode(&typing_frame()).unwrap());
+    let end = tokio::time::timeout(Duration::from_secs(10), b.end).await.expect("B's session ended").unwrap();
+    assert!(matches!(end, SessionEnd::Protocol(_)), "{end:?}");
+}
+
+/// Chat extras: a ping is marked in the caller's HELLO; both sides learn it,
+/// and the marker is never part of the negotiated set.
+#[tokio::test(flavor = "multi_thread")]
+async fn ping_marker_is_sent_and_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let defaults = default_capabilities();
+    let caps: Vec<&str> = defaults.iter().map(String::as_str).collect();
+    let (_net, mut a, mut b) = pair_ping(dir.path(), mch_protocol::MINOR, &caps, true).await;
+    for side in [&mut a, &mut b] {
+        match side.next("Negotiated", |e| matches!(e, SessionEvent::Negotiated { .. })).await {
+            SessionEvent::Negotiated { ping, caps, .. } => {
+                assert!(ping, "both sides know it is a ping");
+                assert!(!caps.iter().any(|c| c == mch_protocol::PING_MARK), "{caps:?}");
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// An ordinary call is not a ping on either side.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ordinary_call_is_not_a_ping() {
+    let dir = tempfile::tempdir().unwrap();
+    let defaults = default_capabilities();
+    let caps: Vec<&str> = defaults.iter().map(String::as_str).collect();
+    let (_net, mut a, mut b) = pair(dir.path(), mch_protocol::MINOR, &caps).await;
+    for side in [&mut a, &mut b] {
+        match side.next("Negotiated", |e| matches!(e, SessionEvent::Negotiated { .. })).await {
+            SessionEvent::Negotiated { ping, .. } => assert!(!ping),
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// Only a caller may mark a ping: an answering station that lists the marker
+/// ends the caller's session.
+#[tokio::test(flavor = "multi_thread")]
+async fn ping_marker_from_the_answerer_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, a, _b) = pair(dir.path(), mch_protocol::MINOR, &["chat", "extras/1", "ping"]).await;
+    let end = tokio::time::timeout(Duration::from_secs(10), a.end).await.expect("A's session ended").unwrap();
+    assert!(matches!(&end, SessionEnd::Protocol(m) if m.contains("ping")), "{end:?}");
 }
