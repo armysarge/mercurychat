@@ -353,7 +353,8 @@
       "beacon": "Beacon",
       "files": "Files",
       "modem": "Modem",
-      "encryption": "Encryption"
+      "encryption": "Encryption",
+      "computer": "This computer"
     },
     "setup": {
       "title": "Setup",
@@ -1843,5 +1844,23 @@
         "body": "You are ready to go on the air. 73!"
       }
     }
+  },
+  "computer": {
+    "heading": "This computer",
+    "signIn": "Start MercuryChat when I sign in",
+    "signInHelp": "MercuryChat starts with your computer. It never keys the radio at start, and it never turns on answering calls by itself.",
+    "background": "Start in the background",
+    "backgroundHelp": "After starting with your computer, MercuryChat stays in the tray with no window. The window still opens if something needs you, such as setup or an error.",
+    "close": "When I close the window",
+    "closeQuit": "Quit MercuryChat",
+    "closeTray": "Keep it running in the tray",
+    "closeHelp": "In the tray, your station keeps listening and sends its scheduled beacons, and notifications still come through. Use Quit in the tray icon's menu to stop it. If your desktop shows no tray icon, start MercuryChat again to bring its window back.",
+    "saveFailed": "Could not change this setting: {reason}"
+  },
+  "tray": {
+    "show": "Show MercuryChat",
+    "quit": "Quit MercuryChat",
+    "hiddenTitle": "MercuryChat is still running",
+    "hiddenBody": "It is in the tray and still listening. Quit it from the tray icon's menu."
   }
 }
