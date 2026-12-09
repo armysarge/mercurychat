@@ -29,7 +29,21 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 10, sql: MIGRATION_10 },
     Migration { to: 11, sql: MIGRATION_11 },
     Migration { to: 12, sql: MIGRATION_12 },
+    Migration { to: 13, sql: MIGRATION_13 },
 ];
+
+/// Chat extras (9 Dec 2026): one reaction per station per message. A message
+/// is known by its peer and wire id; `by_me` says whose reaction it is.
+const MIGRATION_13: &str = r#"
+CREATE TABLE reactions (
+  peer        TEXT NOT NULL,
+  message_id  BLOB NOT NULL CHECK (length(message_id) = 16),
+  by_me       INTEGER NOT NULL CHECK (by_me IN (0, 1)),
+  emoji       TEXT NOT NULL,
+  at_utc      TEXT NOT NULL,
+  PRIMARY KEY (peer, message_id, by_me)
+);
+"#;
 
 /// Station ID (8 Dec 2026): a station heard by its `DE <CALL>` after a link.
 /// SQLite cannot change a CHECK, so the table is rebuilt with every column

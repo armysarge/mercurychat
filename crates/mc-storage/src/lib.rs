@@ -270,6 +270,14 @@ fn message_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<MessageRow> {
     })
 }
 
+/// A reaction to a message (chat extras): this side's (`by_me`) or the peer's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReactionRow {
+    pub message_id: [u8; 16],
+    pub by_me: bool,
+    pub emoji: String,
+}
+
 pub fn now_utc() -> String {
     chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
@@ -399,6 +407,53 @@ impl Store {
                 message_row,
             )
             .optional()?)
+    }
+
+    /// Whether a message with this id exists in this conversation, either way.
+    pub fn has_message(&self, peer: &str, id: &[u8; 16]) -> Result<bool> {
+        let n: i64 = self.conn.query_row(
+            "SELECT count(*) FROM messages WHERE peer = ?1 AND wire_id = ?2",
+            params![peer, &id[..]],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Set (or, with `None`, take back) this side's or the peer's reaction to a message.
+    pub fn set_reaction(&mut self, peer: &str, id: &[u8; 16], by_me: bool, emoji: Option<&str>) -> Result<()> {
+        match emoji {
+            Some(e) => self.conn.execute(
+                "INSERT INTO reactions (peer, message_id, by_me, emoji, at_utc) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (peer, message_id, by_me) DO UPDATE SET emoji = excluded.emoji, at_utc = excluded.at_utc",
+                params![peer, &id[..], by_me, e, now_utc()],
+            )?,
+            None => self.conn.execute(
+                "DELETE FROM reactions WHERE peer = ?1 AND message_id = ?2 AND by_me = ?3",
+                params![peer, &id[..], by_me],
+            )?,
+        };
+        Ok(())
+    }
+
+    /// The reactions to these messages in this conversation, both sides.
+    pub fn reactions_for(&self, peer: &str, ids: &[[u8; 16]]) -> Result<Vec<ReactionRow>> {
+        let mut st =
+            self.conn.prepare("SELECT message_id, by_me, emoji FROM reactions WHERE peer = ?1 AND message_id = ?2")?;
+        let mut out = Vec::new();
+        for id in ids {
+            let rows = st.query_map(params![peer, &id[..]], |r| {
+                let b: Vec<u8> = r.get(0)?;
+                let mut message_id = [0u8; 16];
+                if b.len() == 16 {
+                    message_id.copy_from_slice(&b);
+                }
+                Ok(ReactionRow { message_id, by_me: r.get(1)?, emoji: r.get(2)? })
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Ok(out)
     }
 
     /// Up to `limit` messages before `before_seq` (or the latest), oldest first.

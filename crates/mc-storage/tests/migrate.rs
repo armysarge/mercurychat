@@ -334,3 +334,21 @@ fn migration_12_heard_takes_station_ids() {
         .unwrap();
     assert_eq!(index, 1, "the callsign-and-time index is back");
 }
+
+/// Chat extras: version 13 adds the reactions table, and a version-12
+/// database upgrades to it with its chat intact.
+#[test]
+fn migration_13_adds_reactions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let mut s = Store::open_with_migrations(&path, &MIGRATIONS[..12]).unwrap();
+    s.store_incoming_chat("ZS6ABC", &ID, "hello", 1).unwrap();
+    drop(s);
+    assert_eq!(version(&path), 12);
+    assert!(!has_table(&path, "reactions"));
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 13);
+    chat_survives(&s);
+    drop(s);
+    assert!(has_table(&path, "reactions"));
+}

@@ -137,3 +137,42 @@ fn migration_3_on_an_m1_database() {
     assert_eq!(backups.len(), 1, "a backup is taken before the upgrade");
     assert!(Path::new(&backups[0].as_ref().unwrap().path()).to_string_lossy().contains("-v2-"));
 }
+
+// ---- chat extras: reactions (one per station per message)
+
+#[test]
+fn reaction_set_replace_clear() {
+    let mut s = Store::open_in_memory().unwrap();
+    s.store_incoming_chat("ZS6AAA", &id(1), "hi", 1).unwrap();
+    s.set_reaction("ZS6AAA", &id(1), true, Some("👍")).unwrap();
+    s.set_reaction("ZS6AAA", &id(1), true, Some("😄")).unwrap();
+    let r = s.reactions_for("ZS6AAA", &[id(1)]).unwrap();
+    assert_eq!(r.len(), 1);
+    assert_eq!((r[0].message_id, r[0].by_me, r[0].emoji.as_str()), (id(1), true, "😄"));
+    s.set_reaction("ZS6AAA", &id(1), true, None).unwrap();
+    assert!(s.reactions_for("ZS6AAA", &[id(1)]).unwrap().is_empty());
+}
+
+#[test]
+fn reactions_for_returns_both_sides_of_that_peer_only() {
+    let mut s = Store::open_in_memory().unwrap();
+    out(&mut s, "ZS6AAA", 1, "ours");
+    s.set_reaction("ZS6AAA", &id(1), true, Some("👍")).unwrap();
+    s.set_reaction("ZS6AAA", &id(1), false, Some("🙏")).unwrap();
+    s.set_reaction("ZS6BBB", &id(1), false, Some("😎")).unwrap();
+    let mut r = s.reactions_for("ZS6AAA", &[id(1), id(2)]).unwrap();
+    r.sort_by_key(|r| r.by_me);
+    let got: Vec<(bool, &str)> = r.iter().map(|r| (r.by_me, r.emoji.as_str())).collect();
+    assert_eq!(got, [(false, "🙏"), (true, "👍")]);
+}
+
+#[test]
+fn has_message_both_directions() {
+    let mut s = Store::open_in_memory().unwrap();
+    out(&mut s, "ZS6AAA", 1, "ours");
+    s.store_incoming_chat("ZS6AAA", &id(2), "theirs", 1).unwrap();
+    assert!(s.has_message("ZS6AAA", &id(1)).unwrap());
+    assert!(s.has_message("ZS6AAA", &id(2)).unwrap());
+    assert!(!s.has_message("ZS6AAA", &id(3)).unwrap());
+    assert!(!s.has_message("ZS6BBB", &id(1)).unwrap());
+}
