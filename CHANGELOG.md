@@ -1,6 +1,10 @@
 # Planning changes
 
-## Unreleased: chat extras
+## 0.5.0-beta.2 — 9 December 2026
+
+Its release notes were these sections.
+
+### chat extras
 
 - **Ping (get report):** "Ping SIM1 (get report)" in a station's menu makes a short call, asks how they hear you, and hangs up. The Heard row and the activity log then say "they hear you at −3 dB · you hear them at +2 dB" (or "no answer", "no report"). It is allowed whenever a call is, and stops after 90 seconds at most. The station you ping gets no QSO record and no incoming-call notice, only a line in its activity log.
 - **"Is typing":** when you start a message, a linked station sees that you are typing. It goes once per message, and not while something is still being sent or the link is weak. Turn it off under **Settings → Chat**.
@@ -9,7 +13,7 @@
 - **Both stations need this version.** Older MercuryChat stations get none of the extras, and a ping to them looks like a short chat there.
 - Not tested on the air.
 
-## Unreleased: start with the computer and the tray
+### start with the computer and the tray
 
 - **Settings → This computer** has three new settings, all off by default:
   - **Start MercuryChat when I sign in.**
@@ -21,18 +25,18 @@
 - **Linux:** the tray needs `libayatana-appindicator3`, which the `.deb` and Arch packages now depend on. GNOME shows tray icons only with the AppIndicator extension; without it, start MercuryChat again to bring its window back.
 - Not tested yet: the second start and the sign-in start on an installed build, and anything on Linux.
 
-## Unreleased: dependencies
+### dependencies
 
 - **vue-i18n 11.4.20 → 11.4.25**, for GHSA-786j-gfwp-vhm5 (its `escapeParameter` sanitizer could leave HTML elements open on a page rendered on a server). MercuryChat renders no pages on a server and doesn't turn on `escapeParameter`, so it wasn't exposed; the update clears the 3 Dependabot alerts.
 
-## Unreleased: app tour
+### app tour
 
 - **A quick tour of the main controls:** your station and frequency, Answering calls, Call CQ, Beacons, Broadcast, the On air list, the Heard list, calling and sending messages, Chats, the map and the rest of the menu. A spotlight moves from control to control with a line or two about each, and Back, Next and Skip tour (or the arrow keys and Escape).
 - **Offered once** when your station is set up and idle: after first setup, or after updating for a station you already have. It's always under **Settings → About → Take the tour**.
 - **Nothing is sent during the tour:** it only points, and the controls behind it can't be pressed. If a call starts, the tour closes and shows the call. Otherwise it puts you back where you were when it ends.
 - In English, Spanish, French and Brazilian Portuguese. With reduced motion set in your system, the spotlight jumps instead of gliding.
 
-## Unreleased: station ID
+### station ID
 
 - **When a link ends, MercuryChat sends your callsign** as a short broadcast, `DE <yourcall>`, that any Mercury station can read, even with encryption on. The station that hung up goes first, the other about 10 seconds later. It waits for a clear channel like everything else, and gives up after 2 minutes; the activity log says so if it does.
 - **Mercury identifies only the calling station**, once, in its call, and the station that answers not at all. So 9 minutes into a link a notice says your callsign has not gone out, with **End and identify**.
@@ -40,7 +44,7 @@
 - We asked Mercury to identify during a link: Rhizomatica/mercury#754.
 - Not tested on the air.
 
-## Unreleased: listen before transmit
+### listen before transmit
 
 - **MercuryChat waits for a clear channel before it transmits.** A call, a CQ, Beacon now, a broadcast message, a QSY suggestion and Tune now wait until the channel has been clear for 3 seconds, as Mercury's busy detector hears it (Listen before transmit in the modem settings, on by default). Before, only the automatic beacon listened, and for at most 10 seconds; everything else keyed at once, over whoever was already on the channel.
 - **While something waits,** "Waiting for a clear channel: CQ, 0:12" shows under the header with **Send now** and **Cancel**. One thing waits at a time, and it gives up after 2 minutes ("not sent: the channel stayed busy for 2 minutes"). A waiting call shows as Calling, and Tune's button reads Waiting.
@@ -49,7 +53,7 @@
 - With Listen before transmit off, the channel shows **Off**.
 - Not tested on the air.
 
-## Unreleased: time between broadcasts
+### time between broadcasts
 
 - **One CQ, one broadcast message and one QSY suggestion a minute,** each on its own clock, so a CQ does not hold a message back. Before, nothing stopped them being sent again and again by hand.
 - **No two beacons closer than the beacon interval, Beacon now included.** Beacon now restarts the schedule: the next automatic beacon comes an interval after it.
@@ -58,7 +62,7 @@
 - Calls and Tune are not limited. The times start again from nothing when MercuryChat restarts.
 - Not tested on the air.
 
-## Unreleased: Mercury recovery and callsigns
+### Mercury recovery and callsigns
 
 - **A command Mercury never answers** no longer leaves the modem refusing calls, CQs and Tune until the connection happens to close: MercuryChat connects to Mercury again at once. A hang-up that could not get through (Disconnect or Abort during a session) now ends the link on both sides, instead of doing nothing.
 - **A mode change sent during a session,** which Mercury turns down, no longer makes MercuryChat refuse every later command.
@@ -66,7 +70,7 @@
 - **A CQ that timed out** is reported as possibly sent, not as refused.
 - **Smaller fixes:** the activity log no longer says PENDING means "a transmission is queued"; a received file named like a Windows device (`COM¹`, `CONIN$`) gets a `_` in front, as `CON` already did.
 
-## Unreleased: frequency suggestions
+### frequency suggestions
 
 - **The starting frequencies keep clear of the busy digital spots.** They no longer sit on the dial frequencies WSJT-X uses for FT8, FT4, JT65, JT9 and WSPR, or on the FT8 DXpedition spot on 20 m: 40 m (regions 1 and 3) moved to 7.042, 20 m to 14.085, 15 m to 21.085 and 12 m to 24.928. **17 m has no suggestion**, because its digital segment is full of those spots. They are still drafts from the IARU band plans, not official, and still editable. The "(suggested)" in their names and the "suggested" badge are gone. A list you already have keeps its old entries; delete them and use Restore suggested to get the new ones.
 
