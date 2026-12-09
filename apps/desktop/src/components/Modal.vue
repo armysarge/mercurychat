@@ -5,7 +5,8 @@
 import { nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-const props = defineProps<{ open: boolean; title: string }>();
+/** `focus`: what takes focus on opening, when not the first field or button. */
+const props = defineProps<{ open: boolean; title: string; focus?: string }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const titleId = useId();
@@ -18,7 +19,7 @@ watch(
     if (on) {
       from = document.activeElement as HTMLElement | null;
       await nextTick();
-      const first = box.value?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), button:not([disabled]):not(.modal-close)");
+      const first = (props.focus ? box.value?.querySelector<HTMLElement>(props.focus) : null) ?? box.value?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), button:not([disabled]):not(.modal-close)");
       (first ?? box.value)?.focus();
     } else if (from) {
       await nextTick();

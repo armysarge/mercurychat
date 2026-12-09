@@ -351,6 +351,7 @@
       "appearance": "Appearance",
       "about": "About",
       "beacon": "Beacon",
+      "chat": "Chat",
       "files": "Files",
       "modem": "Modem",
       "encryption": "Encryption",
@@ -1924,5 +1925,21 @@
       "unsupported": "Not supported by this station",
       "unknownEmoji": "That is not one of the reactions"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "Call {peer}?",
+      "body": "This transmits and starts a link.",
+      "go": "Call"
+    },
+    "ping": {
+      "title": "Ping {peer}?",
+      "body": "This makes a short call to ask how they hear you, then ends it.",
+      "go": "Ping"
+    },
+    "dontAsk": "Don't ask again",
+    "cancel": "Cancel",
+    "setting": "Ask before calling",
+    "settingHint": "Call and Ping ask first, because they transmit. Picking a station only opens its chat."
   }
 }

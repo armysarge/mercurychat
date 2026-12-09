@@ -4,6 +4,7 @@
 import { computed, reactive } from "vue";
 import { call, describeError } from "./api";
 import type { ChatMessage } from "./bindings/ChatMessage";
+import { askToCall } from "./callConfirmState";
 import { autoAwayDue, pingText, type PingResult, shouldSendTyping, typingShown } from "./chatExtras.ts";
 import { sendTyping } from "./chatPrefs";
 import { t } from "./i18n";
@@ -104,6 +105,7 @@ export function pingLine(r: PingResult, withPeer = true): string {
 }
 
 export async function pingStation(peer: string) {
+  if (!(await askToCall("ping", peer))) return;
   extrasUi.pinging = peer;
   await act(async () => {
     try {

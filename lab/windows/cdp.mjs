@@ -101,15 +101,25 @@ export async function until(s, expr, what, ms = 10000) {
     if (v) return v;
     await sleep(100);
   }
-  throw new Error(`timed out waiting for ${what}: ${await s.eval("document.body.innerText")}`);
+  throw new Error(`timed out waiting for ${what}: ${await s.eval("document.body?.innerText ?? '(no page body)'")}`);
 }
 
 /** The plain first-use screen (M5): a new install opens the setup wizard;
  *  "Set up without the guide" leads to the screen the older checks drive.
  *  Waits for `text` on it. */
 export async function firstUse(port, text, ms = 40000) {
-  const s = await page(port, (t) => t.includes(text) || t.includes("Set up without the guide"), "the first-use screen", ms);
+  const firstScreen = (t) => t.includes(text) || t.includes("Set up without the guide");
+  const s = await page(port, firstScreen, "the first-use screen", ms);
+  // Lab sessions start with "Ask before calling" off (the WebView profile is kept
+  // per port), so checks that press Call are not held by the question;
+  // call-confirm-check.mjs turns it on. The setting is read as the page loads.
+  if ((await s.eval("localStorage.getItem('mc.askBeforeCall')")) !== "0") {
+    await s.eval("localStorage.setItem('mc.askBeforeCall', '0'); location.reload()");
+    await sleep(500);
+    await until(s, `!!document.body && (${firstScreenExpr(text)})`, "the first-use screen after a reload", ms);
+  }
   await s.eval("document.querySelector('button.skip-wizard')?.click()");
-  await until(s, `document.body.innerText.includes(${JSON.stringify(text)})`, "the first-use screen", 15000);
+  await until(s, `!!document.body?.innerText.includes(${JSON.stringify(text)})`, "the first-use screen", 15000);
   return s;
 }
+const firstScreenExpr = (text) => `document.body.innerText.includes(${JSON.stringify(text)}) || document.body.innerText.includes("Set up without the guide")`;

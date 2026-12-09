@@ -352,6 +352,7 @@
       "appearance": "Aparência",
       "about": "Sobre",
       "beacon": "Beacon",
+      "chat": "Chat",
       "files": "Arquivos",
       "modem": "Modem",
       "encryption": "Criptografia",
@@ -1925,5 +1926,21 @@
       "unsupported": "Não suportado por esta estação",
       "unknownEmoji": "Essa não é uma das reações"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "Chamar {peer}?",
+      "body": "Isto transmite e inicia um enlace.",
+      "go": "Chamar"
+    },
+    "ping": {
+      "title": "Ping em {peer}?",
+      "body": "Faz uma chamada curta para saber como a estação ouve você e depois a encerra.",
+      "go": "Ping"
+    },
+    "dontAsk": "Não perguntar de novo",
+    "cancel": "Cancelar",
+    "setting": "Perguntar antes de chamar",
+    "settingHint": "Chamar e Ping perguntam antes, porque transmitem. Escolher uma estação só abre a conversa."
   }
 }

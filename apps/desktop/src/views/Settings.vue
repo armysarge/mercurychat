@@ -35,7 +35,7 @@ import { restartWizard, wizard } from "../wizardState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "encryption", "computer", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "encryption", "computer", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
 const tab = ref<Tab>(
@@ -179,7 +179,6 @@ async function chooseFinalise(on: boolean) {
       <p class="muted small">{{ t("appearance.hint") }}</p>
       <p v-if="languageError" class="err" role="alert">{{ languageError }}</p>
     </section>
-    <ChatSettings />
     <ThemePicker />
     </div>
     <div v-show="tab === 'station'" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
@@ -271,6 +270,10 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'beacon'" id="panel-beacon" class="panel" role="tabpanel" aria-labelledby="tab-beacon">
       <BeaconSettings v-if="tab === 'beacon'" />
+    </div>
+    <!-- Writing messages, asking before calling, and away: no longer under Appearance (owner, 9 Dec 2026). -->
+    <div v-show="tab === 'chat'" id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat">
+      <ChatSettings />
     </div>
     <div v-show="tab === 'files'" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
     <FileSettings />

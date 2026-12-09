@@ -352,6 +352,7 @@
       "appearance": "Apparence",
       "about": "À propos",
       "beacon": "Balise",
+      "chat": "Discussion",
       "files": "Fichiers",
       "modem": "Modem",
       "encryption": "Chiffrement",
@@ -1925,5 +1926,21 @@
       "unsupported": "Cette station ne le prend pas en charge",
       "unknownEmoji": "Ce n'est pas une des réactions"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "Appeler {peer} ?",
+      "body": "Cela émet et ouvre une liaison.",
+      "go": "Appeler"
+    },
+    "ping": {
+      "title": "Ping {peer} ?",
+      "body": "Cela fait un court appel pour savoir comment la station vous reçoit, puis y met fin.",
+      "go": "Ping"
+    },
+    "dontAsk": "Ne plus demander",
+    "cancel": "Annuler",
+    "setting": "Demander avant d'appeler",
+    "settingHint": "Appeler et Ping demandent d'abord, car ils émettent. Choisir une station ouvre seulement sa discussion."
   }
 }

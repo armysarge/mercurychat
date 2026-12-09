@@ -33,6 +33,7 @@ import ContextMenu from "./components/ContextMenu.vue";
 import StationMenu from "./components/StationMenu.vue";
 import { countdown } from "./components/countdown";
 import SendFileDialog from "./components/SendFileDialog.vue";
+import CallConfirm from "./components/CallConfirm.vue";
 import Sidebar from "./components/Sidebar.vue";
 import StationStrip from "./components/StationStrip.vue";
 import WindowControls from "./components/WindowControls.vue";
@@ -576,6 +577,7 @@ onUnmounted(() => {
   <ContextMenu />
   <StationMenu />
   <SendFileDialog />
+  <CallConfirm />
   <BroadcastDetail />
   <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
   <TourOffer v-if="snapshot && !setup && !startupError" :setup="setup" />

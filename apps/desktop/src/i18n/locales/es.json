@@ -352,6 +352,7 @@
       "appearance": "Apariencia",
       "about": "Acerca de",
       "beacon": "Baliza",
+      "chat": "Chat",
       "files": "Archivos",
       "modem": "Módem",
       "encryption": "Cifrado",
@@ -1925,5 +1926,21 @@
       "unsupported": "Esta estación no lo admite",
       "unknownEmoji": "Esa no es una de las reacciones"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "¿Llamar a {peer}?",
+      "body": "Esto transmite e inicia un enlace.",
+      "go": "Llamar"
+    },
+    "ping": {
+      "title": "¿Ping a {peer}?",
+      "body": "Hace una llamada corta para saber cómo le oyen y luego la termina.",
+      "go": "Ping"
+    },
+    "dontAsk": "No volver a preguntar",
+    "cancel": "Cancelar",
+    "setting": "Preguntar antes de llamar",
+    "settingHint": "Llamar y Ping preguntan antes, porque transmiten. Elegir una estación solo abre su chat."
   }
 }

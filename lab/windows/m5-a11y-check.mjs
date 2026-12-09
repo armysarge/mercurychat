@@ -28,7 +28,7 @@ const ZOOMS = [
   ["zoom150", Math.round(1366 / 1.5), Math.round(768 / 1.5)],
   ["zoom200", Math.round(1366 / 2), Math.round(768 / 2)],
 ];
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "files", "notifications", "appearance", "about"];
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "appearance", "about"];
 const rail = (name) => `[...document.querySelectorAll('.rail button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)})`;
 
 const results = [];
