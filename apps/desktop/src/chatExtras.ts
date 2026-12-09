@@ -35,6 +35,7 @@ export function pingText(r: PingResult, t: Translate): string {
       : t("extras.ping.reportThey", { they });
   }
   if (r.outcome === "report" || r.outcome === "noReport") return t("extras.ping.noReport");
+  if (r.outcome === "cancelled") return t("extras.ping.cancelled");
   return t("extras.ping.noAnswer");
 }
 

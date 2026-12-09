@@ -1865,6 +1865,7 @@
       "reportThey": "ouvem você a {they}",
       "noReport": "sem reporte",
       "noAnswer": "sem resposta",
+      "cancelled": "cancelado",
       "away": "ausente: {text}",
       "lastTitle": "O último ping (obter reporte)"
     },

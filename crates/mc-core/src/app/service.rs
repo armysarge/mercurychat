@@ -594,6 +594,16 @@ impl App {
     }
 
     fn handle(&mut self, cmd: AppCommand) -> Result<CommandOk, AppError> {
+        // A call stopped by hand ends a ping that was not answered (chat extras).
+        let stops_call = matches!(cmd, AppCommand::CancelCall | AppCommand::Abort | AppCommand::CancelWait);
+        let r = self.handle_command(cmd);
+        if stops_call && r.is_ok() {
+            self.extras_call_stopped();
+        }
+        r
+    }
+
+    fn handle_command(&mut self, cmd: AppCommand) -> Result<CommandOk, AppError> {
         match cmd {
             AppCommand::Snapshot => self.snapshot().map(CommandOk::Snapshot),
             AppCommand::ValidateProfile { profile } => {

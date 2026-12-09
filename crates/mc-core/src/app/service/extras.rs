@@ -70,6 +70,7 @@ fn ping_note(peer: &str, outcome: &str, they: Option<Decibels>, we: Option<Decib
         }
         ("report", Some(t), None) => format!("Ping {peer}: they hear you at {}", db_text(t)),
         ("noAnswer", ..) => format!("Ping {peer}: no answer"),
+        ("cancelled", ..) => format!("Ping {peer}: cancelled"),
         _ => format!("Ping {peer}: no report"),
     };
     if let Some(a) = away {
@@ -120,8 +121,9 @@ impl App {
         self.end_ping(outcome, they, true);
     }
 
-    /// As `finish_ping`; `hang_up` false when the link has already ended.
-    fn end_ping(&mut self, outcome: &str, they: Option<Decibels>, hang_up: bool) {
+    /// As `finish_ping`; `stop` false when the link or call has already ended
+    /// (nothing more is sent to the modem).
+    fn end_ping(&mut self, outcome: &str, they: Option<Decibels>, stop: bool) {
         let Some(run) = self.extras.ping.take() else { return };
         let linked = run.linked.is_some();
         let we = if linked { self.we_hear() } else { None };
@@ -134,11 +136,12 @@ impl App {
             outcome: outcome.into(),
         });
         self.emit(note);
+        if !stop {
+            return;
+        }
         if linked {
-            if hang_up {
-                if let Err(e) = self.command_modem(ModemCmd::Disconnect) {
-                    tracing::warn!("could not hang up after the ping: {e}");
-                }
+            if let Err(e) = self.command_modem(ModemCmd::Disconnect) {
+                tracing::warn!("could not hang up after the ping: {e}");
             }
         } else {
             // Not answered in time: stop the call, or what waits for the channel.
@@ -168,6 +171,15 @@ impl App {
         }
         let linked = self.extras.ping.as_ref().is_some_and(|p| p.linked.is_some());
         self.finish_ping(if linked { "noReport" } else { "noAnswer" }, None);
+    }
+
+    /// The operator stopped the call (Cancel call, Abort, or the wait for a
+    /// clear channel cancelled): an unanswered ping ends here, so its cap can
+    /// never stop a later call.
+    pub(super) fn extras_call_stopped(&mut self) {
+        if self.extras.ping.as_ref().is_some_and(|p| p.linked.is_none()) {
+            self.end_ping("cancelled", None, false);
+        }
     }
 
     /// The call failed: a ping in progress got no answer.

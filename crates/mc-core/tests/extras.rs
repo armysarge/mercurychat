@@ -296,6 +296,22 @@ async fn ping_cap_stops_an_unanswered_call() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ping_cancelled_by_hand_ends_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    // A long cap: the result must come from the cancel, not the cap.
+    let windows = PingWindows { answer: Duration::from_secs(30), whole: Duration::from_secs(60) };
+    let mut app = app(dir.path(), 4.5, Some(windows)).await;
+    app.call(AppCommand::Ping { peer: PEER.into() }).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    app.call(AppCommand::CancelCall).await.unwrap();
+    let r = app.event(Duration::from_secs(5), ping_result).await.expect("a ping result after the cancel");
+    assert!(matches!(r, AppEvent::PingResult { ref outcome, .. } if outcome == "cancelled"), "{r:?}");
+    let note = app.event(Duration::from_secs(5), activity("ping")).await.expect("a log line");
+    assert_eq!(note, "Ping ZS6PEER: cancelled");
+    app.idle().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ping_is_refused_like_a_call_during_a_session() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app(dir.path(), 4.5, None).await;

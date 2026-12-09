@@ -44,6 +44,7 @@ test("ping_text_for_each_outcome_with_a_true_minus", () => {
   assert.equal(pingText(ping({ outcome: "noReport" }), t), "extras.ping.noReport");
   assert.equal(pingText(ping({ outcome: "noAnswer" }), t), "extras.ping.noAnswer");
   assert.equal(pingText(ping({ outcome: "failed" }), t), "extras.ping.noAnswer");
+  assert.equal(pingText(ping({ outcome: "cancelled" }), t), "extras.ping.cancelled");
   // A report without a figure reads as no report.
   assert.equal(pingText(ping({ outcome: "report" }), t), "extras.ping.noReport");
 });

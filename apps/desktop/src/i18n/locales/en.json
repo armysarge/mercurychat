@@ -1864,6 +1864,7 @@
       "reportThey": "they hear you at {they}",
       "noReport": "no report",
       "noAnswer": "no answer",
+      "cancelled": "cancelled",
       "away": "away: {text}",
       "lastTitle": "The last ping (get report)"
     },
