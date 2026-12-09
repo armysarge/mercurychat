@@ -4,6 +4,7 @@
 //! `mc://event`.
 
 mod appearance;
+mod desktop;
 mod devserver;
 mod links;
 mod probe;
