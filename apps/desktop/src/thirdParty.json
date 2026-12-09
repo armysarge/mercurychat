@@ -3858,28 +3858,28 @@
  },
  {
   "name": "@intlify/core-base",
-  "version": "11.4.20",
+  "version": "11.4.25",
   "licence": "MIT",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/@intlify/core-base"
  },
  {
   "name": "@intlify/devtools-types",
-  "version": "11.4.20",
+  "version": "11.4.25",
   "licence": "MIT",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/@intlify/devtools-types"
  },
  {
   "name": "@intlify/message-compiler",
-  "version": "11.4.20",
+  "version": "11.4.25",
   "licence": "MIT",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/@intlify/message-compiler"
  },
  {
   "name": "@intlify/shared",
-  "version": "11.4.20",
+  "version": "11.4.25",
   "licence": "MIT",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/@intlify/shared"
@@ -4047,7 +4047,7 @@
  },
  {
   "name": "vue-i18n",
-  "version": "11.4.20",
+  "version": "11.4.25",
   "licence": "MIT",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/vue-i18n"

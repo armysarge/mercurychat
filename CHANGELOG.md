@@ -1,5 +1,9 @@
 # Planning changes
 
+## Unreleased: dependencies
+
+- **vue-i18n 11.4.20 → 11.4.25**, for GHSA-786j-gfwp-vhm5 (its `escapeParameter` sanitizer could leave HTML elements open on a page rendered on a server). MercuryChat renders no pages on a server and doesn't turn on `escapeParameter`, so it wasn't exposed; the update clears the 3 Dependabot alerts.
+
 ## Unreleased: app tour
 
 - **A quick tour of the main controls:** your station and frequency, Answering calls, Call CQ, Beacons, Broadcast, the On air list, the Heard list, calling and sending messages, Chats, the map and the rest of the menu. A spotlight moves from control to control with a line or two about each, and Back, Next and Skip tour (or the arrow keys and Escape).

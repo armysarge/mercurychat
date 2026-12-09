@@ -575,10 +575,10 @@ Settings → About → Licences shows the same list.
 | @babel/helper-validator-identifier | 7.29.7 | MIT | https://www.npmjs.com/package/@babel/helper-validator-identifier |
 | @babel/parser | 7.29.14 | MIT | https://www.npmjs.com/package/@babel/parser |
 | @babel/types | 7.29.14 | MIT | https://www.npmjs.com/package/@babel/types |
-| @intlify/core-base | 11.4.20 | MIT | https://www.npmjs.com/package/@intlify/core-base |
-| @intlify/devtools-types | 11.4.20 | MIT | https://www.npmjs.com/package/@intlify/devtools-types |
-| @intlify/message-compiler | 11.4.20 | MIT | https://www.npmjs.com/package/@intlify/message-compiler |
-| @intlify/shared | 11.4.20 | MIT | https://www.npmjs.com/package/@intlify/shared |
+| @intlify/core-base | 11.4.25 | MIT | https://www.npmjs.com/package/@intlify/core-base |
+| @intlify/devtools-types | 11.4.25 | MIT | https://www.npmjs.com/package/@intlify/devtools-types |
+| @intlify/message-compiler | 11.4.25 | MIT | https://www.npmjs.com/package/@intlify/message-compiler |
+| @intlify/shared | 11.4.25 | MIT | https://www.npmjs.com/package/@intlify/shared |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | https://www.npmjs.com/package/@jridgewell/sourcemap-codec |
 | @tauri-apps/api | 2.12.4 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/api |
 | @tauri-apps/plugin-dialog | 2.8.4 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-dialog |
@@ -602,4 +602,4 @@ Settings → About → Licences shows the same list.
 | postcss | 8.5.33 | MIT | https://www.npmjs.com/package/postcss |
 | source-map-js | 1.2.2 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js |
 | vue | 3.5.45 | MIT | https://www.npmjs.com/package/vue |
-| vue-i18n | 11.4.20 | MIT | https://www.npmjs.com/package/vue-i18n |
+| vue-i18n | 11.4.25 | MIT | https://www.npmjs.com/package/vue-i18n |
