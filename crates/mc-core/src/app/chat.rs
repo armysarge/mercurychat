@@ -34,6 +34,8 @@ pub struct ChatMessage {
     /// Local order: pages and the window sort by it.
     #[ts(type = "number")]
     pub seq: i64,
+    /// Ours and the peer's (chat extras); filled by History, empty elsewhere.
+    pub reactions: super::extras::Reactions,
 }
 
 impl From<&MessageRow> for ChatMessage {
@@ -47,6 +49,7 @@ impl From<&MessageRow> for ChatMessage {
             received_utc: r.received_utc.clone(),
             state: r.state.clone(),
             seq: r.seq,
+            reactions: Default::default(),
         }
     }
 }

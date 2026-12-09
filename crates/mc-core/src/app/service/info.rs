@@ -47,11 +47,16 @@ impl App {
     }
 
     pub(super) fn request_info(&mut self, what: InfoWhat) -> Result<CommandOk, AppError> {
+        self.ask_info(what).map(|_| CommandOk::Done)
+    }
+
+    /// Ask the peer; the answer is matched by the returned request id.
+    pub(super) fn ask_info(&mut self, what: InfoWhat) -> Result<ObjectId, AppError> {
         self.info_peer()?;
         let id = ObjectId::random();
         self.send_peer(PeerMsg::InfoRequest(id, InfoRequest { what }))?;
         self.info.asked.insert(id);
-        Ok(CommandOk::Done)
+        Ok(id)
     }
 
     pub(super) fn send_email(&mut self) -> Result<CommandOk, AppError> {
@@ -86,10 +91,7 @@ impl App {
             PeerMsg::InfoRequest(id, req) => self.answer_info(id, req.what),
             PeerMsg::InfoResponse(id, r) => self.on_info_response(id, *r),
             m @ (PeerMsg::QsyPropose(..) | PeerMsg::QsyAnswer(..)) => self.on_peer_qsy(m),
-            // The chat extras: handled from Task 4 of the chat-extras plan.
-            m @ (PeerMsg::Typing | PeerMsg::Reaction(..) | PeerMsg::Away(..)) => {
-                tracing::debug!("the peer's {} is not handled yet", m.what())
-            }
+            m @ (PeerMsg::Typing | PeerMsg::Reaction(..) | PeerMsg::Away(..)) => self.on_peer_extras(m),
         }
     }
 
@@ -126,6 +128,8 @@ impl App {
             tracing::debug!("ignoring an information answer to a request we did not make");
             return;
         }
+        // A ping's report ends the ping (chat extras).
+        self.extras_info(id, &r);
         let Some(peer) = self.session.as_ref().map(|s| s.peer.clone()) else { return };
         // Unsolicited, it is the email share and nothing else (M4 B6): an SNR or
         // station field nobody asked for fills nothing.

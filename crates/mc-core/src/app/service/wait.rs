@@ -9,7 +9,6 @@ use crate::app::broadcast::{BroadcastKind, GateRefusal};
 use crate::app::channel::{span, utc_in, TxWaitView, WaitKind};
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::events::{AppEvent, ModemState};
-use crate::app::modem::ModemCmd;
 use mc_storage::now_utc;
 use mercury_adapter::Callsign;
 use tokio::time::Instant;
@@ -255,7 +254,7 @@ impl App {
                 .inspect_err(|_| self.forget_message(kind))
             }
             Waiting::Call { peer, before } => {
-                if self.command_modem(ModemCmd::Call(peer.clone())).is_err() {
+                if self.modem_call(peer.clone()).is_err() {
                     let reason = "the modem is not accepting commands".to_string();
                     self.call_unseen = false;
                     self.set_modem(before, None);
@@ -287,7 +286,7 @@ impl App {
     fn send_waiting(&mut self, what: Waiting) -> Result<(), AppError> {
         match what {
             Waiting::Broadcast { kind, payload } => self.dispatch_broadcast(kind, payload),
-            Waiting::Call { peer, .. } => self.command_modem(ModemCmd::Call(peer)),
+            Waiting::Call { peer, .. } => self.modem_call(peer),
             Waiting::Tune => self.start_tune().map(|_| ()),
         }
     }

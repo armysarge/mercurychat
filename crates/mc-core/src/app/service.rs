@@ -42,6 +42,7 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 mod audio;
 mod encryption;
+mod extras;
 mod files;
 mod freq;
 mod info;
@@ -106,6 +107,8 @@ pub struct AppOptions {
     pub schedule_tick: Option<std::time::Duration>,
     /// The QSY windows (tests); `None` is B3's 60 s, 120 s and 20 s.
     pub qsy_windows: Option<super::qsy::QsyWindows>,
+    /// The ping windows (tests shorten them).
+    pub ping_windows: Option<super::extras::PingWindows>,
     /// The built-in modem's programs (M5): the release build's bundle, or a
     /// lab bundle in development; `None`: no built-in modem in this build.
     pub bundle: Option<crate::bundle::Bundle>,
@@ -148,6 +151,7 @@ impl Default for AppOptions {
             schedule_clock: None,
             schedule_tick: None,
             qsy_windows: None,
+            ping_windows: None,
             bundle: None,
             logs_dir: None,
             purge_every: None,
@@ -300,6 +304,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         freq: FreqSide::new(opts.schedule_clock, opts.schedule_tick),
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
+        extras: extras::ExtrasSide::new(opts.ping_windows.unwrap_or_default()),
         files: files::FilesSide::default(),
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
     };
@@ -333,6 +338,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let id_wake = app.station_id.wake(tokio::time::Instant::now());
             let telemetry_wake = app.telemetry.wake();
             let qsy_wake = app.qsy_wake();
+            let extras_wake = app.extras_wake();
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
             tokio::select! {
@@ -444,6 +450,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 _ = tokio::time::sleep_until(purge_wake) => app.purge_due(),
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
+                // A ping window ends: handled just below.
+                _ = tokio::time::sleep_until(extras_wake.unwrap_or_else(tokio::time::Instant::now)), if extras_wake.is_some() => {}
             }
             app.sync_wait();
             app.sync_station_id();
@@ -453,6 +461,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             app.sync_rig();
             app.sync_audio();
             app.sync_qsy();
+            app.sync_extras();
         }
     });
     AppHandle { tx, events, spectrum }
@@ -537,6 +546,7 @@ struct App {
     info: info::InfoSide,
     qsy: qsy::QsySide,
     files: files::FilesSide,
+    extras: extras::ExtrasSide,
 }
 
 fn parse_peer(peer: &str) -> Result<String, AppError> {
@@ -650,33 +660,13 @@ impl App {
                 self.receive_only_changed(on);
                 Ok(CommandOk::Done)
             }
-            AppCommand::Call { peer } => {
-                let peer = Callsign::parse(&peer)
-                    .map_err(|e| AppError::Validation { errors: chat::field("peer", e.to_string()) })?;
-                if let Some(why) = self.waiting_refusal() {
-                    return Err(conflict(why));
-                }
-                if self.session.is_some() || self.in_call() {
-                    return Err(conflict("a call or session is already in progress".into()));
-                }
-                if !matches!(self.modem, ModemState::Ready | ModemState::Listening) {
-                    return Err(conflict(format!(
-                        "the modem is {}: calls can be made once it is ready",
-                        self.state_word()
-                    )));
-                }
-                self.refuse_if_tuning()?;
-                // Data mode first, if the radio is on another (owner, 30 Nov): the call waits for it.
-                self.ensure_data_mode();
-                // Then the channel: with it busy, the call waits (shown as Calling).
-                if !self.hold_call(&peer) {
-                    self.send_when_clear(wait::Waiting::Call { peer: peer.clone(), before: self.modem })?;
-                }
-                // Answered at once: a second call is refused from here on.
-                self.set_modem(ModemState::Calling, Some(peer.as_str().to_string()));
-                self.call_unseen = true;
-                Ok(CommandOk::Done)
-            }
+            AppCommand::Call { peer } => self.place_call(peer),
+            AppCommand::Ping { peer } => self.ping(peer),
+            AppCommand::Typing { peer } => self.typing(&peer),
+            AppCommand::React { message_id, emoji } => self.react(&message_id, emoji),
+            AppCommand::SetAway { on, auto } => self.set_away(on, auto),
+            AppCommand::AwaySettings => Ok(self.away_settings()),
+            AppCommand::SetAwaySettings { text, auto_minutes } => self.set_away_settings(text, auto_minutes),
             AppCommand::CancelCall => {
                 if self.cancel_held_call() {
                     return Ok(CommandOk::Done);
@@ -731,6 +721,7 @@ impl App {
                 store.insert_outgoing(&peer, &id.0, &text).map_err(storage)?;
                 let msg = self.changed(&peer, &id.0)?;
                 self.submit(&peer, id);
+                self.extras_message_sent();
                 Ok(CommandOk::Message(msg))
             }
             AppCommand::RetryChat { peer, id } => {
@@ -807,7 +798,8 @@ impl App {
                     .chat_store()?
                     .history(&peer, before_seq, limit.clamp(1, chat::HISTORY_PAGE))
                     .map_err(storage)?;
-                Ok(CommandOk::History { messages: rows.iter().map(ChatMessage::from).collect() })
+                let messages = self.with_reactions(&peer, rows.iter().map(ChatMessage::from).collect());
+                Ok(CommandOk::History { messages })
             }
             AppCommand::Heard => {
                 let store = self.chat.as_ref().ok_or_else(|| conflict("no station is selected".into()))?;
@@ -1113,6 +1105,32 @@ impl App {
     }
 
     /// A call is being placed, or a session is up or ending.
+    /// Place a call to `peer` (a ping marks it first: chat extras).
+    pub(super) fn place_call(&mut self, peer: String) -> Result<CommandOk, AppError> {
+        let peer =
+            Callsign::parse(&peer).map_err(|e| AppError::Validation { errors: chat::field("peer", e.to_string()) })?;
+        if let Some(why) = self.waiting_refusal() {
+            return Err(conflict(why));
+        }
+        if self.session.is_some() || self.in_call() {
+            return Err(conflict("a call or session is already in progress".into()));
+        }
+        if !matches!(self.modem, ModemState::Ready | ModemState::Listening) {
+            return Err(conflict(format!("the modem is {}: calls can be made once it is ready", self.state_word())));
+        }
+        self.refuse_if_tuning()?;
+        // Data mode first, if the radio is on another (owner, 30 Nov): the call waits for it.
+        self.ensure_data_mode();
+        // Then the channel: with it busy, the call waits (shown as Calling).
+        if !self.hold_call(&peer) {
+            self.send_when_clear(wait::Waiting::Call { peer: peer.clone(), before: self.modem })?;
+        }
+        // Answered at once: a second call is refused from here on.
+        self.set_modem(ModemState::Calling, Some(peer.as_str().to_string()));
+        self.call_unseen = true;
+        Ok(CommandOk::Done)
+    }
+
     fn in_call(&self) -> bool {
         matches!(
             self.modem,
@@ -1933,17 +1951,26 @@ impl App {
                     self.telemetry.session_started(now);
                     self.info_session_started();
                     let qsy_from = self.qsy_session_started(&s.peer);
-                    self.begin_qso(s, grid, &tuning, qsy_from);
+                    // A ping is no QSO (chat extras).
+                    if !s.ping {
+                        self.begin_qso(s, grid, &tuning, qsy_from);
+                    }
                 }
+                let started = new_session.cloned();
                 if session.is_none() {
                     self.telemetry.session_ended();
                     self.qsy_session_ended();
                     self.files_session_ended();
+                    self.extras_session_ended();
                 }
-                self.set_session(session)
+                self.set_session(session);
+                if let Some(s) = started {
+                    self.extras_session_started(&s);
+                }
             }
             ReportKind::CallFailed { peer, reason } => {
                 self.qsy_call_failed();
+                self.extras_call_failed(&peer);
                 self.emit(AppEvent::CallFailed { peer, reason })
             }
             ReportKind::Message(message) => {
@@ -1955,7 +1982,12 @@ impl App {
                 match &o {
                     Observation::Busy(on) => self.channel.on_busy(*on, now),
                     Observation::Snr(snr) => self.telemetry.on_control_snr(*snr),
-                    Observation::Buffer(n) => self.telemetry.on_buffer(*n),
+                    Observation::Buffer(n) => {
+                        self.telemetry.on_buffer(*n);
+                        if *n == 0 {
+                            self.extras_buffer_empty();
+                        }
+                    }
                     Observation::Ptt(on) => {
                         if !*on {
                             self.channel.on_own_tx_end(now);
@@ -2202,6 +2234,7 @@ impl App {
             seq: self.log.last_seq(),
             generation: self.log.generation(),
             modem: self.modem,
+            away: self.away_view(),
             modem_detail: self.modem_detail.clone(),
             builtin_detail: self.builtin_detail.clone(),
             profiles,

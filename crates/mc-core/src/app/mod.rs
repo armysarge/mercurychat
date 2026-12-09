@@ -16,6 +16,7 @@ pub mod encryption;
 mod endpoints;
 mod events;
 pub mod export;
+pub mod extras;
 pub mod files;
 mod frequencies;
 mod gaps;
@@ -54,6 +55,7 @@ pub use events::{
     is_current, AppEvent, EventEnvelope, EventLog, LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo,
     Since,
 };
+pub use extras::{AwayView, Decibels, PingWindows, Reactions};
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
 pub use gaps::{BroadcastGaps, GapTiming, SendGaps};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};

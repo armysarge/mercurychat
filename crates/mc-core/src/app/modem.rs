@@ -96,7 +96,8 @@ pub enum ModemCmd {
     /// Mercury in line now if idle, mid-link by sending it, else at the
     /// earliest idle moment.
     ListenChanged,
-    Call(Callsign),
+    /// Call a station; `true` makes it a ping (chat extras).
+    Call(Callsign, bool),
     CancelCall,
     Disconnect,
     Abort,
@@ -342,7 +343,7 @@ async fn cut_short(cmds: &mut mpsc::Receiver<ModemCmd>, abortable: bool, r: &Rep
             Some(ModemCmd::Shutdown) | None => return Cut::Stop,
             Some(ModemCmd::Abort) if abortable => return Cut::Abort,
             Some(other) => {
-                if matches!(other, ModemCmd::Call(_)) {
+                if matches!(other, ModemCmd::Call(..)) {
                     r.send(ReportKind::CallTaken).await;
                 }
                 if !refuse_broadcast(r, &other, why).await {
@@ -1173,13 +1174,13 @@ async fn serve(
                 }
                 continue;
             }
-            Idle::Cmd(Some(ModemCmd::Call(peer))) if refused.is_some() => {
+            Idle::Cmd(Some(ModemCmd::Call(peer, _))) if refused.is_some() => {
                 let why = refused.clone().unwrap_or_default();
                 r.send(ReportKind::CallTaken).await;
                 r.call_failed(peer.as_str(), why).await;
                 After::Idle(None)
             }
-            Idle::Cmd(Some(ModemCmd::Call(peer))) => {
+            Idle::Cmd(Some(ModemCmd::Call(peer, ping))) => {
                 // The actor has already reported Calling.
                 r.send(ReportKind::CallTaken).await;
                 let res = tokio::select! {
@@ -1202,7 +1203,8 @@ async fn serve(
                             None => After::Stop,
                         }
                     }
-                    Calling::Answered(Ok(info)) => {
+                    Calling::Answered(Ok(mut info)) => {
+                        info.ping = ping;
                         link(st, &mut cmds, r, info, SessionDirection::Outgoing, &switches, &mut dirty).await
                     }
                     Calling::Answered(Err(StationError::ControlLost | StationError::Detached)) => After::Recover,
@@ -1451,7 +1453,7 @@ impl Link {
 
     async fn on_event(&mut self, r: &Reporter, ev: SessionEvent) {
         match ev {
-            SessionEvent::Negotiated { peer_app, caps, max_file, .. } if !self.negotiated => {
+            SessionEvent::Negotiated { peer_app, caps, max_file, ping, .. } if !self.negotiated => {
                 self.negotiated = true;
                 let since = mc_storage::now_utc();
                 if let Some(rec) = self.records.as_mut() {
@@ -1485,6 +1487,7 @@ impl Link {
                     peer_max_file: max_file,
                     caps,
                     security: self.security,
+                    ping,
                 }))
                 .await;
                 // The outbox for this peer goes out in order, after HELLO.

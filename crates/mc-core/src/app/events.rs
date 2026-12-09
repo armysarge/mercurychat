@@ -69,6 +69,8 @@ pub struct SessionInfo {
     pub peer_max_file: u64,
     /// Encryption of this link; operator content waits while it is held.
     pub security: LinkState,
+    /// The link is a ping (chat extras): a report only, no QSO record.
+    pub ping: bool,
 }
 
 /// The built-in modem's own state, beside the modem state (M5 §5.4–5.5).
@@ -182,6 +184,42 @@ pub enum AppEvent {
     /// A QSO record was drafted, edited, ended or finalised.
     Qso {
         qso: Qso,
+    },
+    /// Our ping ended (chat extras). `outcome`: `report`, `noReport` or `noAnswer`.
+    PingResult {
+        peer: String,
+        #[ts(type = "number | null")]
+        they_hear_db: Option<super::extras::Decibels>,
+        #[ts(type = "number | null")]
+        we_hear_db: Option<super::extras::Decibels>,
+        away: Option<String>,
+        outcome: String,
+    },
+    /// A station pinged us; we hear it at `we_hear_db`.
+    PingedBy {
+        peer: String,
+        #[ts(type = "number | null")]
+        we_hear_db: Option<super::extras::Decibels>,
+    },
+    /// The linked station started writing a reply.
+    PeerTyping {
+        peer: String,
+    },
+    /// A reaction was set or taken back (`emoji` null), ours or the peer's.
+    Reaction {
+        peer: String,
+        message_id: String,
+        by_me: bool,
+        emoji: Option<String>,
+    },
+    /// The linked station is away.
+    PeerAway {
+        peer: String,
+        text: String,
+    },
+    /// "I'm away" changed.
+    Away {
+        away: super::extras::AwayView,
     },
     /// The session's peer answered an information request, or shared its
     /// email (M3c B6). `reason` is `no-reading` or `rate` for an empty answer.
