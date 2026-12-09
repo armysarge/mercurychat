@@ -1791,21 +1791,33 @@
         "title": "Changing frequency",
         "body": "With your rig connected, point at a digit and turn the wheel or press ↑ ↓, or type a frequency. The band and the frequency list are beside it."
       },
+      "profiles": {
+        "title": "Your stations",
+        "body": "Switch between your stations (profiles) here: each has its own callsign, radio and modem. Add or change one in Settings → Profiles."
+      },
       "answering": {
         "title": "Answering calls",
         "body": "While this is off, MercuryChat answers stations that call you. Turn on Receive only to listen without transmitting."
+      },
+      "status": {
+        "title": "What the modem is doing",
+        "body": "Listening, Calling, Connected and the rest, at a glance. When something goes wrong it says so here, with the details on hover."
+      },
+      "encryption": {
+        "title": "Encryption",
+        "body": "Off unless you turn it on, and only between stations that hold each other's key. It is set up in Settings → Encryption, and then its switch sits in the header. Encrypting is illegal on amateur bands in most countries."
       },
       "cq": {
         "title": "Call CQ",
         "body": "Sends a CQ: an invitation for any station listening to call you."
       },
-      "beacons": {
-        "title": "Beacons",
-        "body": "Turn on periodic beacons so other stations know you are there, or send one now."
-      },
       "broadcast": {
         "title": "Broadcast",
         "body": "Sends a short message to every station listening, with no link."
+      },
+      "beacons": {
+        "title": "Beacons",
+        "body": "Turn on periodic beacons so other stations know you are there, or send one now."
       },
       "onAir": {
         "title": "On air",
@@ -1813,19 +1825,19 @@
       },
       "heard": {
         "title": "Stations heard",
-        "body": "Stations heard on the air. Pick one to open a chat with it."
+        "body": "Stations heard on the air. Pick one to open its chat: nothing is sent until you press Call, and Call asks first."
       },
       "call": {
         "title": "Call and Disconnect",
-        "body": "Call starts a link with this station. Disconnect ends it."
+        "body": "Call starts a link with this station. It asks first, because it transmits. Disconnect ends the link."
       },
       "compose": {
         "title": "Sending messages",
         "body": "Type your message here and send it. Each message shows when it was delivered."
       },
-      "startChat": {
-        "title": "Starting a chat",
-        "body": "Pick a station here, press Call, then type your message below."
+      "qso": {
+        "title": "The link and its QSO record",
+        "body": "How the link is doing, and its QSO record: filled in as you go and saved to the Logbook when the link ends. QSO record shows or hides this panel."
       },
       "chats": {
         "title": "Your chats",
@@ -1837,7 +1849,11 @@
       },
       "more": {
         "title": "Everything else",
-        "body": "Files, Broadcasts, Logbook and Settings are here. Take the tour again any time from Settings → About."
+        "body": "Files, Broadcasts and the Logbook are here, with Diagnostics for when something goes wrong."
+      },
+      "settings": {
+        "title": "Settings",
+        "body": "Your station and locator, profiles, the modem, rig and audio, beacons, chat, files, notifications, encryption, this computer, how it looks, and About. Take the tour again any time from Settings → About."
       },
       "done": {
         "title": "That’s it",

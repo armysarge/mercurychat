@@ -3,7 +3,7 @@
 //   T1 after setup the tour is offered once: "Take the tour" and "Not now";
 //      Not now hides it and sets the flag; after a restart it is not offered
 //   T1b a tour taken from About before the offer was answered answers it
-//   T4 with no conversation yet: 14 steps, Call and the composer as one step
+//   T4 with no conversation yet: 17 steps, without Call, the composer and the QSO record
 //   T2 every step at 768, 1024, 1366 and 1440 px: its control found, in the
 //      window and in the spotlight, the card in the window and clear of it
 //   T3 Done puts the window back (page, sidebar, drawer, station panel);
@@ -15,6 +15,8 @@
 //   T7 the spotlight follows its control when the window changes size
 //   T8 under reduced motion the spotlight jumps
 //   T9 no console errors
+//   T10 the card is never shown while the spotlight is off its step's control
+//       (it waits for the spotlight's glide: tour fixes, 9 Dec 2026)
 // Build first:
 //   npm --prefix apps/desktop run build && cargo build -p mercurychat --features tauri/custom-protocol
 // Usage: node lab/windows/tour-check.mjs <mercurychat.exe> <empty data dir> <png out dir> [port]
@@ -45,14 +47,39 @@ const offerButtons = `[...document.querySelectorAll('.tour-offer button')].map((
 const appCall = (cmd) => `window.__TAURI_INTERNALS__.invoke('app_call', { cmd: ${JSON.stringify(cmd)} })`;
 const SIZES = [["tablet-portrait", 768, 1024], ["tablet-landscape", 1024, 768], ["desktop", 1366, 768], ["wide", 1440, 900]];
 const DRAFT = "draft-x";
-const STEPS_CHAT = ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "call", "compose", "chats", "map", "more", "done"];
-const STEPS_NO_CHAT = ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "startChat", "chats", "map", "more", "done"];
-/** Each step's control, as the design's table names it (a copy: the check does not read tour.ts). */
+const STEPS_NO_CHAT = ["welcome", "station", "frequency", "profiles", "answering", "status", "encryption", "cq", "broadcast", "beacons", "onAir", "heard",
+  "chats", "map", "more", "settings", "done"];
+const STEPS_CHAT = [...STEPS_NO_CHAT.slice(0, 12), "call", "compose", "qso", ...STEPS_NO_CHAT.slice(12)];
+/** Each step's control, as the design's table names it, then its fallback when the control can be missing (a copy: the check does not read tour.ts). */
 const TARGET = {
-  station: ".station-pill", frequency: "#station-panel .freq", answering: ".station-mode", cq: ".send-cq", beacons: ".open-beacons",
-  broadcast: ".open-broadcast", onAir: ".on-air", heard: "#side-pane-heard", call: ".peer-header .actions", compose: ".composer-box",
-  startChat: "#side-pane-heard", chats: "#side-pane-chats", map: '[data-rail="map"]', more: ".rail",
+  station: [".station-pill"], frequency: ["#station-panel .freq"], profiles: ["#station-panel .profile-switch"], answering: [".station-mode"],
+  status: ["header .state"], encryption: [".encryption-switch", '[data-rail="settings"]'], cq: [".send-cq"], broadcast: [".open-broadcast"],
+  beacons: [".open-beacons"], onAir: [".on-air"], heard: ["#side-pane-heard"], call: [".peer-header .actions"], compose: [".composer-box"],
+  qso: [".session-pane", ".toggle-session"], chats: ["#side-pane-chats"], map: ['[data-rail="map"]'], more: [".rail"], settings: ['[data-rail="settings"]'],
 };
+/** In the page: the element a step's selectors find, the first on the page with a size and not hidden. */
+const FIND_TARGET = `(sels) => (sels ?? []).map((q) => document.querySelector(q)).find((e) => e && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden') ?? null`;
+/** T10: every frame, a shown card with its spotlight not on its control is written down. */
+const WATCH_GLIDE = `(() => {
+  window.__tourOff = [];
+  if (window.__tourWatch) return;
+  window.__tourWatch = true;
+  const targets = ${JSON.stringify(TARGET)};
+  const findTarget = ${FIND_TARGET};
+  const frame = () => {
+    const card = document.querySelector('.tour-card');
+    const spot = document.querySelector('.tour-spot');
+    if (card && spot && getComputedStyle(card).visibility === 'visible') {
+      const t = findTarget(targets[card.dataset.step]);
+      const a = spot.getBoundingClientRect();
+      const b = t?.getBoundingClientRect();
+      const on = b && a.left <= b.left + 2 && a.top <= b.top + 2 && a.right >= b.right - 2 && a.bottom >= b.bottom - 2;
+      if (b && !on && window.__tourOff.length < 20) window.__tourOff.push(card.dataset.step + ' spot ' + [a.left, a.top, a.width, a.height].map(Math.round).join(',') + ' control ' + [b.left, b.top, b.width, b.height].map(Math.round).join(','));
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+})()`;
 /** The tour as shown: the step, its count, and the boxes of the card, the spotlight and the step's control. */
 const MEASURE = `(() => {
   const card = document.querySelector('.tour-card');
@@ -61,10 +88,11 @@ const MEASURE = `(() => {
   const targets = ${JSON.stringify(TARGET)};
   const step = card.dataset.step;
   const sel = targets[step];
+  const findTarget = ${FIND_TARGET};
   const count = card.querySelector('.tour-count').textContent.trim();
   const [n, total] = (count.match(/\\d+/g) ?? []).map(Number);
   return { step, count, last: n === total, card: box(card), spot: box(document.querySelector('.tour-spot')),
-    target: sel ? box(document.querySelector(sel)) : null, hasTarget: !!sel, win: { w: innerWidth, h: innerHeight } };
+    target: sel ? box(findTarget(sel)) : null, hasTarget: !!sel, win: { w: innerWidth, h: innerHeight } };
 })()`;
 /** Where the operator is: what the tour must give back. */
 const PLACE = `(() => {
@@ -238,7 +266,7 @@ try {
   const noChat = await walk("no-chat");
   const noChatIds = noChat.map((m) => m.step);
   if (JSON.stringify(noChatIds) !== JSON.stringify(STEPS_NO_CHAT)) throw new Error(`T4: the steps were ${noChatIds.join(", ")}`);
-  results.push(`PASS T4 with no conversation the tour has ${noChatIds.length} steps, with startChat on the Heard list`);
+  results.push(`PASS T4 with no conversation the tour has ${noChatIds.length} steps, without Call, the composer and the QSO record`);
 
   // ---- A conversation with SIM1, and a draft left in it.
   await s.eval(`${appCall({ type: "call", peer: "SIM1" })}.catch((e) => console.error('call', JSON.stringify(e)))`);
@@ -258,6 +286,7 @@ try {
 
   // ---- T2 (and T5): every step at four sizes, from Settings → About; nothing on air.
   const airBefore = await airLines();
+  await s.eval(WATCH_GLIDE);
   const walked = [];
   for (const [name, w, h] of SIZES) {
     await setSize(w, h);
@@ -270,6 +299,9 @@ try {
     if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`T3 ${name}: after Done the window is ${JSON.stringify(after)}, not ${JSON.stringify(before)}`);
     walked.push(`${name} ${w}x${h}`);
   }
+  const off = await s.eval("window.__tourOff");
+  if (off.length) throw new Error(`T10: the card showed while the spotlight was off its control: ${off.join(" | ")}`);
+  results.push(`PASS T10 over ${SIZES.length} walks the card never showed before the spotlight reached its control`);
   results.push(`PASS T2 all ${STEPS_CHAT.length} steps found, in the window, in the spotlight and clear of the card at ${walked.join(", ")}`);
   results.push("PASS T3a after Done the window is back on Settings → About, with the same sidebar, drawer and station panel");
   const airAfter = await airLines();

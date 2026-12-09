@@ -22,16 +22,37 @@ test("a link ends the tour; idle states and waits do not", () => {
   assert.equal(linkCutsTour("ready", true), true);
 });
 
-test("fifteen steps with a conversation, fourteen without", () => {
+test("twenty steps with a conversation, seventeen without; broadcast before beacons", () => {
   const withChat = tourSteps(true).map((s) => s.id);
-  assert.deepEqual(withChat, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "call", "compose", "chats", "map", "more", "done"]);
+  assert.deepEqual(withChat, [
+    "welcome", "station", "frequency", "profiles", "answering", "status", "encryption", "cq", "broadcast", "beacons",
+    "onAir", "heard", "call", "compose", "qso", "chats", "map", "more", "settings", "done",
+  ]);
   const without = tourSteps(false).map((s) => s.id);
-  assert.deepEqual(without, ["welcome", "station", "frequency", "answering", "cq", "beacons", "broadcast", "onAir", "heard", "startChat", "chats", "map", "more", "done"]);
-  assert.equal(new Set(withChat).size, withChat.length);
-  assert.equal(tourSteps(true).find((s) => s.id === "frequency").strip, true);
-  assert.ok(tourSteps(true).filter((s) => s.id !== "frequency").every((s) => !s.strip));
+  assert.deepEqual(without, [
+    "welcome", "station", "frequency", "profiles", "answering", "status", "encryption", "cq", "broadcast", "beacons",
+    "onAir", "heard", "chats", "map", "more", "settings", "done",
+  ]);
+  for (const list of [tourSteps(true), tourSteps(false)]) {
+    const ids = list.map((s) => s.id);
+    assert.equal(new Set(ids).size, ids.length, "no step twice");
+    // Owner, 9 Dec: two steps in a row on the same control read as one step shown twice.
+    list.slice(1).forEach((s, i) => {
+      if (s.target) assert.notEqual(s.target, list[i].target, `${list[i].id} and ${s.id} point at the same control`);
+    });
+  }
+  const strip = tourSteps(true).filter((s) => s.strip).map((s) => s.id);
+  assert.deepEqual(strip, ["frequency", "profiles"], "the station panel is open for the frequency and the profile switch only");
   assert.equal(tourSteps(true)[0].target, null);
   assert.equal(tourSteps(true).at(-1).target, null);
+});
+
+test("a step whose control can be missing has a fallback that is there", () => {
+  const byId = Object.fromEntries(tourSteps(true).map((s) => [s.id, s]));
+  // The right panel is closed at narrow widths; encryption's switch shows once it is set up.
+  assert.deepEqual([byId.qso.target, byId.qso.fallback], [".session-pane", ".toggle-session"]);
+  assert.deepEqual([byId.encryption.target, byId.encryption.fallback], [".encryption-switch", '[data-rail="settings"]']);
+  assert.equal(byId.heard.fallback, undefined);
 });
 
 test("every step's title and body exist in all four locales", () => {

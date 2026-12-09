@@ -1792,41 +1792,53 @@
         "title": "Cambiar de frecuencia",
         "body": "Con tu equipo conectado, apunta a un dígito y gira la rueda o pulsa ↑ ↓, o escribe una frecuencia. La banda y la lista de frecuencias están al lado."
       },
+      "profiles": {
+        "title": "Sus estaciones",
+        "body": "Cambie aquí entre sus estaciones (perfiles): cada una tiene su indicativo, su radio y su módem. Añada o cambie una en Ajustes → Perfiles."
+      },
       "answering": {
         "title": "Responde llamadas",
         "body": "Mientras esto está apagado, MercuryChat responde a las estaciones que te llaman. Activa Solo recepción para escuchar sin transmitir."
+      },
+      "status": {
+        "title": "Qué hace el módem",
+        "body": "Escuchando, Llamando, Conectado y los demás, de un vistazo. Si algo falla, lo dice aquí, con los detalles al pasar el ratón."
+      },
+      "encryption": {
+        "title": "Cifrado",
+        "body": "Apagado salvo que lo active, y solo entre estaciones que tienen la clave de la otra. Se configura en Ajustes → Cifrado, y entonces su interruptor aparece en la cabecera. Cifrar es ilegal en las bandas de aficionado en la mayoría de los países."
       },
       "cq": {
         "title": "Llamar CQ",
         "body": "Envía un CQ: una invitación a cualquier estación que escuche para que te llame."
       },
-      "beacons": {
-        "title": "Balizas",
-        "body": "Activa las balizas periódicas para que otras estaciones sepan que estás ahí, o envía una ahora."
-      },
       "broadcast": {
         "title": "Difusión",
         "body": "Envía un mensaje corto a todas las estaciones que escuchan, sin enlace."
+      },
+      "beacons": {
+        "title": "Balizas",
+        "body": "Activa las balizas periódicas para que otras estaciones sepan que estás ahí, o envía una ahora."
       },
       "onAir": {
         "title": "En el aire",
         "body": "Todo lo que esta estación envió y oyó en esta sesión: CQ, balizas, difusiones, chats e identificaciones, cada uno con su hora, modo y resultado. La fila de arriba muestra lo que pasa ahora. Todo, Enviado y Oído filtran la lista; Pausar la detiene mientras lees."
       },
       "heard": {
-        "title": "Estaciones escuchadas",
-        "body": "Estaciones escuchadas en el aire. Elige una para abrir un chat con ella."
+        "title": "Estaciones oídas",
+        "body": "Estaciones oídas en el aire. Elija una para abrir su chat: no se envía nada hasta que pulse Llamar, y Llamar pregunta antes."
       },
       "call": {
         "title": "Llamar y Desconectar",
-        "body": "Llamar inicia un enlace con esta estación. Desconectar lo termina."
+        "body": "Llamar inicia un enlace con esta estación. Pregunta antes, porque transmite. Desconectar termina el enlace."
       },
       "compose": {
         "title": "Enviar mensajes",
         "body": "Escribe tu mensaje aquí y envíalo. Cada mensaje muestra cuándo se entregó."
       },
-      "startChat": {
-        "title": "Empezar un chat",
-        "body": "Elige una estación aquí, pulsa Llamar y luego escribe tu mensaje abajo."
+      "qso": {
+        "title": "El enlace y su registro de QSO",
+        "body": "Cómo va el enlace y su registro de QSO: se rellena sobre la marcha y se guarda en el Libro de guardia cuando termina el enlace. Registro de QSO muestra u oculta este panel."
       },
       "chats": {
         "title": "Tus chats",
@@ -1838,7 +1850,11 @@
       },
       "more": {
         "title": "Todo lo demás",
-        "body": "Archivos, Difusiones, Libro de guardia y Ajustes están aquí. Repite el recorrido cuando quieras desde Ajustes → Acerca de."
+        "body": "Archivos, Difusiones y el Libro de guardia están aquí, con Diagnóstico para cuando algo falla."
+      },
+      "settings": {
+        "title": "Ajustes",
+        "body": "Su estación y localizador, perfiles, el módem, la radio y el audio, balizas, chat, archivos, notificaciones, cifrado, este equipo, el aspecto y Acerca de. Repita el recorrido cuando quiera desde Ajustes → Acerca de."
       },
       "done": {
         "title": "Eso es todo",
