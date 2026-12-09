@@ -11,6 +11,8 @@ import type { ChatMessage } from "../bindings/ChatMessage";
 import type { Qso } from "../bindings/Qso";
 import type { TransferView } from "../bindings/TransferView";
 import TransferCard from "./TransferCard.vue";
+import { REACTIONS } from "../chatExtras";
+import { extrasUi, peerTyping, react, reactRefusal } from "../chatExtrasState";
 import { chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
 
 const props = defineProps<{ filter?: string }>();
@@ -119,6 +121,20 @@ const items = computed<Item[]>(() => {
   return out;
 });
 
+// Reactions (chat extras): the React button opens the five on its message row.
+const picking = ref("");
+const rowKey = (m: ChatMessage) => m.direction + m.id;
+function togglePick(m: ChatMessage) {
+  picking.value = picking.value === rowKey(m) ? "" : rowKey(m);
+}
+async function pick(m: ChatMessage, emoji: string) {
+  picking.value = "";
+  await react(m, emoji);
+}
+watch(reactRefusal, (r) => {
+  if (r) picking.value = "";
+});
+
 // Follow new messages only when the reader is already at the bottom.
 const list = ref<HTMLElement | null>(null);
 let atBottom = true;
@@ -149,6 +165,9 @@ watch(
 
 <template>
   <div ref="list" class="scroller" @scroll="onScroll">
+    <p v-if="chat.open && extrasUi.peerAway[chat.open]" class="peer-away small" role="status">
+      {{ t("extras.peerAway", { peer: chat.open, text: extrasUi.peerAway[chat.open] }) }}
+    </p>
     <div v-if="chat.hasOlder && !filter" class="older">
       <button class="quiet" @click="loadOlder">{{ t("transcript.loadOlder") }}</button>
     </div>
@@ -184,6 +203,24 @@ watch(
             </div>
             <div v-if="sending(it.m)" class="progress-bar" role="presentation"><span></span></div>
           </div>
+          <div class="reactions small">
+            <span v-if="it.m.reactions.theirs" class="reaction theirs" :title="t('extras.react.theirs', { peer: chat.open })">{{ it.m.reactions.theirs }}</span>
+            <span v-if="it.m.reactions.mine" class="reaction mine" :title="t('extras.react.mine')">{{ it.m.reactions.mine }}</span>
+            <span :class="['react', { open: picking === rowKey(it.m) }]">
+              <button
+                type="button"
+                class="quiet react-btn"
+                :disabled="!!reactRefusal"
+                :aria-expanded="picking === rowKey(it.m)"
+                :aria-label="t('extras.react.button')"
+                :title="reactRefusal ? t(reactRefusal) : t('extras.react.button')"
+                @click="togglePick(it.m)"
+              ><span aria-hidden="true">☺+</span></button>
+              <span v-if="picking === rowKey(it.m)" class="react-picker" role="group" :aria-label="t('extras.react.pick')">
+                <button v-for="e in REACTIONS" :key="e" type="button" class="quiet" :aria-pressed="it.m.reactions.mine === e" @click="pick(it.m, e)">{{ e }}</button>
+              </span>
+            </span>
+          </div>
           <details v-if="it.m.state === 'uncertain'" class="why small muted">
             <summary>{{ t("transcript.whyUncertain") }}</summary>
             {{ t("transcript.whyBody") }}
@@ -191,6 +228,7 @@ watch(
         </li>
       </template>
     </ol>
+    <p v-if="peerTyping" class="typing small muted" role="status">{{ t("extras.typing", { peer: chat.open }) }}</p>
   </div>
 </template>
 
@@ -224,5 +262,19 @@ watch(
 .why { margin-top: 4px; text-align: left; max-width: 46ch; margin-left: auto; }
 .why summary { cursor: pointer; }
 .sys { text-align: center; }
+/* The chat extras: a peer's away note on top, reactions under a message, the typing line at the end. */
+.peer-away { position: sticky; top: 0; z-index: 1; margin: 0 0 var(--space); padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.reactions { display: flex; gap: 4px; align-items: center; margin-top: 2px; min-height: 22px; }
+.msg.out .reactions { justify-content: flex-end; }
+.reaction { padding: 0 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.reaction.mine { border-color: var(--accent); }
+.react { display: inline-flex; gap: 2px; align-items: center; }
+/* The React button shows on hover and on keyboard focus, and while its picker is open. */
+.react-btn { padding: 0 6px; opacity: 0; }
+.msg:hover .react-btn, .msg:focus-within .react-btn, .react.open .react-btn { opacity: 1; }
+.react-picker { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.react-picker button { padding: 0 4px; }
+.react-picker button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.typing { margin: var(--space) 0 0; font-style: italic; }
 .sys-line { display: inline-block; padding: 2px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
 </style>

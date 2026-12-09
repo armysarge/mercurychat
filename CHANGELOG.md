@@ -1,5 +1,14 @@
 # Planning changes
 
+## Unreleased: chat extras
+
+- **Ping (get report):** "Ping SIM1 (get report)" in a station's menu makes a short call, asks how they hear you, and hangs up. The Heard row and the activity log then say "they hear you at −3 dB · you hear them at +2 dB" (or "no answer", "no report"). It is allowed whenever a call is, and stops after 90 seconds at most. The station you ping gets no QSO record and no incoming-call notice, only a line in its activity log.
+- **"Is typing":** when you start a message, a linked station sees that you are typing. It goes once per message, and not while something is still being sent or the link is weak. Turn it off under **Settings → Chat**.
+- **Reactions:** 👍 😄 🙏 👋 😎 under any message, during a link. Choosing the same one again takes it back. A reaction that hasn't gone out when the link ends is dropped.
+- **I'm away:** turn it on in the station panel; a badge shows in the header. A station that links to you gets your away message once (set it under **Settings → Chat**, up to 120 characters), and calls are answered as before. Auto-away after a number of minutes without keyboard or mouse input is off by default, and ends at the next input.
+- **Both stations need this version.** Older MercuryChat stations get none of the extras, and a ping to them looks like a short chat there.
+- Not tested on the air.
+
 ## Unreleased: start with the computer and the tray
 
 - **Settings → This computer** has three new settings, all off by default:

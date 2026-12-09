@@ -121,6 +121,8 @@ pub struct AppSnapshot {
     pub schedule_next: Option<ScheduleNext>,
     /// The QSY under way, if any (M3c B3).
     pub qsy: Option<QsyView>,
+    /// "I'm away" (chat extras).
+    pub away: super::extras::AwayView,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, TS)]
@@ -490,6 +492,33 @@ pub enum AppCommand {
     SetSchedule {
         schedule: Schedule,
     },
+    /// Ping (get report), chat extras: a short call that asks the station's
+    /// SNR of us, then hangs up. Refused as `Call` is.
+    Ping {
+        peer: String,
+    },
+    /// The operator started writing to `peer`: "is typing" goes out once per
+    /// message, when the link can afford it. Always `Done`.
+    Typing {
+        peer: String,
+    },
+    /// React to a message in the linked conversation (`null` takes it back).
+    React {
+        /// The message's id, 32 hex digits.
+        message_id: String,
+        emoji: Option<String>,
+    },
+    /// "I'm away" on or off; `auto` when the window turned it on by itself.
+    SetAway {
+        on: bool,
+        auto: bool,
+    },
+    /// The away message and the auto-away minutes.
+    AwaySettings,
+    SetAwaySettings {
+        text: String,
+        auto_minutes: u32,
+    },
     /// Ask the session's peer for its SNR of us or its station info (M3c B6).
     /// Refused without a session or when the peer lacks `info/1`.
     RequestInfo {
@@ -671,6 +700,12 @@ pub enum CommandOk {
         missing: Vec<String>,
     },
     Share(ShareConfig),
+    /// The away message and auto-away minutes (0: off).
+    #[serde(rename_all = "camelCase")]
+    Away {
+        text: String,
+        auto_minutes: u32,
+    },
     BeaconContent(BeaconContentView),
     Prepared(PreparedView),
     Transfers {
@@ -785,6 +820,12 @@ mod tests {
             AppError::Conflict { message: "c".into() },
             AppError::Refused { reason: "rig.refused.connected", message: "r".into() },
         ]
+    }
+
+    #[test]
+    fn away_settings_are_camel_case() {
+        let v = serde_json::to_value(CommandOk::Away { text: "out".into(), auto_minutes: 15 }).unwrap();
+        assert_eq!(v, serde_json::json!({"type": "away", "text": "out", "autoMinutes": 15}));
     }
 
     #[test]

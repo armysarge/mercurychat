@@ -110,6 +110,83 @@ pub fn chat_text(f: &Frame) -> Result<String, ProtocolError> {
     String::from_utf8(f.payload.clone()).map_err(|_| bad("chat is not valid UTF-8"))
 }
 
+// ---- the chat extras (extras/1, minor 3)
+
+/// TYPING (0x12): the operator started writing a reply. No payload.
+pub fn typing_frame() -> Frame {
+    Frame::empty(FrameType::Typing, ObjectId::ZERO)
+}
+
+/// The reactions an `extras/1` station sends and shows (VarAC's LIKE!, HIHI!,
+/// TU!, BYE! and COOL!). Anything else is refused; a later `extras/2` widens it.
+pub const REACTIONS: [&str; 5] = ["👍", "😄", "🙏", "👋", "😎"];
+
+/// REACTION (0x13); the frame id is the message's id. `None` takes it back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reaction {
+    pub emoji: Option<String>,
+}
+
+impl Reaction {
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        match &self.emoji {
+            Some(e) if !REACTIONS.contains(&e.as_str()) => Err(bad("reaction is not one of the set")),
+            _ => Ok(()),
+        }
+    }
+    pub fn to_frame(&self, message: ObjectId) -> Result<Frame, ProtocolError> {
+        self.validate()?;
+        Ok(Frame::new(FrameType::Reaction, message, to_json(self, FrameType::Reaction.max_payload())?))
+    }
+    pub fn from_frame(f: &Frame) -> Result<Self, ProtocolError> {
+        let r: Reaction = from_json(&f.payload)?;
+        r.validate()?;
+        Ok(r)
+    }
+}
+
+/// The longest away message, in characters.
+pub const MAX_AWAY_CHARS: usize = 120;
+
+/// A character that could disguise text: controls (newlines included),
+/// zero-width and bidirectional marks and embeddings.
+fn disguising(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+}
+
+/// AWAY (0x14): the answering station's away message, sent once at the link's start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Away {
+    pub text: String,
+}
+
+impl Away {
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        if self.text.trim().is_empty() {
+            return Err(bad("away message is empty"));
+        }
+        if self.text.chars().count() > MAX_AWAY_CHARS {
+            return Err(bad(format!("away message longer than {MAX_AWAY_CHARS} characters")));
+        }
+        if self.text.chars().any(disguising) {
+            return Err(bad("away message has a control, zero-width or bidirectional character"));
+        }
+        Ok(())
+    }
+    pub fn to_frame(&self) -> Result<Frame, ProtocolError> {
+        self.validate()?;
+        Ok(Frame::new(FrameType::Away, ObjectId::ZERO, to_json(self, FrameType::Away.max_payload())?))
+    }
+    pub fn from_frame(f: &Frame) -> Result<Self, ProtocolError> {
+        let a: Away = from_json(&f.payload)?;
+        a.validate()?;
+        Ok(a)
+    }
+}
+
 /// How a file's bytes travel (minor 2, M4 C1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -441,6 +518,61 @@ impl InfoResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ---- chat extras (extras/1, MCH/1 minor 3)
+
+    #[test]
+    fn reaction_round_trip_and_clear() {
+        let id = ObjectId([7; 16]);
+        for emoji in REACTIONS.iter().map(|e| Some(e.to_string())).chain([None]) {
+            let r = Reaction { emoji: emoji.clone() };
+            let f = r.to_frame(id).unwrap();
+            assert_eq!((f.ftype, f.id), (FrameType::Reaction, id));
+            assert_eq!(Reaction::from_frame(&f).unwrap(), r);
+        }
+    }
+
+    #[test]
+    fn reaction_outside_the_set_is_refused() {
+        let fire = Frame::new(FrameType::Reaction, ObjectId([1; 16]), "{\"emoji\":\"🔥\"}".as_bytes().to_vec());
+        assert!(Reaction::from_frame(&fire).is_err());
+        assert!(Reaction { emoji: Some("🔥".into()) }.to_frame(ObjectId([1; 16])).is_err());
+        let extra = Frame::new(FrameType::Reaction, ObjectId([1; 16]), br#"{"emoji":null,"x":1}"#.to_vec());
+        assert!(Reaction::from_frame(&extra).is_err());
+    }
+
+    #[test]
+    fn reaction_over_limit_is_refused() {
+        let mut bytes = crate::encode(&Frame::empty(FrameType::Reaction, ObjectId::ZERO)).unwrap();
+        bytes[8..12].copy_from_slice(&65u32.to_be_bytes());
+        let mut d = crate::Decoder::new();
+        d.push(&bytes);
+        assert!(matches!(d.next_frame(), Err(ProtocolError::TooLong { .. })));
+    }
+
+    #[test]
+    fn away_rules() {
+        let ok = |t: &str| Away { text: t.into() }.validate().is_ok();
+        assert!(ok("Out walking the dog"));
+        assert!(ok(&"é".repeat(120)));
+        assert!(!ok(&"é".repeat(121)));
+        assert!(!ok("  "));
+        assert!(!ok("\u{202E}evil"));
+        assert!(!ok("two\nlines"));
+        assert!(!ok("zero\u{200B}width"));
+        let a = Away { text: "Back at six".into() };
+        let f = a.to_frame().unwrap();
+        assert_eq!((f.ftype, f.id), (FrameType::Away, ObjectId::ZERO));
+        assert_eq!(Away::from_frame(&f).unwrap(), a);
+        let bad = Frame::new(FrameType::Away, ObjectId::ZERO, "{\"text\":\"\u{202E}x\"}".as_bytes().to_vec());
+        assert!(Away::from_frame(&bad).is_err());
+    }
+
+    #[test]
+    fn typing_is_empty() {
+        let f = typing_frame();
+        assert_eq!((f.ftype, f.id, f.payload.len()), (FrameType::Typing, ObjectId::ZERO, 0));
+    }
 
     fn hello() -> Hello {
         Hello {

@@ -433,7 +433,8 @@ let convTimer: ReturnType<typeof setTimeout> | undefined;
 
 function upsert(m: ChatMessage) {
   const i = chat.messages.findIndex((x) => x.id === m.id && x.direction === m.direction);
-  if (i >= 0) chat.messages[i] = m;
+  // A change of state carries no reactions (chat extras): keep the ones shown.
+  if (i >= 0) chat.messages[i] = { ...m, reactions: chat.messages[i].reactions };
   else {
     chat.arrived[m.direction + m.id] = true;
     chat.messages.push(m);

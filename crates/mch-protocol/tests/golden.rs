@@ -128,6 +128,11 @@ fn vectors() -> Vec<(&'static str, Frame)> {
             .to_frame(ObjectId::ZERO)
             .unwrap(),
         ),
+        // Chat extras (extras/1, minor 3).
+        ("typing", typing_frame()),
+        ("reaction_like", Reaction { emoji: Some("👍".into()) }.to_frame(id).unwrap()),
+        ("reaction_clear", Reaction { emoji: None }.to_frame(id).unwrap()),
+        ("away", Away { text: "Out walking the dog".into() }.to_frame().unwrap()),
     ]
 }
 

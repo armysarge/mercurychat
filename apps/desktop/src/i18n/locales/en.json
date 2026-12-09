@@ -1862,5 +1862,51 @@
     "quit": "Quit MercuryChat",
     "hiddenTitle": "MercuryChat is still running",
     "hiddenBody": "It is in the tray and still listening. Quit it from the tray icon's menu."
+  },
+  "extras": {
+    "peerAway": "{peer} is away: {text}",
+    "typing": "{peer} is typing…",
+    "typingSetting": "Send \"is typing\"",
+    "typingHint": "A linked station that supports it sees that you are writing. Sent once per message, and not on a weak or busy link.",
+    "react": {
+      "button": "React",
+      "pick": "Choose a reaction",
+      "mine": "Your reaction",
+      "theirs": "{peer}'s reaction",
+      "noLink": "Reactions go out during a link",
+      "unsupported": "This station does not support reactions"
+    },
+    "ping": {
+      "menu": "Ping {callsign} (get report)",
+      "running": "Pinging {callsign}…",
+      "report": "they hear you at {they} · you hear them at {we}",
+      "reportThey": "they hear you at {they}",
+      "noReport": "no report",
+      "noAnswer": "no answer",
+      "cancelled": "cancelled",
+      "away": "away: {text}",
+      "lastTitle": "The last ping (get report)"
+    },
+    "away": {
+      "title": "I'm away",
+      "message": "Away message",
+      "count": "{n} of {max} characters",
+      "auto": "Auto-away after (minutes)",
+      "autoHint": "0 is off. Any keyboard or mouse input ends auto-away.",
+      "save": "Save",
+      "saved": "Saved",
+      "minutesRange": "Enter 0 to {max} minutes",
+      "badge": "Away",
+      "badgeAuto": "Away (auto)",
+      "badgeTitle": "Stations that link to you get your away message. Click to say you are back.",
+      "toggleTitle": "While away, a station that links to you gets your away message once. Calls are answered as before.",
+      "go": "I'm away",
+      "back": "I'm back"
+    },
+    "refused": {
+      "noLink": "Reactions go out during a link",
+      "unsupported": "Not supported by this station",
+      "unknownEmoji": "That is not one of the reactions"
+    }
   }
 }

@@ -1,4 +1,4 @@
-//! MCH/1 minor 1 frames (M3c B2) cross Mercury's ARQ link byte-exact: Mercury
+//! MCH/1 minor 1 frames (M3c B2) and minor 3's chat extras cross Mercury's ARQ link byte-exact: Mercury
 //! carries the data stream opaquely, so a new frame type needs nothing of it.
 
 use mch_protocol::payload::*;
@@ -23,6 +23,10 @@ async fn new_frames_cross_arq_unchanged() {
             }
             .to_frame(id)
             .unwrap(),
+            // The chat extras (minor 3), each at its largest.
+            typing_frame(),
+            Reaction { emoji: Some("😎".into()) }.to_frame(id).unwrap(),
+            Away { text: "é".repeat(120) }.to_frame().unwrap(),
         ];
         let bytes: Vec<u8> = frames.iter().flat_map(|f| encode(f).unwrap()).collect();
         a.data.write_all(&bytes).await.unwrap();

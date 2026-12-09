@@ -1863,5 +1863,51 @@
     "quit": "Quitter MercuryChat",
     "hiddenTitle": "MercuryChat est toujours actif",
     "hiddenBody": "Il est dans la zone de notification et reste à l’écoute. Quittez-le depuis le menu de son icône."
+  },
+  "extras": {
+    "peerAway": "{peer} est absent : {text}",
+    "typing": "{peer} écrit…",
+    "typingSetting": "Envoyer « écrit… »",
+    "typingHint": "Une station reliée qui le prend en charge voit que vous écrivez. Envoyé une fois par message, et pas sur une liaison faible ou occupée.",
+    "react": {
+      "button": "Réagir",
+      "pick": "Choisir une réaction",
+      "mine": "Votre réaction",
+      "theirs": "Réaction de {peer}",
+      "noLink": "Les réactions partent pendant une liaison",
+      "unsupported": "Cette station ne prend pas en charge les réactions"
+    },
+    "ping": {
+      "menu": "Ping {callsign} (obtenir un report)",
+      "running": "Ping de {callsign}…",
+      "report": "on vous entend à {they} · vous entendez à {we}",
+      "reportThey": "on vous entend à {they}",
+      "noReport": "pas de report",
+      "noAnswer": "pas de réponse",
+      "cancelled": "annulé",
+      "away": "absent : {text}",
+      "lastTitle": "Le dernier ping (report)"
+    },
+    "away": {
+      "title": "Je suis absent",
+      "message": "Message d'absence",
+      "count": "{n} sur {max} caractères",
+      "auto": "Absent automatiquement après (minutes)",
+      "autoHint": "0 le désactive. Toute action au clavier ou à la souris met fin à l'absence automatique.",
+      "save": "Enregistrer",
+      "saved": "Enregistré",
+      "minutesRange": "Entrez de 0 à {max} minutes",
+      "badge": "Absent",
+      "badgeAuto": "Absent (auto)",
+      "badgeTitle": "Les stations qui se relient à vous reçoivent votre message d'absence. Cliquez pour dire que vous êtes de retour.",
+      "toggleTitle": "Pendant votre absence, une station qui se relie à vous reçoit votre message d'absence une fois. Les appels reçoivent toujours une réponse.",
+      "go": "Je suis absent",
+      "back": "Je suis de retour"
+    },
+    "refused": {
+      "noLink": "Les réactions partent pendant une liaison",
+      "unsupported": "Cette station ne le prend pas en charge",
+      "unknownEmoji": "Ce n'est pas une des réactions"
+    }
   }
 }

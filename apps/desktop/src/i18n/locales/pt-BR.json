@@ -1863,5 +1863,51 @@
     "quit": "Sair do MercuryChat",
     "hiddenTitle": "O MercuryChat continua rodando",
     "hiddenBody": "Ele está na bandeja e continua escutando. Saia pelo menu do ícone da bandeja."
+  },
+  "extras": {
+    "peerAway": "{peer} está ausente: {text}",
+    "typing": "{peer} está digitando…",
+    "typingSetting": "Enviar \"está digitando\"",
+    "typingHint": "Uma estação conectada que suporte isso vê que você está escrevendo. Enviado uma vez por mensagem, e não em um enlace fraco ou ocupado.",
+    "react": {
+      "button": "Reagir",
+      "pick": "Escolha uma reação",
+      "mine": "Sua reação",
+      "theirs": "Reação de {peer}",
+      "noLink": "As reações saem durante um enlace",
+      "unsupported": "Esta estação não suporta reações"
+    },
+    "ping": {
+      "menu": "Ping em {callsign} (obter reporte)",
+      "running": "Fazendo ping em {callsign}…",
+      "report": "ouvem você a {they} · você os ouve a {we}",
+      "reportThey": "ouvem você a {they}",
+      "noReport": "sem reporte",
+      "noAnswer": "sem resposta",
+      "cancelled": "cancelado",
+      "away": "ausente: {text}",
+      "lastTitle": "O último ping (obter reporte)"
+    },
+    "away": {
+      "title": "Estou ausente",
+      "message": "Mensagem de ausência",
+      "count": "{n} de {max} caracteres",
+      "auto": "Ausente automático após (minutos)",
+      "autoHint": "0 desliga. Qualquer uso do teclado ou do mouse encerra a ausência automática.",
+      "save": "Salvar",
+      "saved": "Salvo",
+      "minutesRange": "Informe de 0 a {max} minutos",
+      "badge": "Ausente",
+      "badgeAuto": "Ausente (auto)",
+      "badgeTitle": "Estações que se conectam a você recebem sua mensagem de ausência. Clique para dizer que voltou.",
+      "toggleTitle": "Enquanto ausente, uma estação que se conecta a você recebe sua mensagem de ausência uma vez. As chamadas são atendidas como antes.",
+      "go": "Estou ausente",
+      "back": "Voltei"
+    },
+    "refused": {
+      "noLink": "As reações saem durante um enlace",
+      "unsupported": "Não suportado por esta estação",
+      "unknownEmoji": "Essa não é uma das reações"
+    }
   }
 }

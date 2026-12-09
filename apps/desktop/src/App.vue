@@ -45,6 +45,7 @@ import { builtin, loadBuiltin } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
 import { badgeText, type BadgeItem } from "./badges";
+import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
 import { showDiagnostics } from "./buildKind";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 import Tour from "./components/Tour.vue";
@@ -395,6 +396,10 @@ onMounted(async () => {
     onAppEvent(notifyOn);
     startNotifier();
     await mirror.start();
+    // The chat extras' clock: the typing line and auto-away, which ends at the next input.
+    startExtras();
+    document.addEventListener("keydown", noteInput, true);
+    document.addEventListener("pointerdown", noteInput, true);
     await loadWizard();
     void loadBuiltin();
     void reloadTransfers();
@@ -412,6 +417,9 @@ onUnmounted(() => {
   unlistenDrop?.();
   mirror.stop();
   stopTimers();
+  stopExtras();
+  document.removeEventListener("keydown", noteInput, true);
+  document.removeEventListener("pointerdown", noteInput, true);
   stopNotifier();
   clearInterval(clock);
   document.removeEventListener("keydown", onKey);
@@ -471,6 +479,10 @@ onUnmounted(() => {
       </span>
       <EncryptionSwitch v-if="!inWizard && !setup" @failed="encryptionError = $event" />
       <BroadcastMenu v-if="!inWizard && !setup" />
+      <!-- "I'm away" (chat extras): the badge while it is on; a click ends it. -->
+      <button v-if="away.on && !inWizard && !setup" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
+        {{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}
+      </button>
       <span class="grow" data-tauri-drag-region></span>
       <span v-if="beaconIn && !setup" class="beacon-in small" :title="t('header.beaconInTitle')" data-tauri-drag-region>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" /></svg>
@@ -624,6 +636,7 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 .beacon-in { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); white-space: nowrap; }
 .beacon-in b { color: var(--text); font-weight: 600; }
 .beacon-in svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.away-badge { min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--warning); color: var(--warning); white-space: nowrap; }
 .detail { min-width: 0; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .banner {
   flex: none; margin: 0; padding: 6px calc(var(--space) * 2); border-bottom: 1px solid var(--border);

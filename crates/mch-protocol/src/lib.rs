@@ -23,14 +23,21 @@ use std::fmt;
 
 pub const MAGIC: [u8; 4] = *b"MCH1";
 pub const MAJOR: u8 = 1;
-/// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2).
-pub const MINOR: u8 = 2;
+/// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2;
+/// 2: files; 3: the chat extras).
+pub const MINOR: u8 = 3;
 /// HELLO capability for QSY_PROPOSE / QSY_ANSWER.
 pub const CAP_QSY: &str = "qsy/1";
 /// HELLO capability for INFO_REQUEST / INFO_RESPONSE.
 pub const CAP_INFO: &str = "info/1";
 /// Files with an encoding and a wire size (minor 2, M4 C1): 0x20..=0x26.
 pub const CAP_FILE: &str = "file/2";
+/// The chat extras (minor 3): TYPING, REACTION and AWAY (0x12..=0x14).
+pub const CAP_EXTRAS: &str = "extras/1";
+/// Listed in a caller's HELLO capabilities, it marks the link as a ping: a
+/// short call for a report only. It is never negotiated, and an answering
+/// station never lists it. An older peer ignores it as an unknown capability.
+pub const PING_MARK: &str = "ping";
 pub const HEADER_LEN: usize = 28;
 /// Absolute payload ceiling before any allocation.
 pub const MAX_PAYLOAD: usize = 8192;
@@ -46,6 +53,9 @@ pub enum FrameType {
     HelloAck = 0x02,
     Chat = 0x10,
     ChatReceipt = 0x11,
+    Typing = 0x12,
+    Reaction = 0x13,
+    Away = 0x14,
     FileOffer = 0x20,
     FileAccept = 0x21,
     FileReject = 0x22,
@@ -68,6 +78,9 @@ impl FrameType {
             0x02 => HelloAck,
             0x10 => Chat,
             0x11 => ChatReceipt,
+            0x12 => Typing,
+            0x13 => Reaction,
+            0x14 => Away,
             0x20 => FileOffer,
             0x21 => FileAccept,
             0x22 => FileReject,
@@ -91,7 +104,9 @@ impl FrameType {
             Hello => 2048,
             HelloAck => 1024,
             Chat => MAX_CHAT_BYTES,
-            ChatReceipt | FileEnd | FileReceipt => 0,
+            ChatReceipt | FileEnd | FileReceipt | Typing => 0,
+            Reaction => 64,
+            Away => 512,
             FileOffer => 2048,
             FileAccept => 256,
             FileReject | FileCancel | Error => 256,
@@ -109,6 +124,7 @@ impl FrameType {
             QsyPropose | QsyAnswer => Some(CAP_QSY),
             InfoRequest | InfoResponse => Some(CAP_INFO),
             FileOffer | FileAccept | FileReject | FileChunk | FileEnd | FileReceipt | FileCancel => Some(CAP_FILE),
+            Typing | Reaction | Away => Some(CAP_EXTRAS),
             _ => None,
         }
     }
@@ -302,8 +318,8 @@ mod tests {
     }
 
     #[test]
-    fn minor_is_2() {
-        assert_eq!(MINOR, 2);
+    fn minor_is_3() {
+        assert_eq!(MINOR, 3);
     }
 
     #[test]
@@ -319,8 +335,16 @@ mod tests {
         for t in [FileOffer, FileAccept, FileReject, FileChunk, FileEnd, FileReceipt, FileCancel] {
             assert_eq!(t.capability(), Some(CAP_FILE), "{t:?}");
         }
+        // The chat extras need extras/1.
+        for t in [Typing, Reaction, Away] {
+            assert_eq!(t.capability(), Some(CAP_EXTRAS), "{t:?}");
+        }
         for t in [Hello, HelloAck, Chat, ChatReceipt, Error] {
             assert_eq!(t.capability(), None, "{t:?}");
+        }
+        assert_eq!((CAP_EXTRAS, PING_MARK), ("extras/1", "ping"));
+        for (t, code, max) in [(Typing, 0x12, 0), (Reaction, 0x13, 64), (Away, 0x14, 512)] {
+            assert_eq!((t as u8, FrameType::from_u8(code), t.max_payload()), (code, Some(t), max));
         }
         assert_eq!((CAP_QSY, CAP_INFO), ("qsy/1", "info/1"));
         let codes =

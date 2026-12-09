@@ -142,6 +142,9 @@ pub struct ConnectInfo {
     pub bandwidth: String,
     pub peer: String,
     pub initiator: bool,
+    /// This side's call is a ping (chat extras): set by the caller before the
+    /// session runs; never set on an answering station.
+    pub ping: bool,
 }
 
 /// Raw control transcript entry for fixtures and run logs.
@@ -577,7 +580,7 @@ impl Station {
             Ok(c) => c.as_str().to_string(),
             Err(_) => return Err(StationError::BadPeer(peer.chars().take(64).collect())),
         };
-        Ok(ConnectInfo { source, dest, bandwidth, peer, initiator })
+        Ok(ConnectInfo { source, dest, bandwidth, peer, initiator, ping: false })
     }
 
     /// Place a call and wait for CONNECTED (or DISCONNECTED = failed).
@@ -712,6 +715,8 @@ impl Station {
             nominal_bps: crate::files::pace::nominal_rate(self.cfg.bandwidth),
             proto_minor: self.cfg.proto_minor,
             capabilities: self.cfg.capabilities.clone(),
+            outgoing: info.initiator,
+            ping: info.ping && info.initiator,
             link_line_wait: crate::session::LINK_LINE_WAIT,
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };

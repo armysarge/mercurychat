@@ -1,10 +1,39 @@
 <script setup lang="ts">
-// Writing messages: spell check as you type (the webview's dictionary, on this computer).
+// Writing messages: spell check as you type (the webview's dictionary, on this
+// computer), and the chat extras: whether "is typing" goes out, the away
+// message and auto-away (kept by the core).
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { spellcheck } from "../chatPrefs";
+import { sendTyping, spellcheck } from "../chatPrefs";
+import { extrasUi, loadAwaySettings, saveAwaySettings } from "../chatExtrasState";
 import Switch from "./Switch.vue";
 
 const { t } = useI18n();
+const AWAY_MAX = 120;
+const MINUTES_MAX = 240;
+
+const text = ref(extrasUi.awayText);
+const minutes = ref(extrasUi.autoMinutes);
+const error = ref("");
+const saved = ref(false);
+watch(() => [extrasUi.awayText, extrasUi.autoMinutes] as const, ([a, m]) => {
+  text.value = a;
+  minutes.value = m;
+});
+onMounted(loadAwaySettings);
+
+const chars = (s: string) => [...s].length;
+
+async function save() {
+  saved.value = false;
+  const m = Math.round(Number(minutes.value));
+  if (!Number.isFinite(m) || m < 0 || m > MINUTES_MAX) {
+    error.value = t("extras.away.minutesRange", { max: MINUTES_MAX });
+    return;
+  }
+  error.value = await saveAwaySettings(text.value, m);
+  saved.value = !error.value;
+}
 </script>
 
 <template>
@@ -15,10 +44,36 @@ const { t } = useI18n();
       <Switch input-class="chat-spellcheck" :checked="spellcheck" @change="spellcheck = ($event.target as HTMLInputElement).checked" />
     </label>
     <p class="muted small">{{ t("chatSettings.spellcheckHint") }}</p>
+    <label class="switch-row">
+      <span>{{ t("extras.typingSetting") }}</span>
+      <Switch input-class="chat-send-typing" :checked="sendTyping" @change="sendTyping = ($event.target as HTMLInputElement).checked" />
+    </label>
+    <p class="muted small">{{ t("extras.typingHint") }}</p>
+
+    <h3 class="label">{{ t("extras.away.title") }}</h3>
+    <label class="stack">
+      <span>{{ t("extras.away.message") }}</span>
+      <textarea v-model="text" class="away-text" rows="2" :maxlength="AWAY_MAX * 2" :aria-describedby="'away-count'"></textarea>
+      <span id="away-count" :class="['small', chars(text) > AWAY_MAX ? 'err' : 'muted']">{{ t("extras.away.count", { n: chars(text), max: AWAY_MAX }) }}</span>
+    </label>
+    <label class="row minutes">
+      <span>{{ t("extras.away.auto") }}</span>
+      <input v-model.number="minutes" class="away-minutes" type="number" min="0" :max="MINUTES_MAX" step="1" inputmode="numeric" />
+      <span class="muted small">{{ t("extras.away.autoHint") }}</span>
+    </label>
+    <div class="row">
+      <button class="away-save" :disabled="chars(text) > AWAY_MAX" @click="save">{{ t("extras.away.save") }}</button>
+      <span v-if="saved" class="ok small" role="status">{{ t("extras.away.saved") }}</span>
+    </div>
+    <p v-if="error" class="err small" role="alert">{{ error }}</p>
   </section>
 </template>
 
 <style scoped>
 .switch-row > :last-child { justify-self: end; }
 p { margin: 0; }
+h3 { margin: var(--space) 0 0; }
+.minutes { flex-wrap: wrap; align-items: center; gap: var(--space); }
+.minutes input { width: 7ch; }
+textarea { resize: vertical; }
 </style>

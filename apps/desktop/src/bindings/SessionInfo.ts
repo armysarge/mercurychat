@@ -30,4 +30,8 @@ peerMaxFile: number,
 /**
  * Encryption of this link; operator content waits while it is held.
  */
-security: LinkState, };
+security: LinkState, 
+/**
+ * The link is a ping (chat extras): a report only, no QSO record.
+ */
+ping: boolean, };
