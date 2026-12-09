@@ -32,7 +32,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 - **Automatic updates** (a check once a day, on by default, one switch to turn it off; installs only while the station is idle) and **start when I sign in**, with a **system tray icon** and a start-in-the-background option.
 - **When I close the window:** a setting to close the app or keep it in the tray, so notifications and sounds still come through.
-- **Chat extras that need a small protocol addition:** a typing indicator, message reactions and a link check (ping). They go together behind a capability flag so older stations are unaffected.
+- **Chat extras that need a small protocol addition:** a typing indicator, message reactions, a link check (ping) and "I'm away". They go together behind a capability flag so older stations are unaffected. *Done, not yet released.*
 - **Wizard:** a "This computer" step (language, start with the computer, updates, sounds).
 
 ## Before 1.0
@@ -71,12 +71,10 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 - **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
-- **Typing indicator:** see when the other station is typing. It costs airtime, so it would be sparing and could be turned off.
-- **Chat sounds and emoji:** short sounds and emoji reactions in chat.
+- **Chat sounds:** short sounds in chat.
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
 - **Spell check** as you type.
 - **UI modes:** Simple, Advanced and EmComm layouts.
-- **Link check (ping):** test that a station can be reached before starting a QSO.
 - **More languages:** at least 10 in total.
 - **VHF and UHF, including FM:** use MercuryChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
 - **Winlink:** send and receive Winlink email from MercuryChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.
