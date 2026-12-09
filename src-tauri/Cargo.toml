@@ -13,7 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 # Desktop notifications (M3a Task 12b), pinned.
 tauri-plugin-notification = "=2.8.0"
 serde = { version = "1", features = ["derive"] }
@@ -27,6 +27,11 @@ mch-protocol = { path = "../crates/mch-protocol" }
 mercury-adapter = { path = "../crates/mercury-adapter", default-features = false }
 # The file picker for Send file (M4), pinned; only `open` is allowed (capabilities).
 tauri-plugin-dialog = "=2.8.4"
+# Start with the computer (A1): the OS's own sign-in list, no admin rights; pinned.
+tauri-plugin-autostart = "=2.7.0"
+# One running copy (A1): a second launch shows the first one's window; pinned.
+# Not installed under MC_DATA_DIR, where the lab runs several stations.
+tauri-plugin-single-instance = "=2.5.5"
 # App sounds (owner, 1 Dec), pinned: played on a speaker the operator picks,
 # never on a device Mercury uses for the radio (sounds.rs).
 cpal = "=0.18.2"

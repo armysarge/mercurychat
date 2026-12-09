@@ -75,6 +75,19 @@ pub struct TrayText {
     pub hidden_body: String,
 }
 
+/// The tray text the window last sent, for the hidden notice.
+#[derive(Default)]
+pub struct TrayTextState(std::sync::Mutex<Option<TrayText>>);
+
+impl TrayTextState {
+    pub fn get(&self) -> Option<TrayText> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+    pub fn set(&self, text: TrayText) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(text);
+    }
+}
+
 impl TrayText {
     pub fn check(&self) -> Result<(), String> {
         for (name, v) in [

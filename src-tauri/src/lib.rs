@@ -175,13 +175,15 @@ fn forward_events(app: tauri::AppHandle, mut rx: broadcast::Receiver<EventEnvelo
 /// the Pi/CI smoke scripts and optionally exits (MC_EXIT_AFTER_READY_MS).
 /// Returns true when MC_SELF_MEASURE is set: the UI then measures IPC
 /// round trips and reports them through `report_ipc` (unattended Pi runs).
+/// `attention`: the operator must see the window (first use, the wizard, or an
+/// error), so a background start shows it too (A1).
 #[tauri::command]
-fn ui_ready(app: tauri::AppHandle) -> bool {
+fn ui_ready(app: tauri::AppHandle, attention: Option<bool>) -> bool {
     let ms = since_start_ms();
     println!("MC_UI_READY_MS={ms}");
     let self_measure = std::env::var_os("MC_SELF_MEASURE").is_some();
     // The first snapshot is in: the splash gives way to the main window.
-    windows::reveal_when_due(&app);
+    windows::reveal_when_due(&app, attention.unwrap_or(true));
     if let Ok(v) = std::env::var("MC_EXIT_AFTER_READY_MS") {
         let delay = v.parse::<u64>().unwrap_or(0);
         std::thread::spawn(move || {
@@ -199,6 +201,130 @@ fn report_ipc(p50: f64, p95: f64, max: f64, samples: u32) {
 
 #[tauri::command]
 fn ping() {}
+
+// ---- this computer (desktop.rs, A1)
+
+/// Settings → This computer, as they stand now.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopView {
+    /// The OS's own sign-in list, read back (not a saved wish).
+    start_with_computer: bool,
+    background: bool,
+    close_to_tray: bool,
+}
+
+fn desktop_view(app: &tauri::AppHandle, root: &std::path::Path) -> Result<DesktopView, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let p = desktop::load(root);
+    let start_with_computer = app.autolaunch().is_enabled().map_err(|e| e.to_string())?;
+    Ok(DesktopView {
+        start_with_computer,
+        background: p.background && start_with_computer,
+        close_to_tray: p.close_to_tray,
+    })
+}
+
+#[tauri::command]
+fn desktop_prefs_load(app: tauri::AppHandle) -> Result<DesktopView, String> {
+    let root = data_root(&app).map_err(|e| e.to_string())?;
+    desktop_view(&app, &root)
+}
+
+/// Turn the sign-in start on or off in the OS, save the rest, and say what is
+/// now true. A background start needs the sign-in start.
+#[tauri::command]
+fn desktop_prefs_save(
+    app: tauri::AppHandle,
+    start_with_computer: bool,
+    background: bool,
+    close_to_tray: bool,
+) -> Result<DesktopView, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let root = data_root(&app).map_err(|e| e.to_string())?;
+    let auto = app.autolaunch();
+    if auto.is_enabled().map_err(|e| e.to_string())? != start_with_computer {
+        let done = if start_with_computer { auto.enable() } else { auto.disable() };
+        done.map_err(|e| format!("cannot change the sign-in start: {e}"))?;
+    }
+    let kept = desktop::load(&root);
+    let prefs = desktop::DesktopPrefs {
+        background: background && start_with_computer,
+        close_to_tray,
+        told_hidden: kept.told_hidden,
+    };
+    desktop::save(&root, &prefs)?;
+    desktop_view(&app, &root)
+}
+
+/// The tray's tooltip and menu in the window's language, and the hidden notice.
+#[tauri::command]
+fn tray_text(app: tauri::AppHandle, text: desktop::TrayText) -> Result<(), String> {
+    text.check()?;
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        tray.set_tooltip(Some(&text.tooltip)).map_err(|e| e.to_string())?;
+    }
+    if let Some(items) = app.try_state::<TrayItems>() {
+        items.show.set_text(&text.show).map_err(|e| e.to_string())?;
+        items.quit.set_text(&text.quit).map_err(|e| e.to_string())?;
+    }
+    if let Some(state) = app.try_state::<desktop::TrayTextState>() {
+        state.set(text);
+    }
+    Ok(())
+}
+
+const TRAY: &str = "main";
+
+/// The tray menu's two items, kept to relabel them in the window's language.
+struct TrayItems {
+    show: tauri::menu::MenuItem<tauri::Wry>,
+    quit: tauri::menu::MenuItem<tauri::Wry>,
+}
+
+/// The tray icon (A1): shown while MercuryChat runs. A click or Show brings the
+/// window back; Quit ends the app as the close button does.
+fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let show = MenuItem::with_id(app, "show", "Show MercuryChat", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit MercuryChat", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let mut tray = TrayIconBuilder::with_id(TRAY)
+        .tooltip("MercuryChat")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => windows::show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                windows::show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    app.manage(TrayItems { show, quit });
+    Ok(())
+}
+
+/// One running copy, except in the lab (MC_DATA_DIR), which runs several stations.
+fn want_single_instance(mc_data_dir: Option<&std::ffi::OsStr>) -> bool {
+    mc_data_dir.is_none()
+}
+
+/// The sign-in entry's name: the lab's never takes the installed app's.
+fn autostart_name(mc_data_dir: Option<&std::ffi::OsStr>) -> &'static str {
+    if mc_data_dir.is_some() {
+        "MercuryChat lab"
+    } else {
+        "MercuryChat"
+    }
+}
 
 // ---- app sounds (sounds.rs)
 
@@ -592,7 +718,20 @@ pub fn run() {
         std::process::exit(if ok { 0 } else { 1 });
     }
     STARTED.get_or_init(Instant::now);
-    tauri::Builder::default()
+    let lab = std::env::var_os("MC_DATA_DIR");
+    let mut builder = tauri::Builder::default();
+    // First, as the plugin asks: a second launch shows this copy and exits (A1).
+    if want_single_instance(lab.as_deref()) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| windows::show_main(app)));
+    }
+    builder
+        // Start with the computer (A1): an autostart launch carries --autostart.
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([desktop::AUTOSTART_ARG])
+                .app_name(autostart_name(lab.as_deref()))
+                .build(),
+        )
         // Desktop notifications (M3a Task 12b): the window may only send one,
         // ask whether it may, and ask the operator once (capabilities/default.json).
         .plugin(tauri_plugin_notification::init())
@@ -612,7 +751,13 @@ pub fn run() {
                     }
                 }
             }
-            windows::open_splash(app.handle())?;
+            // After an autostart with "Start in the background", nothing is shown
+            // unless the operator is needed (A1).
+            let args: Vec<String> = std::env::args().collect();
+            let prefs = data_root(app.handle()).map(|root| desktop::load(&root)).unwrap_or_default();
+            windows::open_splash(app.handle(), desktop::start_hidden(&args, &prefs))?;
+            app.manage(desktop::TrayTextState::default());
+            build_tray(app.handle())?;
             windows::arm_startup_timeout(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || boot(handle));
@@ -634,6 +779,9 @@ pub fn run() {
             sound_prefs_save,
             sound_speakers,
             play_sound,
+            desktop_prefs_load,
+            desktop_prefs_save,
+            tray_text,
             windows::splash_status,
             windows::quit_app
         ])
@@ -730,5 +878,24 @@ mod version_tests {
         let (text, ok) = super::version_text(Some(&b));
         assert!(!ok);
         assert!(text.lines().any(|l| l.starts_with("bundle: FAILED") && l.contains("mercury")), "{text}");
+    }
+}
+
+#[cfg(test)]
+mod instance_tests {
+    use std::ffi::OsStr;
+
+    /// The lab runs several stations on one machine (MC_DATA_DIR): no single-instance there.
+    #[test]
+    fn single_instance_is_off_in_the_lab() {
+        assert!(super::want_single_instance(None));
+        assert!(!super::want_single_instance(Some(OsStr::new("E:/lab/a"))));
+    }
+
+    /// The lab's sign-in entry never takes the installed app's name.
+    #[test]
+    fn autostart_name_differs_in_the_lab() {
+        assert_eq!(super::autostart_name(None), "MercuryChat");
+        assert_eq!(super::autostart_name(Some(OsStr::new("E:/lab/a"))), "MercuryChat lab");
     }
 }
