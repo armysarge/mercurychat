@@ -356,7 +356,8 @@
       "files": "Archivos",
       "modem": "Módem",
       "encryption": "Cifrado",
-      "computer": "Este equipo"
+      "computer": "Este equipo",
+      "updates": "Actualizaciones"
     },
     "setup": {
       "title": "Configuración guiada",
@@ -805,9 +806,9 @@
       "project": "Página del proyecto",
       "changelog": "Registro de cambios",
       "issues": "Informar de un problema",
-      "releases": "Buscar actualizaciones"
+      "releases": "Página de versiones"
     },
-    "updatesNote": "Buscar actualizaciones abre la página de versiones en tu navegador. MercuryChat no busca actualizaciones por sí mismo. Lo único que envía por sí mismo es el informe a PSK Reporter de las estaciones que oye, que puedes desactivar en Ajustes → Estación.",
+    "updatesNote": "MercuryChat pregunta a GitHub una vez al día si hay una versión nueva (se desactiva en Ajustes → Actualizaciones); la consulta no lleva nada sobre usted. Lo único más que envía por sí solo es el informe a PSK Reporter de las estaciones que oye, que puede desactivar en Ajustes → Estación.",
     "credits": "Construido sobre",
     "credit": {
       "mercury": "Mercury, el módem de HF, de Rhizomatica (GPL-3.0-or-later)",
@@ -1942,5 +1943,40 @@
     "cancel": "Cancelar",
     "setting": "Preguntar antes de llamar",
     "settingHint": "Llamar y Ping preguntan antes, porque transmiten. Elegir una estación solo abre su chat."
+  },
+  "updates": {
+    "title": "Actualizaciones",
+    "auto": "Buscar una versión nueva una vez al día",
+    "autoHint": "MercuryChat pregunta a GitHub si hay una versión más nueva. La consulta no lleva nada sobre usted ni su estación.",
+    "current": "Esta es la versión {version}.",
+    "lastCheck": "Última comprobación: {time}.",
+    "never": "Aún no se ha comprobado.",
+    "checkNow": "Comprobar ahora",
+    "installNow": "Instalar ahora",
+    "releasePage": "Abrir la página de la versión",
+    "later": "Más tarde",
+    "installHint": "Si no pulsa Instalar ahora, se instala al salir de MercuryChat, siempre que la estación esté inactiva. Tras Instalar ahora, MercuryChat se reinicia solo.",
+    "linuxHint": "Instálela desde la página de la versión o con su gestor de paquetes.",
+    "state": {
+      "checking": "Comprobando…",
+      "upToDate": "MercuryChat está al día.",
+      "available": "Ya está disponible la versión {version}.",
+      "downloading": "Descargando la versión {version}…",
+      "ready": "La versión {version} está lista para instalar.",
+      "failed": "No se pudo buscar actualizaciones: {reason}"
+    },
+    "notice": {
+      "ready": "MercuryChat {version} está listo para instalar.",
+      "available": "Ya está disponible MercuryChat {version}."
+    },
+    "blocked": {
+      "link": "No durante una llamada o un enlace: lo cortaría.",
+      "waiting": "No mientras algo espera a enviarse con el canal libre.",
+      "tuning": "No mientras se sintoniza.",
+      "transmitting": "No mientras se transmite.",
+      "beaconSoon": "Ahora no: toca una baliza dentro de 5 minutos."
+    },
+    "nothingToInstall": "Todavía no hay nada que instalar.",
+    "installFailed": "No se pudo instalar la actualización: {reason}"
   }
 }

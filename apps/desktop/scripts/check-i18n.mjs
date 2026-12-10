@@ -279,6 +279,9 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "waterfall.palette.": () => constOf("waterfallLook.ts", "PALETTES"),
     "rig.refused.": () => constOf("rig.ts", "REFUSALS"),
     "settings.tabs.": () => constOf("views/Settings.vue", "TABS"),
+    // Updates (U1): the shell's states and the core's install refusals (updates.ts).
+    "updates.state.": () => constOf("updates.ts", "UPDATE_STATES").filter((k) => k !== "idle"),
+    "updates.blocked.": () => constOf("updates.ts", "BLOCKERS"),
     // M3b.1: Settings → Rig's dropdowns (rigForm.ts) and Settings → Audio's channels.
     "broadcasts.kind.": () => ["message", "cq", "beacon"],
     "rigSettings.freqControlOpt.": () => constOf("rigForm.ts", "FREQ_CONTROLS"),

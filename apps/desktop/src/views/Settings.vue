@@ -18,6 +18,7 @@ import NotificationSettings from "../components/NotificationSettings.vue";
 import SoundSettings from "../components/SoundSettings.vue";
 import ThisComputer from "../components/ThisComputer.vue";
 import ChatSettings from "../components/ChatSettings.vue";
+import Updates from "../components/Updates.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
@@ -35,7 +36,7 @@ import { restartWizard, wizard } from "../wizardState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "encryption", "computer", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
 const tab = ref<Tab>(
@@ -287,6 +288,9 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'computer'" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
       <ThisComputer v-if="tab === 'computer'" />
+    </div>
+    <div v-show="tab === 'updates'" id="panel-updates" class="panel" role="tabpanel" aria-labelledby="tab-updates">
+      <Updates />
     </div>
     <div v-show="tab === 'about'" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />
