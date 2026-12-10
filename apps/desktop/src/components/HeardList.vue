@@ -173,6 +173,12 @@ async function pick(h: HeardStation) {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 2px;
   border: 1px solid transparent; border-radius: 9px;
 }
+/* One border per row: hovering anywhere on it outlines the row, never the
+   buttons inside it as well (owner, 10 Dec). */
+.row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.row .pick:hover:not(:disabled),
+.row .more:hover:not(:disabled),
+.row .star:hover:not(:disabled) { border-color: transparent; }
 .row.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: var(--raised); }
 /* A station just heard: a clear highlight that fades over about 3 s. Under
    reduced motion there is no animation (tokens.css) and the highlight stays static. */
