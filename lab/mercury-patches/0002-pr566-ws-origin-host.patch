@@ -1,11 +1,12 @@
 # Mercury PR #566 (WebSocket Origin/Host checks, ui_allowed_origins), not upstream
 # (closed 20 Nov 2026: any Origin is Mercury policy).
-# Applies on top of 0001. Rebased onto v1.9.27 (2433fa0), 4 Dec 2026.
+# Applies on top of 0001. Rebased onto v1.9.28 (c336566), 10 Dec 2026, with its row in
+# 1.9.28's startup-dump key table.
 diff --git a/common/cfg_utils.c b/common/cfg_utils.c
-index f178c6c6..792cabfc 100644
+index 96cfd70f4d9ce868b823b6ffd0384d7963406f83..01428d6f05fbca596c534056a65759c7919018ba 100644
 --- a/common/cfg_utils.c
 +++ b/common/cfg_utils.c
-@@ -38,6 +38,8 @@ void cfg_set_defaults(mercury_config *cfg)
+@@ -42,6 +42,8 @@ void cfg_set_defaults(mercury_config *cfg)
      cfg->ui_port            = UI_DEFAULT_PORT;       /* 10000  */
      cfg->bind_address[0]    = '\0';                  /* all interfaces */
      cfg->tls_enabled        = false;                 /* ws     */
@@ -14,7 +15,7 @@ index f178c6c6..792cabfc 100644
      snprintf(cfg->tls_cert, sizeof(cfg->tls_cert), "%s", CFG_SSL_CERT);
      snprintf(cfg->tls_key,  sizeof(cfg->tls_key),  "%s", CFG_SSL_KEY);
      snprintf(cfg->crypto_mode, sizeof(cfg->crypto_mode), "off");
-@@ -264,6 +266,9 @@ bool cfg_read(mercury_config *cfg, const char *ini_path)
+@@ -302,6 +304,9 @@ static bool cfg_read_dict(mercury_config *cfg, dictionary *ini, const char *ini_
      s = iniparser_getstring(ini, CFG_KEY_BIND_ADDRESS, NULL);
      if (s)
          snprintf(cfg->bind_address, sizeof(cfg->bind_address), "%s", s);
@@ -24,7 +25,7 @@ index f178c6c6..792cabfc 100644
  
      s = iniparser_getstring(ini, CFG_KEY_UI_PROTOCOL, cfg->tls_enabled ? "wss" : "ws");
      cfg->tls_enabled = (s && !strcmp(s, "wss"));
-@@ -617,6 +622,11 @@ bool cfg_write(const mercury_config *cfg, const char *ini_path)
+@@ -753,6 +758,11 @@ bool cfg_write(const mercury_config *cfg, const char *ini_path)
      if (cfg->bind_address[0])       /* unset reads back as all interfaces */
          fprintf(f, "bind_address = %s\n", cfg->bind_address);
      fprintf(f, "ui_protocol = %s\n",      cfg->tls_enabled ? "wss" : "ws");
@@ -36,8 +37,16 @@ index f178c6c6..792cabfc 100644
      fprintf(f, "ui_tls_cert = %s\n",      cfg->tls_cert);
      fprintf(f, "ui_tls_key = %s\n",       cfg->tls_key);
      fprintf(f, "waterfall_enabled = %s\n", cfg->waterfall_enabled ? "true" : "false");
+@@ -961,6 +971,7 @@ bool cfg_write_template(const char *ini_path)
+     X(UI_PROTOCOL,         tls_enabled,             CFG_PROTO,   CFG_AS_NAME) \
+     X(UI_TLS_CERT,         tls_cert,                CFG_STR,     CFG_AS_WRITTEN) \
+     X(UI_TLS_KEY,          tls_key,                 CFG_STR,     CFG_AS_WRITTEN) \
++    X(UI_ALLOWED_ORIGINS,  ui_allowed_origins,      CFG_STR,     CFG_AS_WRITTEN) \
+     X(WATERFALL_ENABLED,   waterfall_enabled,       CFG_BOOL,    CFG_AS_BOOL) \
+     X(RADIO_MODEL,         ptt.method,              CFG_METHOD,  CFG_AS_WRITTEN) \
+     X(RADIO_DEVICE,        ptt.device,              CFG_STR,     CFG_AS_WRITTEN) \
 diff --git a/common/cfg_utils.h b/common/cfg_utils.h
-index 919c587f..513784ea 100644
+index 4f9fca72b47ee90f536c6346806bf969e3b5463b..067bd13855bd59273c977d1f14ca98f8d2110388 100644
 --- a/common/cfg_utils.h
 +++ b/common/cfg_utils.h
 @@ -32,6 +32,9 @@
@@ -50,7 +59,7 @@ index 919c587f..513784ea 100644
  
  /* Defaults for wss://.  Overridable because these are only reachable by root
   * on Linux and do not exist at all on Windows or macOS, which made wss://
-@@ -126,6 +129,8 @@ typedef struct {
+@@ -151,6 +154,8 @@ typedef struct {
      char     crypto_key_file[512];
      char     crypto_peers_dir[512];
      char     crypto_broadcast_key_file[512];
@@ -60,10 +69,10 @@ index 919c587f..513784ea 100644
      ptt_config_t ptt;               /* selected PTT method and backend config */
      char     input_device[512];
 diff --git a/gui_interface/ui_communication.c b/gui_interface/ui_communication.c
-index 915e1b5b..876cc322 100644
+index 139329d5e0c078daba84dcfee6a72c3226f43f4f..30dfea22b1e870c9c4c9a5e98b26c8cf4fc10245 100644
 --- a/gui_interface/ui_communication.c
 +++ b/gui_interface/ui_communication.c
-@@ -1112,6 +1112,7 @@ int ui_comm_init(ui_ctx_t *ctx, uint16_t ws_port, bool tls_enabled,
+@@ -1288,6 +1288,7 @@ int ui_comm_init(ui_ctx_t *ctx, uint16_t ws_port, bool tls_enabled,
      // a race on aarch64 where the callback ptr and data could be seen
      // out-of-order by the server thread.
      ui_transport_set_bind_address(initial_cfg ? initial_cfg->bind_address : NULL);
@@ -72,7 +81,7 @@ index 915e1b5b..876cc322 100644
                            initial_cfg ? initial_cfg->tls_cert : CFG_SSL_CERT,
                            initial_cfg ? initial_cfg->tls_key  : CFG_SSL_KEY,
 diff --git a/gui_interface/ui_transport.h b/gui_interface/ui_transport.h
-index 557989d3..3eea1ff0 100644
+index 557989d3122da020f828945e3f59ea6fd596f2d8..3eea1ff0ab9d9daa4b7575053fcfe9255ac5387f 100644
 --- a/gui_interface/ui_transport.h
 +++ b/gui_interface/ui_transport.h
 @@ -39,6 +39,10 @@ typedef void (*ui_transport_connect_fn)(void *user);
@@ -87,10 +96,10 @@ index 557989d3..3eea1ff0 100644
  /* Start the transport.  port and the TLS settings are the standalone
   * server's; a transport that does not listen ignores them.  Both callbacks
 diff --git a/gui_interface/websocket/mercury_websocket.c b/gui_interface/websocket/mercury_websocket.c
-index 17b88d1e..0ef102f9 100644
+index 4522b5941fb4fee8a28f43aa97c13303d4840636..55304497929646a1c7a456798887e8b7bb234b6d 100644
 --- a/gui_interface/websocket/mercury_websocket.c
 +++ b/gui_interface/websocket/mercury_websocket.c
-@@ -116,6 +116,13 @@ void ui_transport_set_bind_address(const char *addr)
+@@ -110,6 +110,13 @@ void ui_transport_set_bind_address(const char *addr)
      snprintf(s_bind_addr, sizeof(s_bind_addr), "%s", addr ? addr : "");
  }
  
@@ -104,7 +113,7 @@ index 17b88d1e..0ef102f9 100644
  int ui_transport_init(uint16_t port, bool tls_enabled,
                        const char *tls_cert_path, const char *tls_key_path,
                        ui_transport_command_fn on_command,
-@@ -138,6 +145,7 @@ int ui_transport_init(uint16_t port, bool tls_enabled,
+@@ -132,6 +139,7 @@ int ui_transport_init(uint16_t port, bool tls_enabled,
      opts.port = port;
      opts.bind_addr = s_bind_addr;               /* "" = 0.0.0.0, as before */
      opts.ws_path = "/websocket";
@@ -113,7 +122,7 @@ index 17b88d1e..0ef102f9 100644
      opts.tls_enabled = tls_enabled;
      opts.tls_cert_path = tls_cert_path;
 diff --git a/gui_interface/websocket/ws_frame.c b/gui_interface/websocket/ws_frame.c
-index e13c824d..520f1219 100644
+index e13c824dd8b4f9dfcbf34c4b6d5841e763ca7789..520f1219714a120fc1ecb53903f0a5743e58f415 100644
 --- a/gui_interface/websocket/ws_frame.c
 +++ b/gui_interface/websocket/ws_frame.c
 @@ -8,6 +8,8 @@
@@ -251,7 +260,7 @@ index e13c824d..520f1219 100644
 +    return host_is_rebind_safe(host, hn);
 +}
 diff --git a/gui_interface/websocket/ws_frame.h b/gui_interface/websocket/ws_frame.h
-index aae09f78..f9abf6b6 100644
+index aae09f78c814af8fc14202e4cf2c4c33e4f79385..f9abf6b66f9c0dc791f3c6e460f0334f6896414b 100644
 --- a/gui_interface/websocket/ws_frame.h
 +++ b/gui_interface/websocket/ws_frame.h
 @@ -60,4 +60,18 @@ size_t ws_frame_header(uint8_t hdr[WS_FRAME_MAX_HEADER], int opcode,
@@ -274,7 +283,7 @@ index aae09f78..f9abf6b6 100644
 +
  #endif /* WS_FRAME_H_ */
 diff --git a/gui_interface/websocket/ws_server.c b/gui_interface/websocket/ws_server.c
-index 1a5946b7..0068a5ed 100644
+index 1a5946b7a474b15603c92c078aee6a35d5925797..0068a5ed6bf4a24ea13c5eb6654d093367ea1b50 100644
 --- a/gui_interface/websocket/ws_server.c
 +++ b/gui_interface/websocket/ws_server.c
 @@ -667,6 +667,26 @@ static int conn_handle_request(ws_conn_t *c, const char *req, size_t req_len)
@@ -305,7 +314,7 @@ index 1a5946b7..0068a5ed 100644
          if (key == NULL || key_len == 0 ||
              key_len + strlen(WS_GUID) >= sizeof(accept_src))
 diff --git a/gui_interface/websocket/ws_server.h b/gui_interface/websocket/ws_server.h
-index 849cf8c6..ac1f80f2 100644
+index 849cf8c6e3656e4e337f312f62ac3ebe2a896072..ac1f80f23eefc7b4fd1cacc19a3c4a07ea61789d 100644
 --- a/gui_interface/websocket/ws_server.h
 +++ b/gui_interface/websocket/ws_server.h
 @@ -39,6 +39,9 @@ typedef struct {
@@ -319,7 +328,7 @@ index 849cf8c6..ac1f80f2 100644
  
      bool tls_enabled;
 diff --git a/host/ui_host.c b/host/ui_host.c
-index b78da88c..7150db9e 100644
+index b78da88cfee73791fa03d2978e4591f5c8e6fc7d..7150db9e1683c5adddf6ca07be3b1ca2e281d3bb 100644
 --- a/host/ui_host.c
 +++ b/host/ui_host.c
 @@ -33,6 +33,7 @@ void mercury_host_set_ui(const mercury_host_ui_ops *ops)
@@ -331,10 +340,10 @@ index b78da88c..7150db9e 100644
  int ui_transport_init(uint16_t port, bool tls_enabled,
                        const char *tls_cert_path, const char *tls_key_path,
 diff --git a/mercury.1 b/mercury.1
-index 7b1b2389..fc177f2b 100644
+index 77ac73aa37a42ecddce78342ba6e88953bdb5ee2..7ca0d0e2ff343f288de8dd68aa26070adecaa254 100644
 --- a/mercury.1
 +++ b/mercury.1
-@@ -371,6 +371,7 @@ bind_address	(all)	IPv4 address the UI, TNC and broadcast ports listen on
+@@ -376,6 +376,7 @@ bind_address	(all)	IPv4 address the UI, TNC and broadcast ports listen on
  ui_protocol	ws	ws (plain) or wss (TLS)
  ui_tls_cert	/etc/ssl/...	PEM certificate for wss
  ui_tls_key	/etc/ssl/...	PEM private key for wss
@@ -343,7 +352,7 @@ index 7b1b2389..fc177f2b 100644
  input_device	(empty)	Audio capture device
  output_device	(empty)	Audio playback device
 diff --git a/mercury.ini.example b/mercury.ini.example
-index 59ec374a..9391e2be 100644
+index b476a5248caf18ccac9460cd59e388210564ed16..6204d5ad116f08975909b85976c7fa0a8ce7bc56 100644
 --- a/mercury.ini.example
 +++ b/mercury.ini.example
 @@ -40,6 +40,16 @@ ui_protocol = ws
@@ -364,10 +373,10 @@ index 59ec374a..9391e2be 100644
  waterfall_enabled = true
  
 diff --git a/tests/common/test_cfg_utils.c b/tests/common/test_cfg_utils.c
-index a76c12af..cf86a18d 100644
+index 5339955dac43f666782f7666bbc227311012630e..c7db18ea7766fc6706eff005dc4413b15c76cfdb 100644
 --- a/tests/common/test_cfg_utils.c
 +++ b/tests/common/test_cfg_utils.c
-@@ -126,6 +126,33 @@ void test_bind_address_roundtrips_and_defaults_to_all_interfaces(void)
+@@ -130,6 +130,33 @@ void test_bind_address_roundtrips_and_defaults_to_all_interfaces(void)
      TEST_ASSERT_EQUAL_STRING("127.0.0.1", r.bind_address);
  }
  
@@ -401,7 +410,7 @@ index a76c12af..cf86a18d 100644
  /* A config from before the names reads as before: no names, ids unchanged. */
  void test_config_without_device_names_reads_as_before(void)
  {
-@@ -603,5 +630,6 @@ int main(void)
+@@ -1333,5 +1360,6 @@ int main(void)
      RUN_TEST(test_cm108_report_encoding);
      RUN_TEST(test_cm108_linux_device_path_validation);
      RUN_TEST(test_bind_address_roundtrips_and_defaults_to_all_interfaces);
@@ -409,7 +418,7 @@ index a76c12af..cf86a18d 100644
      return UNITY_END();
  }
 diff --git a/tests/gui_interface/test_ui_ptt_persist.c b/tests/gui_interface/test_ui_ptt_persist.c
-index d29fed96..05a3a0ff 100644
+index ac4cb428a2cc509994a2acf552786a4c047d0ed7..cf033b78c0afec8e20652380c19588a7b3ac58e3 100644
 --- a/tests/gui_interface/test_ui_ptt_persist.c
 +++ b/tests/gui_interface/test_ui_ptt_persist.c
 @@ -132,6 +132,7 @@ int  ui_transport_broadcast_binary(const void *data, size_t len)
@@ -421,11 +430,11 @@ index d29fed96..05a3a0ff 100644
                         const char *tls_key_path, ui_transport_command_fn on_command,
                         ui_transport_connect_fn on_connect, void *user)
 diff --git a/tests/gui_interface/test_ws_protocol.c b/tests/gui_interface/test_ws_protocol.c
-index 8ba25ec1..6ccc1e96 100644
+index 5a233e90de3081d92fd82fd8f67350c52bc852a5..7d309419b5ac2a27802917f2f130100a98dc929e 100644
 --- a/tests/gui_interface/test_ws_protocol.c
 +++ b/tests/gui_interface/test_ws_protocol.c
-@@ -493,6 +493,87 @@ static void test_sanitiser_keeps_every_valid_length(void)
-     TEST_ASSERT_EQUAL_STRING("\xF4\x8F\xBF\xBF", s);
+@@ -541,6 +541,87 @@ void test_command_reply_sizes(void)
+     TEST_ASSERT_EQUAL_STRING("", small);
  }
  
 +static bool origin_ok(const char *origin, const char *host, bool tls)
@@ -512,9 +521,9 @@ index 8ba25ec1..6ccc1e96 100644
  int main(void)
  {
      UNITY_BEGIN();
-@@ -524,5 +605,12 @@ int main(void)
-     RUN_TEST(test_sanitiser_rejects_the_invalid_utf8_that_looks_well_formed);
-     RUN_TEST(test_sanitiser_keeps_every_valid_length);
+@@ -575,5 +656,12 @@ int main(void)
+     RUN_TEST(test_command_reply_does_not_echo_an_unplain_name);
+     RUN_TEST(test_command_reply_sizes);
  
 +    RUN_TEST(test_origin_absent_is_allowed);
 +    RUN_TEST(test_same_origin_pages_are_allowed);
