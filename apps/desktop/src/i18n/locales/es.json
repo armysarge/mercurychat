@@ -1977,6 +1977,7 @@
       "beaconSoon": "Ahora no: toca una baliza dentro de 5 minutos."
     },
     "nothingToInstall": "Todavía no hay nada que instalar.",
-    "installFailed": "No se pudo instalar la actualización: {reason}"
+    "installFailed": "No se pudo instalar la actualización: {reason}",
+    "coreStopped": "El instalador no se inició y el control de la radio ya se había detenido para él. Reinicia MercuryChat para recuperarlo. ({reason})"
   }
 }

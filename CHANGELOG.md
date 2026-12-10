@@ -3,15 +3,16 @@
 ## Unreleased: updates
 
 - **MercuryChat looks for a new version once a day**, on by default. Turn it off, or press **Check now**, under the new **Settings → Updates**. The request goes to GitHub and carries nothing about you or your station. About now says what MercuryChat sends by itself: this check and PSK Reporter.
-- **On Windows**, a new version is downloaded and checked against the project's signing key. A notice then offers **Install now**, and it also installs when you quit MercuryChat. Either way it installs only while your station is idle: not during a call or a link, while something waits to be sent, while tuning or transmitting, or with a beacon due within 5 minutes. Install now says which of these is in the way. After Install now, MercuryChat restarts by itself.
+- **On Windows**, a new version is downloaded and checked against the project's signing key. A notice then offers **Install now**, and it also installs when you quit MercuryChat. Either way it installs only while your station is idle: not during a call or a link, while something waits to be sent, while tuning or transmitting, or with a beacon due within 5 minutes. Install now says which of these is in the way. After Install now, MercuryChat restarts by itself. A slow connection is fine: the download may take up to 30 minutes. If the installer can't start once MercuryChat has stopped its radio control, MercuryChat says so and asks you to restart it.
 - **On Linux** (the `.deb` and Arch packages), a notice says a new version is out, with a button to its release page.
 - **Updating from 0.5.0-beta.2 or older:** those versions can't update themselves, so install this one by hand, once.
-- Not tested yet: the whole Windows self-install. It needs a published, signed release, and the first such release will prove it. The check, the download, the signature check and the refusal during a link were tried in the lab with a throwaway key.
+- Not tested yet: the whole Windows self-install. It needs a published, signed release, and the first such release will prove it. The check, a slow (35 s) download, the signature check and the refusal during a link were tried in the lab with a throwaway key.
 
 ## Unreleased: tour and settings fixes
 
 - **Ask before calling:** Call, in a chat or a station's menu, now asks "Call SIM1? This transmits and starts a link." first, and Ping asks too. Cancel sends nothing. Tick **Don't ask again** to stop the question, or turn it back on under **Settings → Chat**. Picking a station in the Heard list still only opens its chat.
 - **Settings → Chat:** spell check, "is typing", ask before calling and I'm away have their own tab; they were under Appearance. The auto-away minutes now line up with the other settings.
+- **Heard Stations:** hovering a station outlines its row once; the station's button inside no longer gets a second border.
 - **The tour:**
   - Broadcast now comes before Beacons.
   - New steps for switching stations (profiles), the modem's state at the top right, encryption, the QSO record panel and Settings.

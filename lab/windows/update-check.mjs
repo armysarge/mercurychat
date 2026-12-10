@@ -6,7 +6,8 @@
 //   U3 the server offers the running version: Check now says up to date
 //   U4 the server is down: Check now says it could not check, with the reason;
 //      the app keeps running
-//   U1 the server offers a newer version: it is downloaded and checked
+//   U1 the server offers a newer version: it is downloaded (slowly: the body
+//      ends 35 s after it starts, longer than the check's 30 s timeout) and checked
 //      against the lab key, the notice says it is ready to install, and
 //      Settings → Updates says so too
 //   U2 Install now during a link with SIM1 is refused: "Not during a call or a
@@ -32,6 +33,7 @@ import { firstUse, kill, launch, page, sleep, until } from "./cdp.mjs";
 import { click, pill, setInput } from "./m2-dom.mjs";
 
 const SERVER_PORT = 9390;
+const SLOW_DOWNLOAD_MS = 35_000;
 const [mode, ...args] = process.argv.slice(2);
 const root = resolve(new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const tauri = (...a) =>
@@ -76,8 +78,12 @@ const signature = readFileSync(join(labDir, "payload.exe.sig"), "utf8");
 const server = createServer((req, res) => {
   requests += 1;
   if (req.url === "/payload.exe") {
-    res.writeHead(200, { "content-type": "application/octet-stream" });
-    res.end(readFileSync(join(labDir, "payload.exe")));
+    // Slow on purpose: the download must not share the check's 30 s timeout.
+    const body = readFileSync(join(labDir, "payload.exe"));
+    const half = Math.floor(body.length / 2);
+    res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(body.length) });
+    res.write(body.subarray(0, half));
+    setTimeout(() => res.end(body.subarray(half)), SLOW_DOWNLOAD_MS);
     return;
   }
   if (req.url !== "/latest.json" || !offered) {
@@ -121,9 +127,9 @@ async function openUpdates() {
   await s.eval("document.querySelector('#tab-updates').click()");
   await until(s, "!!document.querySelector('.update-check')", "Check now");
 }
-async function checkNow(want, what) {
+async function checkNow(want, what, within = 20000) {
   await s.eval("document.querySelector('.update-check').click()");
-  await until(s, `document.querySelector('.update-state')?.textContent.includes(${JSON.stringify(want)})`, what, 20000);
+  await until(s, `document.querySelector('.update-state')?.textContent.includes(${JSON.stringify(want)})`, what, within);
   return s.eval(text(".update-state"));
 }
 
@@ -155,13 +161,13 @@ try {
 
   // ---- U1: a newer version: downloaded, checked against the lab key, offered.
   offered = "9.9.9-beta.1";
-  const u1 = await checkNow("ready to install", "ready to install");
+  const u1 = await checkNow("ready to install", "ready to install", SLOW_DOWNLOAD_MS + 30000);
   const st = await status();
   if (st.state !== "ready" || st.version !== offered || !st.canInstall) throw new Error(`U1: the status is ${JSON.stringify(st)}`);
   await until(s, "!!document.querySelector('.update-notice')", "the update notice", 5000);
   const notice = await s.eval(text(".update-notice span"));
   if (notice !== `MercuryChat ${offered} is ready to install.`) throw new Error(`U1: the notice reads ${JSON.stringify(notice)}`);
-  results.push(`PASS U1 ${offered} downloaded and its signature checked: "${u1}"; the notice reads "${notice}"`);
+  results.push(`PASS U1 ${offered} downloaded in ${SLOW_DOWNLOAD_MS / 1000} s and its signature checked: "${u1}"; the notice reads "${notice}"`);
 
   // ---- U2: Install now during a link is refused.
   await s.eval(`${appCall({ type: "call", peer: "SIM1" })}.catch((e) => console.error('call', JSON.stringify(e)))`);

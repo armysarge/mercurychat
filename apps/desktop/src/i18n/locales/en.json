@@ -1976,6 +1976,7 @@
       "beaconSoon": "Not now: a beacon is due within 5 minutes."
     },
     "nothingToInstall": "There is nothing to install yet.",
-    "installFailed": "Could not install the update: {reason}"
+    "installFailed": "Could not install the update: {reason}",
+    "coreStopped": "The installer did not start, and radio control was already stopped for it. Restart MercuryChat to get it back. ({reason})"
   }
 }

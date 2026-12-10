@@ -41,3 +41,11 @@ export function blockerOf(err: string): Blocker | "nothingToInstall" | null {
   const m = /^updates\.blocked\.(\w+)$/.exec(err);
   return m && (BLOCKERS as readonly string[]).includes(m[1]) ? (m[1] as Blocker) : null;
 }
+
+/** Install now's error when the installer did not start after radio control
+ *  was stopped for it (src-tauri updates.rs `STOPPED_PREFIX`): the reason,
+ *  or null for any other error. */
+export function coreStoppedReason(err: string): string | null {
+  const prefix = "updates.coreStopped:";
+  return err.startsWith(prefix) ? err.slice(prefix.length) : null;
+}

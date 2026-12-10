@@ -11,6 +11,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -26,6 +27,15 @@ const EVERY_HOURS: i64 = 24;
 const FIRST_AFTER: Duration = Duration::from_secs(30);
 /// How often the background task looks whether a check is due.
 const LOOK_EVERY: Duration = Duration::from_secs(60 * 60);
+/// The check asks for a small latest.json.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+/// The download is the whole installer (11 MB for beta.3): the plugin's
+/// timeout covers the full transfer, so it must suit a slow line too
+/// (about 50 kbit/s here).
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// The start of Install now's error when the installer did not start after
+/// the core stopped; the window words it (updates.ts `coreStoppedReason`).
+pub const STOPPED_PREFIX: &str = "updates.coreStopped:";
 
 /// Whether an automatic check is due: on, and none in the last 24 hours. A
 /// last check in the future (the clock moved back) counts as long ago.
@@ -111,6 +121,8 @@ fn parse_utc(s: &str) -> Option<DateTime<Utc>> {
 pub struct Updates {
     dir: PathBuf,
     inner: Mutex<Inner>,
+    /// The installer's hook has stopped the core (set just before it starts).
+    core_stopped: AtomicBool,
 }
 
 struct Inner {
@@ -131,7 +143,7 @@ impl Updates {
             enabled,
             error: None,
         };
-        Updates { dir, inner: Mutex::new(Inner { status, ready: None }) }
+        Updates { dir, inner: Mutex::new(Inner { status, ready: None }), core_stopped: AtomicBool::new(false) }
     }
 
     pub fn status(&self) -> UpdateStatus {
@@ -148,6 +160,22 @@ impl Updates {
 
     fn set_ready(&self, ready: Option<(Update, Vec<u8>)>) {
         self.inner.lock().unwrap().ready = ready;
+    }
+
+    /// Start a check unless one is running or an update is downloaded:
+    /// tested and set under one lock, so two never run at once.
+    fn begin_check(&self, app: &AppHandle) -> Option<UpdateStatus> {
+        let status = {
+            let mut inner = self.inner.lock().unwrap();
+            if matches!(inner.status.state, State::Checking | State::Downloading | State::Ready) {
+                return None;
+            }
+            inner.status.state = State::Checking;
+            inner.status.error = None;
+            inner.status.clone()
+        };
+        let _ = app.emit(EVENT, &status);
+        Some(status)
     }
 
     fn due_now(&self) -> bool {
@@ -174,14 +202,7 @@ impl Updates {
 /// nothing more once an update is downloaded. Failures become the status.
 pub async fn check(app: &AppHandle) {
     let u = app.state::<Updates>();
-    let s = u.status();
-    if matches!(s.state, State::Checking | State::Downloading | State::Ready) {
-        return;
-    }
-    u.update(app, |s| {
-        s.state = State::Checking;
-        s.error = None;
-    });
+    let Some(s) = u.begin_check(app) else { return };
     let found = find(app).await;
     let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     match found {
@@ -222,10 +243,13 @@ async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     let stop = app.clone();
     let mut builder = app
         .updater_builder()
-        .timeout(Duration::from_secs(30))
+        .timeout(CHECK_TIMEOUT)
         // Just before the installer takes over: stop what the core started
         // (its own rigctld), as a normal quit does.
-        .on_before_exit(move || crate::shut_down(&stop));
+        .on_before_exit(move || {
+            stop.state::<Updates>().core_stopped.store(true, Ordering::SeqCst);
+            crate::shut_down(&stop)
+        });
     // Linux is only told (no package is installed from here): every Linux
     // build reads the one Linux entry, whatever its CPU.
     if cfg!(target_os = "linux") {
@@ -235,7 +259,8 @@ async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     updater.check().await.map_err(|e| e.to_string())
 }
 
-async fn download(app: &AppHandle, up: Update) {
+async fn download(app: &AppHandle, mut up: Update) {
+    up.timeout = Some(DOWNLOAD_TIMEOUT);
     let u = app.state::<Updates>();
     u.update(app, |s| s.state = State::Downloading);
     // The plugin checks the signature against the owner's key as it downloads.
@@ -258,7 +283,19 @@ async fn download(app: &AppHandle, up: Update) {
 pub fn install(app: &AppHandle, restart: bool) -> Result<(), String> {
     let u = app.state::<Updates>();
     let (up, bytes) = u.take_ready().ok_or_else(|| "updates.nothingToInstall".to_string())?;
-    let result = up.clone().restart_after_install(restart).install(&bytes).map_err(|e| e.to_string());
+    let result = up.clone().restart_after_install(restart).install(&bytes).map_err(|e| {
+        let e = e.to_string();
+        if u.core_stopped.load(Ordering::SeqCst) {
+            // The hook stopped the core (rigctld, CAT) but the installer did
+            // not start: radio control is gone until MercuryChat restarts,
+            // and the window says so. Not restarted from here: the
+            // single-instance guard could hand the new copy to this one.
+            tracing::warn!("the installer did not start after the core stopped: {e}");
+            format!("{STOPPED_PREFIX}{e}")
+        } else {
+            e
+        }
+    });
     if result.is_err() {
         // Still there for another try.
         u.set_ready(Some((up, bytes)));
@@ -359,5 +396,12 @@ mod tests {
         assert_eq!(load_saved(dir.path()).last_check_utc.as_deref(), Some("2026-12-10T08:00:00Z"));
         std::fs::write(dir.path().join(FILE), "not json").unwrap();
         assert_eq!(load_saved(dir.path()), Saved::default());
+    }
+
+    #[test]
+    fn the_download_may_take_far_longer_than_the_check() {
+        assert_eq!(CHECK_TIMEOUT, Duration::from_secs(30));
+        // 11.4 MB (beta.3's installer) fits at 64 kbit/s.
+        assert!(DOWNLOAD_TIMEOUT.as_secs() * 64_000 / 8 > 11_420_705);
     }
 }

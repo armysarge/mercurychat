@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ref } from "vue";
 import { describeError } from "./api";
-import { blockerOf, type UpdateStatus } from "./updates";
+import { blockerOf, coreStoppedReason, type UpdateStatus } from "./updates";
 import { t } from "./i18n";
 
 export const update = ref<UpdateStatus | null>(null);
@@ -62,6 +62,8 @@ export async function installNow(): Promise<string> {
     return "";
   } catch (e) {
     const raw = typeof e === "string" ? e : describeError(e);
+    const stopped = coreStoppedReason(raw);
+    if (stopped !== null) return t("updates.coreStopped", { reason: stopped });
     const why = blockerOf(raw);
     if (why === "nothingToInstall") return t("updates.nothingToInstall");
     if (why) return t(`updates.blocked.${why}`);
