@@ -26,6 +26,9 @@ pub const RECALL_WINDOW: Duration = Duration::from_secs(120);
 pub const LISTEN_GRACE: Duration = Duration::from_secs(20);
 /// Once agreed, how long the link may stay up before the QSY is abandoned (M4 B3).
 pub const AGREED_DEADLINE: Duration = Duration::from_secs(30);
+/// How long the retune back may wait for the rig (audit H4): then it is
+/// left to the operator, so the QSY never stays "moving".
+pub const FALLBACK_LIMIT: Duration = Duration::from_secs(60);
 /// The widest passband a proposal may ask for (M4 B1).
 pub const MAX_PASSBAND_HZ: u32 = 20_000;
 
@@ -235,6 +238,7 @@ enum Stage {
     /// The window ended; the retune to the original is under way.
     FallingBack {
         original: Tuning,
+        deadline: Instant,
     },
 }
 
@@ -274,7 +278,8 @@ impl Qsy {
             Stage::Proposed { deadline, .. }
             | Stage::Offered { deadline, .. }
             | Stage::Agreed { deadline, .. }
-            | Stage::Moving { deadline, .. } => Some(*deadline),
+            | Stage::Moving { deadline, .. }
+            | Stage::FallingBack { deadline, .. } => Some(*deadline),
             _ => None,
         }
     }
@@ -509,7 +514,7 @@ impl Qsy {
                     vec![QsyAction::ShowManual(target.clone()), go]
                 }
             }
-            Stage::FallingBack { original } => {
+            Stage::FallingBack { original, .. } => {
                 let original = original.clone();
                 self.idle();
                 if ok {
@@ -552,9 +557,15 @@ impl Qsy {
                     self.idle();
                     vec![QsyAction::ShowManual(original), note(NOTE_FELL_BACK), QsyAction::Done]
                 } else {
-                    self.stage = Stage::FallingBack { original: original.clone() };
+                    self.stage = Stage::FallingBack { original: original.clone(), deadline: now + FALLBACK_LIMIT };
                     vec![QsyAction::Fallback(original), note(NOTE_FELL_BACK)]
                 }
+            }
+            Stage::FallingBack { original, deadline } if now >= *deadline => {
+                // The rig never became free for the retune: by hand.
+                let original = original.clone();
+                self.idle();
+                vec![QsyAction::ShowManual(original), QsyAction::Done]
             }
             _ => vec![],
         }
@@ -809,6 +820,22 @@ mod tests {
         assert_eq!(fb, vec![QsyAction::Fallback(original()), QsyAction::Notify(NOTE_FELL_BACK.into())]);
         assert_eq!(q.on(QsyInput::RigSet { ok: true }, t + 121 * S), vec![QsyAction::Done]);
         assert!(!q.pending());
+    }
+
+    /// Audit H4: a fall-back retune that never goes out (the rig stays busy)
+    /// ends after FALLBACK_LIMIT with the manual note, never "moving" for ever.
+    #[test]
+    fn a_fall_back_that_never_retunes_gives_up() {
+        let (mut q, t) = moving(true, Gate::Pass, Gate::Pass);
+        q.on(QsyInput::RigSet { ok: true }, t + S);
+        let fb = t + 120 * S;
+        assert!(q.on(QsyInput::Tick(fb), fb).contains(&QsyAction::Fallback(original())));
+        assert!(q.moving());
+        assert_eq!(q.deadline(), Some(fb + FALLBACK_LIMIT), "the fall back has a deadline");
+        assert!(q.on(QsyInput::Tick(fb + FALLBACK_LIMIT - S), fb + FALLBACK_LIMIT - S).is_empty());
+        let end = q.on(QsyInput::Tick(fb + FALLBACK_LIMIT), fb + FALLBACK_LIMIT);
+        assert_eq!(end, vec![QsyAction::ShowManual(original()), QsyAction::Done]);
+        assert!(!q.moving() && !q.pending());
     }
 
     #[test]

@@ -257,6 +257,26 @@ async fn saving_rig_settings_while_the_rig_may_be_keyed_keeps_the_safety_state()
     wait_for(&h, 20, "the recovery PTT-off", |_| count(&rig.log(), "+T 0") == 1).await;
 }
 
+/// Audit H3: Mercury drops while keyed and never says PTT OFF. Its PTT
+/// must not stay "on": the rig is tunable again once the modem is back.
+#[tokio::test(flavor = "multi_thread")]
+async fn mercury_lost_while_keyed_does_not_block_the_rig() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, mut rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    rig.set_ptt(true);
+    net.send_control(0, "PTT ON");
+    wait_for(&h, 3, "the rig keyed", |s| s.rig.ptt == RigPttView::On).await;
+    rig.set_ptt(false); // the radio drops out of transmit with Mercury
+    net.kill_client(0); // no PTT OFF ever comes
+    until_state(&mut rx, ModemState::Recovering, 10).await;
+    until_state(&mut rx, ModemState::Listening, 45).await; // recovery waits ~20 s
+    wait_for(&h, 5, "the rig unkeyed", |s| s.rig.ptt == RigPttView::Off).await;
+    let r = set(&h, RigChange::Frequency { hz: 7_074_000 }).await;
+    assert!(r.is_ok(), "the rig is still held as transmitting: {r:?}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn mercury_ptt_on_with_rig_unkeyed_raises_fault() {
     let dir = tempfile::tempdir().unwrap();

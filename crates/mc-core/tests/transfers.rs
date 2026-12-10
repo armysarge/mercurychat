@@ -509,3 +509,19 @@ async fn no_file_starts_while_a_qsy_is_arranged() {
     let e = t.b.call(AppCommand::SendFile { prep_id: p.prep_id }).await.unwrap_err();
     assert_eq!(refusal(&e), "not while a QSY is being arranged");
 }
+
+/// Audit M2: once Disconnect is asked for, a file is refused at once rather
+/// than taken and then silently dropped by the ending link.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_file_is_taken_while_the_link_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = two(dir.path(), Some(40.0)).await;
+    connect(&t.a, &t.b).await;
+    // A message still waiting for its receipt keeps the link draining.
+    t.a.call(AppCommand::SendChat { peer: B.into(), text: "the last word before the end".into() }).await.unwrap();
+    t.a.call(AppCommand::Disconnect).await.unwrap();
+    t.a.wait(5, "draining", |s| s.modem == ModemState::Draining).await;
+    let p = t.a.prepare(&source(dir.path(), "late.bin", &noise(500))).await;
+    let e = t.a.call(AppCommand::SendFile { prep_id: p.prep_id }).await.unwrap_err();
+    assert_eq!(refusal(&e), "the link is ending");
+}

@@ -153,6 +153,34 @@ async fn peer_station(net: &FakeNet, dir: &Path) -> Station {
     st
 }
 
+/// Audit M1: leaving the station mid-session (another station, a saved
+/// profile, quit) still closes the session's record and its in-flight state.
+#[tokio::test(flavor = "multi_thread")]
+async fn leaving_the_station_mid_session_closes_its_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, id) = ready(dir.path(), StationProfile::new_simulator("ZS6ABC")).await;
+    call(&h, "sim1").await.unwrap();
+    let session = loop {
+        if let AppEvent::Session { session: Some(s) } = next(&mut rx, 15).await {
+            break s;
+        }
+    };
+    let wire = in_flight(dir.path(), &id, "SIM1");
+    h.call(AppCommand::SelectProfile { id: None }).await.unwrap();
+    let db = station_db(dir.path(), &id);
+    let end = tokio::time::Instant::now() + Duration::from_secs(10);
+    let row = loop {
+        let row = Store::open(&db).unwrap().session(&session.session_id).unwrap().expect("the session row");
+        if row.ended_utc.is_some() || tokio::time::Instant::now() > end {
+            break row;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert!(row.ended_utc.is_some(), "the session is still open: {row:?}");
+    assert_eq!(row.outcome.as_deref(), Some("commands_closed"));
+    assert_eq!(out_state(dir.path(), &id, "SIM1", &wire), Some(OutState::Uncertain), "in flight is uncertain");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn call_sim1_reaches_connected() {
     let dir = tempfile::tempdir().unwrap();

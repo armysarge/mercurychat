@@ -85,10 +85,18 @@ watch(
   },
 );
 
-async function submit() {
-  if (!sendable.value) return;
+/** A send in flight: a second press (a double click, Ctrl+Enter held down)
+ *  must not queue the same message again (audit H5). */
+const sending = ref(false);
+async function submit(e?: Event) {
+  if ((e as KeyboardEvent | undefined)?.repeat || sending.value || !sendable.value) return;
+  sending.value = true;
   const text = chat.draft;
-  await send(text);
+  try {
+    await send(text);
+  } finally {
+    sending.value = false;
+  }
   if (!chat.error) messageSent();
   if (chat.draft === text && !chat.error) chat.draft = "";
 }
@@ -123,7 +131,7 @@ async function submit() {
       :aria-label="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.aria')"
       @keydown.enter.ctrl.prevent="submit"
     ></textarea>
-    <button type="submit" class="primary send" :disabled="!sendable">
+    <button type="submit" class="primary send" :disabled="!sendable || sending">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4.5-6.5L4 12Zm7.5 1.5L20 4" /></svg>
       {{ t("composer.send") }}
     </button>

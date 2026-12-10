@@ -4,7 +4,7 @@
 
 use super::{conflict, storage, App, Reply};
 use crate::app::contract::{AppError, CommandOk};
-use crate::app::events::AppEvent;
+use crate::app::events::{AppEvent, ModemState};
 use crate::app::files::{airtime_s, FileSettings, PreparedView, TransferView, OFFER_WINDOW_S};
 use crate::app::modem::{FileOptions, ModemCmd};
 use crate::files::pace::nominal_rate;
@@ -179,6 +179,11 @@ impl App {
         let s = self.session.clone().ok_or_else(|| refused("files.refused.noSession", "there is no session"))?;
         if !s.files {
             return Err(refused("files.refused.unsupported", "not supported by this station"));
+        }
+        // Disconnect or Abort was asked for: the modem task takes no new
+        // file, and would drop it with nobody told (audit M2).
+        if self.modem == ModemState::Draining {
+            return Err(refused("files.refused.ending", "the link is ending"));
         }
         self.files_no_qsy()?;
         let size = {

@@ -1810,6 +1810,7 @@ impl App {
             return;
         }
         self.call_unseen = false;
+        self.mercury_ptt_unseen(state);
         self.set_modem(state, detail);
     }
 
