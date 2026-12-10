@@ -11,8 +11,8 @@ Settings → About → Licences shows the same list.
 | --- | --- | --- | --- |
 | Hamlib | 4.7.2 | LGPL-2.1-or-later AND GPL-2.0-or-later | https://github.com/Hamlib/Hamlib |
 | libsodium | 1.0.22 | ISC | https://github.com/jedisct1/libsodium |
-| Mercury | 2433fa0d2141 | GPL-3.0 | https://github.com/Rhizomatica/mercury |
-| Mercury FreeDV code | 2433fa0d2141 | LGPL-2.1 | https://github.com/Rhizomatica/mercury |
+| Mercury | c336566a9d36 | GPL-3.0 | https://github.com/Rhizomatica/mercury |
+| Mercury FreeDV code | c336566a9d36 | LGPL-2.1 | https://github.com/Rhizomatica/mercury |
 
 ## The Windows installer
 

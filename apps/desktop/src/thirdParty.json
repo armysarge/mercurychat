@@ -15,14 +15,14 @@
  },
  {
   "name": "Mercury",
-  "version": "2433fa0d2141",
+  "version": "c336566a9d36",
   "licence": "GPL-3.0",
   "kind": "modem",
   "url": "https://github.com/Rhizomatica/mercury"
  },
  {
   "name": "Mercury FreeDV code",
-  "version": "2433fa0d2141",
+  "version": "c336566a9d36",
   "licence": "LGPL-2.1",
   "kind": "modem",
   "url": "https://github.com/Rhizomatica/mercury"
