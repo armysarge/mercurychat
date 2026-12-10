@@ -437,6 +437,11 @@ impl RigPolicy {
     }
 
     /// Mercury's `PTT ON` / `PTT OFF` control event, as it arrives.
+    /// Mercury's PTT is on: the station is transmitting.
+    pub fn mercury_keyed(&self) -> bool {
+        self.mercury_ptt == Some(true)
+    }
+
     pub fn on_mercury_ptt(&mut self, on: bool, now: Instant) -> Vec<RigAction> {
         self.mercury_ptt = Some(on);
         self.check = Check::Pending { want: on, since: now };

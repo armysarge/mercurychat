@@ -49,6 +49,7 @@ mod info;
 mod qsy;
 mod rig;
 mod station_id;
+mod updates;
 mod wait;
 use freq::FreqSide;
 use rig::RigSide;
@@ -676,6 +677,9 @@ impl App {
             AppCommand::React { message_id, emoji } => self.react(&message_id, emoji),
             AppCommand::SetAway { on, auto } => self.set_away(on, auto),
             AppCommand::AwaySettings => Ok(self.away_settings()),
+            AppCommand::UpdateBlocker => {
+                Ok(CommandOk::UpdateBlocker { reason: self.update_blocker().map(String::from) })
+            }
             AppCommand::SetAwaySettings { text, auto_minutes } => self.set_away_settings(text, auto_minutes),
             AppCommand::CancelCall => {
                 if self.cancel_held_call() {
