@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { BLOCKERS, UPDATE_STATES, blockerOf, noticeShown, statusKey } from "../src/updates.ts";
+import { BLOCKERS, UPDATE_STATES, blockerOf, coreStoppedReason, noticeShown, statusKey } from "../src/updates.ts";
 
 const status = (over) => ({
   current: "0.5.0-beta.2",
@@ -61,4 +61,12 @@ test("the core and the window name the same refusals", () => {
   const shell = readFileSync(new URL("../../../src-tauri/src/updates.rs", import.meta.url), "utf8");
   const states = /pub enum State \{([^}]*)\}/.exec(shell)[1].match(/\w+/g).map((s) => s[0].toLowerCase() + s.slice(1));
   assert.deepEqual(states, [...UPDATE_STATES]);
+});
+
+test("an installer that did not start after radio control stopped is told apart", () => {
+  assert.equal(coreStoppedReason("updates.coreStopped:access denied"), "access denied");
+  assert.equal(coreStoppedReason("Could not install: access denied"), null);
+  assert.equal(coreStoppedReason("updates.blocked.link"), null);
+  const shell = readFileSync(new URL("../../../src-tauri/src/updates.rs", import.meta.url), "utf8");
+  assert.equal(/STOPPED_PREFIX: &str = "([^"]*)"/.exec(shell)[1], "updates.coreStopped:", "the shell sends the prefix the window reads");
 });

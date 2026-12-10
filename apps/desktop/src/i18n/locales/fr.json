@@ -1977,6 +1977,7 @@
       "beaconSoon": "Pas maintenant : une balise est prévue dans moins de 5 minutes."
     },
     "nothingToInstall": "Il n'y a encore rien à installer.",
-    "installFailed": "Impossible d'installer la mise à jour : {reason}"
+    "installFailed": "Impossible d'installer la mise à jour : {reason}",
+    "coreStopped": "Le programme d'installation n'a pas démarré, et le contrôle de la radio était déjà arrêté pour lui. Redémarrez MercuryChat pour le retrouver. ({reason})"
   }
 }
