@@ -52,7 +52,7 @@ export function notes({ changelog, build, version }) {
 - **Debian and Ubuntu:** the \`.deb\` file.
 - **Arch Linux:** the \`.pkg.tar.zst\` file.
 
-MercuryChat does not update itself yet: download a newer version from this page.
+**Updates:** On Windows, MercuryChat updates itself from this version. Once a day it asks GitHub whether a newer version is out (the request carries nothing about you), downloads it, and installs it when you press Install now or when you quit, and only while your station is idle. On Linux it tells you a new version is out. You can turn the daily check off under Settings → Updates. If you have 0.5.0-beta.2 or older, install this version by hand, once.
 
 ## What is new
 

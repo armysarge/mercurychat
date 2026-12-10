@@ -77,6 +77,8 @@ node --test apps/desktop/scripts/voiceMode.test.mjs
 node --test apps/desktop/scripts/workflows.test.mjs
 # The text of a GitHub release, and the script that creates it as a draft (never published).
 node --test apps/desktop/scripts/releaseNotes.test.mjs
+# The updater's latest.json, written when a release is published (U1).
+node --test apps/desktop/scripts/latestJson.test.mjs
 bash lab/release/test-publish-draft.sh
 npm --prefix apps/desktop run build
 
