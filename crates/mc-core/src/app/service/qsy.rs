@@ -313,6 +313,11 @@ impl App {
                 QsyAction::Done => {
                     self.qsy.calling = false;
                     self.qsy.next_call = None;
+                    // Over: a retune still waiting for the rig must not go
+                    // out later (audit H4).
+                    if !self.qsy.machine.as_ref().is_some_and(Qsy::moving) {
+                        self.qsy.retune = None;
+                    }
                 }
             }
         }

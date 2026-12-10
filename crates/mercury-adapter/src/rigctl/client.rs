@@ -278,6 +278,20 @@ impl<'a> Session<'a> {
         self.out.send(m).await.map_err(|_| End::Stop)
     }
 
+    /// The link ends: every request of the app's still unanswered (the one
+    /// in flight, then those waiting) gets its answer now, as flrig does, so
+    /// the app never holds a call for an answer that cannot come (audit M4).
+    async fn lost_with(&mut self, end: End, in_flight: Option<u64>, asks: &mut VecDeque<Queued>) -> End {
+        let End::Lost(why) = &end else { return end };
+        let ids: Vec<u64> = in_flight.into_iter().chain(asks.drain(..).filter_map(|q| q.id)).collect();
+        for id in ids {
+            if self.send(RigMsg::Done { id, result: Err(format!("the rig link was lost: {why}")) }).await.is_err() {
+                return End::Stop;
+            }
+        }
+        end
+    }
+
     async fn serve(
         &mut self,
         cmds: &mut mpsc::Receiver<RigClientCmd>,
@@ -347,13 +361,14 @@ impl<'a> Session<'a> {
                 let limit = if q.req == RigRequest::GetPtt { rate.ptt_timeout() } else { REQUEST_TIMEOUT };
                 let result = match self.request(&q.req, limit).await {
                     Ok(r) => r,
-                    Err(end) => return end,
+                    Err(end) => return self.lost_with(end, q.id, &mut asks).await,
                 };
                 if let Err(e) = self.report(q, result, &mut queue).await {
                     return e;
                 }
                 if self.timeouts >= MAX_TIMEOUTS {
-                    return End::Lost(format!("rigctld stopped answering ({MAX_TIMEOUTS} timeouts in a row)"));
+                    let end = End::Lost(format!("rigctld stopped answering ({MAX_TIMEOUTS} timeouts in a row)"));
+                    return self.lost_with(end, None, &mut asks).await;
                 }
                 continue;
             }

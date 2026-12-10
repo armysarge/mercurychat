@@ -1318,6 +1318,7 @@
     "refused": {
       "noSession": "il n'y a pas de session",
       "unsupported": "non pris en charge par cette station",
+      "ending": "la liaison se termine",
       "overPeerLimit": "au-delà de la limite de l'autre station",
       "qsy": "pas pendant qu'un QSY se négocie",
       "tooLarge": "le fichier est trop volumineux"

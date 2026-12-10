@@ -434,7 +434,16 @@ impl CatServer {
         let t = tasks.clone();
         let accept = tokio::spawn(async move {
             let mut ids = 0u64..;
-            while let Ok((sock, _)) = listener.accept().await {
+            loop {
+                // One failed accept (a client that reset in the backlog, no
+                // handles left) must not close the server for good (audit M5).
+                let sock = match listener.accept().await {
+                    Ok((sock, _)) => sock,
+                    Err(_) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        continue;
+                    }
+                };
                 let id = ids.next().unwrap_or_default();
                 let conn = tokio::spawn(client(sock, e.clone(), id));
                 let mut t = t.lock().unwrap();

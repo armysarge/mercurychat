@@ -1073,6 +1073,21 @@ impl App {
     }
 
     /// Mercury's `PTT ON` / `PTT OFF`.
+    /// Without our control connection (gone, recovering, a new modem) no
+    /// PTT OFF can reach us: Mercury's last PTT ON must not hold the rig as
+    /// transmitting for ever (audit H3). The rig's own PTT reading still
+    /// guards it, and the cross-check flags a rig left keyed.
+    pub(super) fn mercury_ptt_unseen(&mut self, state: ModemState) {
+        let unseen = matches!(
+            state,
+            ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted
+        );
+        if unseen && self.rig.policy.mercury_keyed() {
+            tracing::info!("Mercury's PTT state is unknown ({state:?}): no longer held as keyed");
+            self.on_mercury_ptt(false);
+        }
+    }
+
     pub(super) fn on_mercury_ptt(&mut self, on: bool) {
         let actions = self.rig.policy.on_mercury_ptt(on, Instant::now());
         self.rig_actions(actions);
@@ -1305,6 +1320,7 @@ impl App {
 
     /// A new modem (or none): its telemetry client, and what it said, are gone.
     pub(super) fn rig_modem_changed(&mut self) {
+        self.mercury_ptt_unseen(ModemState::Unavailable);
         self.audio.reset();
         self.rig.sim = None;
         self.rig.tele_tx = None;

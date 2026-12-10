@@ -226,3 +226,33 @@ async fn the_client_never_sends_t_1() {
     assert_eq!(count(&log, "+T 1"), 0, "{log:?}");
     assert_eq!(count(&log, "T 1"), 0);
 }
+
+/// Audit M4: when rigctld goes away, the request in flight and those queued
+/// behind it are answered (with an error) at once, not left to the app's timeout.
+#[tokio::test]
+async fn a_lost_link_answers_every_open_request() {
+    let mut rig = start().await;
+    up(&mut rig).await;
+    rig.fake.delay(Duration::from_millis(800));
+    for id in [41, 42, 43] {
+        rig.cmds.send(RigClientCmd::Request { id, req: RigRequest::SetFreq(7_105_000) }).await.unwrap();
+    }
+    // 41 reaches rigctld (in flight); 42 and 43 wait behind it in the client.
+    let end = Instant::now() + Duration::from_secs(5);
+    while !rig.fake.log().iter().any(|l| l.starts_with("+F")) {
+        assert!(Instant::now() < end, "41 never reached rigctld");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    rig.fake.kill();
+    let mut answered = vec![];
+    let msgs = collect(&mut rig, Duration::from_secs(2)).await;
+    for m in &msgs {
+        if let RigMsg::Done { id, result } = m {
+            let Err(why) = result else { panic!("{id}: {result:?}") };
+            assert!(why.contains("lost"), "{id} answered by the lost link, not later: {why}");
+            answered.push(*id);
+        }
+    }
+    answered.sort();
+    assert_eq!(answered, [41, 42, 43], "{msgs:?}");
+}

@@ -1687,6 +1687,16 @@ async fn link(
         f.apply(&mut st.cfg);
     }
     if stop {
+        // The session was dropped mid-await, before its own cleanup: close
+        // its record and its in-flight state here (audit M1).
+        st.session_dropped();
+        if link.negotiated {
+            if let Some(rec) = link.records.as_mut() {
+                if let Err(e) = rec.end_session(&link.session_id, &outcome(&end, aborted)) {
+                    tracing::warn!("could not record the session end: {e}");
+                }
+            }
+        }
         return After::Stop;
     }
     // Whatever was in flight is now uncertain (or was confirmed): say which.

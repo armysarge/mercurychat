@@ -1,5 +1,16 @@
 # Planning changes
 
+## Unreleased: fixes from the bug audit
+
+- **Send can no longer queue a message twice.** A double click on Send, or Ctrl+Enter held down, sent the same message two or more times.
+- **A radio file that can key but not unkey is refused.** A CAT radio file with a PTT on command and no PTT off command could key the radio with no way to stop it, not even the transmit time limit. Such a radio is now skipped when the file is read, with the reason.
+- **Mercury dropping out while transmitting no longer blocks the radio.** MercuryChat kept treating Mercury as keyed, so every frequency change was refused "while transmitting" until Mercury next keyed. Your radio's own PTT reading still guards it.
+- **A QSY that can't tune back gives up after a minute** and asks you to tune back by hand. Before, it could stay "moving" and block tuning until a station called.
+- **Leaving a station during a link** (choosing another one, saving its profile or quitting) now closes that session's record, and marks messages still waiting for a receipt as uncertain.
+- **A file sent while the link is ending is refused** with "the link is ending", instead of being dropped without a word.
+- **When rigctld goes away**, a frequency or mode change in progress now fails at once, instead of holding a call for a few seconds first.
+- **The built-in CAT server keeps accepting connections** after a failed one, so Mercury can always reconnect to it.
+
 ## Unreleased: updates
 
 - **MercuryChat looks for a new version once a day**, on by default. Turn it off, or press **Check now**, under the new **Settings → Updates**. The request goes to GitHub and carries nothing about you or your station. About now says what MercuryChat sends by itself: this check and PSK Reporter.

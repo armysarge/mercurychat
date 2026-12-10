@@ -284,6 +284,12 @@ fn build(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
             return bad("the frequency does not lie inside the reply (read_start + read_digits is more than read_len)")
         }
     }
+    // Keyed by CAT means unkeyed by CAT: with no way to end it, T 0 and the
+    // transmit limit could not stop a transmission. Neither is fine (PTT by
+    // other means, e.g. VOX or a serial line).
+    if radio.ptt_on.is_empty() != radio.ptt_off.is_empty() {
+        return bad("ptt_on and ptt_off go together: a radio keyed by CAT must also unkey by CAT");
+    }
     // A radio that cannot set a frequency is no radio: try one.
     radio.set_freq_bytes(14_074_000)?;
     Ok(radio)
@@ -486,6 +492,25 @@ PTTOn=FEF
         let l = parse("[No freq]\nencoding = hex\nptt_on = FE\n");
         assert!(l.radios.is_empty());
         assert!(l.skipped[0].1.contains("set_freq"), "{:?}", l.skipped);
+    }
+
+    /// A radio the app could key but never unkey is refused (audit H2): with
+    /// no PTT off, T 0 and the transmit limit could not end a transmission.
+    #[test]
+    fn a_radio_that_keys_must_also_unkey() {
+        let ours = builtin().into_iter().find(|r| r.name == "Icom IC-7300").unwrap().to_text();
+        let without =
+            |key: &str| -> String { ours.lines().filter(|l| !l.starts_with(key)).map(|l| format!("{l}\n")).collect() };
+        for key in ["ptt_off", "ptt_on"] {
+            let l = parse(&without(key));
+            assert!(l.radios.is_empty(), "a radio without {key} was accepted");
+            assert!(l.skipped[0].1.contains("ptt_on and ptt_off"), "{:?}", l.skipped);
+        }
+        let neither: String = without("ptt_o");
+        assert_eq!(parse(&neither).radios.len(), 1, "a radio keyed by other means (no CAT PTT) is fine");
+        let table = ICOM.replace("PTTOff=FEFE94E01C0000FD\n", "");
+        assert!(table.len() < ICOM.len(), "the sample has a PTTOff line");
+        assert!(import(&table).skipped.iter().any(|(n, _)| n == "Icom IC-7300"));
     }
 
     /// The radios that ship with the app all read, and each one sets 14.074 MHz.

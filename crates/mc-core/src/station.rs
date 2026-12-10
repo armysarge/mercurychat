@@ -779,10 +779,17 @@ impl Station {
         };
         if end == SessionEnd::LocalDrop {
             // The session future is dropped here; record truthful states.
-            let _ = self.store.mark_in_flight_uncertain();
-            let _ = self.store.transfers_interrupt_unfinished();
+            self.session_dropped();
             self.att = None;
         }
         end
+    }
+
+    /// A session's future was dropped before its own cleanup ran (the
+    /// sockets were dropped, or the station is stopping mid-session): what
+    /// was in flight is uncertain and unfinished transfers are interrupted.
+    pub fn session_dropped(&mut self) {
+        let _ = self.store.mark_in_flight_uncertain();
+        let _ = self.store.transfers_interrupt_unfinished();
     }
 }
