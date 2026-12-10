@@ -448,6 +448,13 @@
   "url": "https://github.com/servo/core-foundation-rs"
  },
  {
+  "name": "core-foundation",
+  "version": "0.9.4",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/servo/core-foundation-rs"
+ },
+ {
   "name": "core-foundation-sys",
   "version": "0.8.7",
   "licence": "MIT OR Apache-2.0",
@@ -854,6 +861,13 @@
   "url": "https://github.com/Diggsey/rust-field-offset"
  },
  {
+  "name": "filetime",
+  "version": "0.2.29",
+  "licence": "MIT/Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/alexcrichton/filetime"
+ },
+ {
   "name": "flate2",
   "version": "1.1.11",
   "licence": "MIT OR Apache-2.0",
@@ -1027,6 +1041,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/fizyk20/generic-array.git"
+ },
+ {
+  "name": "getrandom",
+  "version": "0.2.17",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rust-random/getrandom"
  },
  {
   "name": "getrandom",
@@ -1223,6 +1244,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/hyperium/hyper"
+ },
+ {
+  "name": "hyper-rustls",
+  "version": "0.27.10",
+  "licence": "Apache-2.0 OR ISC OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/rustls/hyper-rustls"
  },
  {
   "name": "hyper-util",
@@ -1652,6 +1680,13 @@
   "url": "https://github.com/hyperium/mime"
  },
  {
+  "name": "minisign-verify",
+  "version": "0.3.0",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://github.com/jedisct1/rust-minisign-verify"
+ },
+ {
   "name": "miniz_oxide",
   "version": "0.8.9",
   "licence": "MIT OR Zlib OR Apache-2.0",
@@ -1904,6 +1939,13 @@
   "url": "https://github.com/madsmtm/objc2"
  },
  {
+  "name": "objc2-osa-kit",
+  "version": "0.3.2",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/madsmtm/objc2"
+ },
+ {
   "name": "objc2-quartz-core",
   "version": "0.3.2",
   "licence": "Zlib OR Apache-2.0 OR MIT",
@@ -1953,6 +1995,13 @@
   "url": "https://github.com/matklad/once_cell"
  },
  {
+  "name": "openssl-probe",
+  "version": "0.2.2",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/openssl-probe"
+ },
+ {
   "name": "option-ext",
   "version": "0.2.0",
   "licence": "MPL-2.0",
@@ -1972,6 +2021,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/stanislav-tkach/os_info"
+ },
+ {
+  "name": "osakit",
+  "version": "0.3.1",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/mdevils/rust-osakit"
  },
  {
   "name": "pango",
@@ -2345,6 +2401,13 @@
   "url": "https://github.com/PolyMeilex/rfd"
  },
  {
+  "name": "ring",
+  "version": "0.17.14",
+  "licence": "Apache-2.0 AND ISC",
+  "kind": "rust",
+  "url": "https://github.com/briansmith/ring"
+ },
+ {
   "name": "rsqlite-vfs",
   "version": "0.2.0",
   "licence": "MIT",
@@ -2373,6 +2436,48 @@
   "url": "https://github.com/bytecodealliance/rustix"
  },
  {
+  "name": "rustls",
+  "version": "0.23.48",
+  "licence": "Apache-2.0 OR ISC OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/rustls/rustls"
+ },
+ {
+  "name": "rustls-native-certs",
+  "version": "0.8.5",
+  "licence": "Apache-2.0 OR ISC OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/rustls/rustls-native-certs"
+ },
+ {
+  "name": "rustls-pki-types",
+  "version": "1.16.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/pki-types"
+ },
+ {
+  "name": "rustls-platform-verifier",
+  "version": "0.7.1",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/rustls-platform-verifier"
+ },
+ {
+  "name": "rustls-platform-verifier-android",
+  "version": "0.2.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/rustls-platform-verifier"
+ },
+ {
+  "name": "rustls-webpki",
+  "version": "0.103.17",
+  "licence": "ISC",
+  "kind": "rust",
+  "url": "https://github.com/rustls/webpki"
+ },
+ {
   "name": "rustversion",
   "version": "1.0.23",
   "licence": "MIT OR Apache-2.0",
@@ -2385,6 +2490,13 @@
   "licence": "Unlicense/MIT",
   "kind": "rust",
   "url": "https://github.com/BurntSushi/same-file"
+ },
+ {
+  "name": "schannel",
+  "version": "0.1.31",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://github.com/steffengy/schannel-rs"
  },
  {
   "name": "schemars",
@@ -2420,6 +2532,20 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/bluss/scopeguard"
+ },
+ {
+  "name": "security-framework",
+  "version": "3.7.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/kornelski/rust-security-framework"
+ },
+ {
+  "name": "security-framework-sys",
+  "version": "2.17.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/kornelski/rust-security-framework"
  },
  {
   "name": "selectors",
@@ -2751,6 +2877,20 @@
   "url": "https://github.com/mystor/synstructure"
  },
  {
+  "name": "system-configuration",
+  "version": "0.7.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/mullvad/system-configuration-rs"
+ },
+ {
+  "name": "system-configuration-sys",
+  "version": "0.6.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/mullvad/system-configuration-rs"
+ },
+ {
   "name": "tao",
   "version": "0.37.2",
   "licence": "Apache-2.0",
@@ -2763,6 +2903,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/tauri-apps/tao"
+ },
+ {
+  "name": "tar",
+  "version": "0.4.46",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/composefs/tar-rs"
  },
  {
   "name": "tauri",
@@ -2816,6 +2963,13 @@
  {
   "name": "tauri-plugin-single-instance",
   "version": "2.5.5",
+  "licence": "Apache-2.0 OR MIT",
+  "kind": "rust",
+  "url": "https://github.com/tauri-apps/plugins-workspace"
+ },
+ {
+  "name": "tauri-plugin-updater",
+  "version": "2.14.1",
   "licence": "Apache-2.0 OR MIT",
   "kind": "rust",
   "url": "https://github.com/tauri-apps/plugins-workspace"
@@ -2952,6 +3106,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/tokio-rs/tokio"
+ },
+ {
+  "name": "tokio-rustls",
+  "version": "0.26.6",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/tokio-rustls"
  },
  {
   "name": "tokio-tungstenite",
@@ -3178,6 +3339,13 @@
   "url": "https://github.com/unicode-rs/unicode-segmentation"
  },
  {
+  "name": "untrusted",
+  "version": "0.9.0",
+  "licence": "ISC",
+  "kind": "rust",
+  "url": "https://github.com/briansmith/untrusted"
+ },
+ {
   "name": "url",
   "version": "2.5.9",
   "licence": "MIT OR Apache-2.0",
@@ -3330,6 +3498,13 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/tauri-apps/webkit2gtk-rs"
+ },
+ {
+  "name": "webpki-root-certs",
+  "version": "1.0.12",
+  "licence": "CDLA-Permissive-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/webpki-roots"
  },
  {
   "name": "webview2-com",
@@ -3687,6 +3862,13 @@
   "licence": "BSD-3-Clause",
   "kind": "rust",
   "url": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek"
+ },
+ {
+  "name": "xattr",
+  "version": "1.7.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/Stebalien/xattr"
  },
  {
   "name": "yoke",

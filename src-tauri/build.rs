@@ -50,6 +50,10 @@ fn main() {
         "desktop_prefs_load",
         "desktop_prefs_save",
         "tray_text",
+        "update_status",
+        "update_check",
+        "update_set_enabled",
+        "update_install",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("tauri-build failed");
 }

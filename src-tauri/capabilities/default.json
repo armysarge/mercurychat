@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: only MercuryChat's own commands plus its own title bar (drag, minimise, maximise, close); no shell, fs or http plugins. About opens four named pages in the system browser (open_link), never a URL from the page. Desktop notifications: send, check and request permission only. Send file (M4): the system file picker (dialog open). Exports (M5): the system save dialog (dialog save); the core writes the file there. No message or fs access. App sounds (sounds.rs): its settings, the speaker list, and play, which the shell refuses on the radio's devices. This computer (A1): the sign-in start, background start and close setting, through MercuryChat's own commands (no autostart plugin permission); the tray's text.",
+  "description": "Main window: only MercuryChat's own commands plus its own title bar (drag, minimise, maximise, close); no shell, fs or http plugins. About opens four named pages in the system browser (open_link), never a URL from the page. Desktop notifications: send, check and request permission only. Send file (M4): the system file picker (dialog open). Exports (M5): the system save dialog (dialog save); the core writes the file there. No message or fs access. App sounds (sounds.rs): its settings, the speaker list, and play, which the shell refuses on the radio's devices. This computer (A1): the sign-in start, background start and close setting, through MercuryChat's own commands (no autostart plugin permission); the tray's text. Updates (U1): the status, Check now, the daily-check switch and Install now, through MercuryChat's own commands; the request to GitHub and the install are the shell's (no updater plugin permission).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -31,6 +31,10 @@
     "allow-play-sound",
     "allow-desktop-prefs-load",
     "allow-desktop-prefs-save",
-    "allow-tray-text"
+    "allow-tray-text",
+    "allow-update-status",
+    "allow-update-check",
+    "allow-update-set-enabled",
+    "allow-update-install"
   ]
 }

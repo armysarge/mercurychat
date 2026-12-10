@@ -35,6 +35,11 @@ tauri-plugin-single-instance = "=2.5.5"
 # App sounds (owner, 1 Dec), pinned: played on a speaker the operator picks,
 # never on a device Mercury uses for the radio (sounds.rs).
 cpal = "=0.18.2"
+# Updates (U1): checked once a day, signed with the owner's key, installed
+# only when the station is idle (updates.rs); pinned.
+tauri-plugin-updater = "=2.14.1"
+semver = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [features]
 # The simulator (fake Mercury pair, SIM1) for development, tests, the window
