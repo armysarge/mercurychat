@@ -352,6 +352,7 @@
       "appearance": "Aparência",
       "about": "Sobre",
       "beacon": "Beacon",
+      "chat": "Chat",
       "files": "Arquivos",
       "modem": "Modem",
       "encryption": "Criptografia",
@@ -1792,21 +1793,33 @@
         "title": "Mudar de frequência",
         "body": "Com o rádio conectado, aponte para um dígito e gire a roda ou pressione ↑ ↓, ou digite uma frequência. A banda e a lista de frequências ficam ao lado."
       },
+      "profiles": {
+        "title": "Suas estações",
+        "body": "Troque aqui entre suas estações (perfis): cada uma tem seu indicativo, seu rádio e seu modem. Adicione ou altere uma em Configurações → Perfis."
+      },
       "answering": {
         "title": "Atende chamadas",
         "body": "Enquanto isto está desligado, o MercuryChat atende as estações que chamam você. Ligue Somente recepção para ouvir sem transmitir."
+      },
+      "status": {
+        "title": "O que o modem está fazendo",
+        "body": "Escutando, Chamando, Conectado e os demais, num relance. Quando algo dá errado, aparece aqui, com os detalhes ao passar o mouse."
+      },
+      "encryption": {
+        "title": "Criptografia",
+        "body": "Desligada, a menos que você a ligue, e só entre estações que têm a chave uma da outra. É configurada em Configurações → Criptografia, e então o seu interruptor fica no cabeçalho. Criptografar é ilegal nas faixas de radioamador na maioria dos países."
       },
       "cq": {
         "title": "Chamar CQ",
         "body": "Envia um CQ: um convite para qualquer estação na escuta chamar você."
       },
-      "beacons": {
-        "title": "Beacons",
-        "body": "Ligue os beacons periódicos para que outras estações saibam que você está aí, ou envie um agora."
-      },
       "broadcast": {
         "title": "Difusão",
         "body": "Envia uma mensagem curta para todas as estações na escuta, sem enlace."
+      },
+      "beacons": {
+        "title": "Beacons",
+        "body": "Ligue os beacons periódicos para que outras estações saibam que você está aí, ou envie um agora."
       },
       "onAir": {
         "title": "No ar",
@@ -1814,19 +1827,19 @@
       },
       "heard": {
         "title": "Estações ouvidas",
-        "body": "Estações ouvidas no ar. Escolha uma para abrir um chat com ela."
+        "body": "Estações ouvidas no ar. Escolha uma para abrir a conversa: nada é enviado até você clicar em Chamar, e Chamar pergunta antes."
       },
       "call": {
         "title": "Chamar e Desconectar",
-        "body": "Chamar inicia um enlace com esta estação. Desconectar o encerra."
+        "body": "Chamar inicia um enlace com esta estação. Pergunta antes, porque transmite. Desconectar encerra o enlace."
       },
       "compose": {
         "title": "Enviar mensagens",
         "body": "Digite sua mensagem aqui e envie. Cada mensagem mostra quando foi entregue."
       },
-      "startChat": {
-        "title": "Começar um chat",
-        "body": "Escolha uma estação aqui, pressione Chamar e depois digite sua mensagem abaixo."
+      "qso": {
+        "title": "O enlace e o registro do QSO",
+        "body": "Como está o enlace e o registro do QSO: preenchido durante o contato e salvo no Logbook quando o enlace termina. Registro do QSO mostra ou oculta este painel."
       },
       "chats": {
         "title": "Suas conversas",
@@ -1838,7 +1851,11 @@
       },
       "more": {
         "title": "Todo o resto",
-        "body": "Arquivos, Transmissões, Logbook e Configurações ficam aqui. Refaça o tour quando quiser em Configurações → Sobre."
+        "body": "Arquivos, Transmissões e o Logbook ficam aqui, com Diagnóstico para quando algo dá errado."
+      },
+      "settings": {
+        "title": "Configurações",
+        "body": "Sua estação e localizador, perfis, o modem, o rádio e o áudio, beacon, chat, arquivos, notificações, criptografia, este computador, a aparência e Sobre. Faça o tour de novo quando quiser em Configurações → Sobre."
       },
       "done": {
         "title": "É isso",
@@ -1909,5 +1926,21 @@
       "unsupported": "Não suportado por esta estação",
       "unknownEmoji": "Essa não é uma das reações"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "Chamar {peer}?",
+      "body": "Isto transmite e inicia um enlace.",
+      "go": "Chamar"
+    },
+    "ping": {
+      "title": "Ping em {peer}?",
+      "body": "Faz uma chamada curta para saber como a estação ouve você e depois a encerra.",
+      "go": "Ping"
+    },
+    "dontAsk": "Não perguntar de novo",
+    "cancel": "Cancelar",
+    "setting": "Perguntar antes de chamar",
+    "settingHint": "Chamar e Ping perguntam antes, porque transmitem. Escolher uma estação só abre a conversa."
   }
 }

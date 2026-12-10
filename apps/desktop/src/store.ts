@@ -3,6 +3,7 @@
 // typed command (api.ts) and comes back as an event.
 import { computed, reactive, ref, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
+import { askToCall } from "./callConfirmState";
 import { gapLeft } from "./channelWait";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
@@ -592,7 +593,12 @@ export function saveDraft(text: string) {
 
 export const retry = (m: ChatMessage) => act(() => call({ type: "retryChat", peer: m.peer, id: m.id }));
 export const setReceiveOnly = (on: boolean) => act(() => call({ type: "setReceiveOnly", on }));
-export const placeCall = () => act(() => call({ type: "call", peer: chat.open }));
+/** Call the open conversation's station, once the operator says yes (callConfirm.ts). */
+export async function placeCall() {
+  const peer = chat.open;
+  if (!peer || !(await askToCall("call", peer))) return;
+  await act(() => call({ type: "call", peer }));
+}
 export const cancelCall = () => act(() => call({ type: "cancelCall" }));
 export const disconnect = () => act(() => call({ type: "disconnect" }));
 export const abort = () => act(() => call({ type: "abort" }));

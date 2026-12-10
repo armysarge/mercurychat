@@ -19,12 +19,17 @@ const { t } = useI18n();
 const MARGIN = 6;
 const GAP = 12;
 const FIND_MS = 500;
+/** The spotlight's glide (.tour-spot's transition below). */
+const GLIDE_MS = 280;
 
 const steps = ref<TourStep[]>([]);
 const index = ref(0);
 const step = computed(() => steps.value[index.value] ?? null);
 const spot = ref<Rect | null>(null);
 const cardPos = ref<{ x: number; y: number } | null>(null);
+/** The card shows only once the spotlight has reached its control: shown while
+ *  it still glides from the last step, it read as the last step again (owner, 9 Dec 2026). */
+const revealed = ref(false);
 const card = ref<HTMLElement | null>(null);
 const nextBtn = ref<HTMLButtonElement | null>(null);
 const last = computed(() => index.value === steps.value.length - 1);
@@ -33,6 +38,8 @@ let target: HTMLElement | null = null;
 let observer: ResizeObserver | null = null;
 /** Each step's run; a newer one makes an older one stop where it is. */
 let run = 0;
+/** When the spotlight last moved from one place to another, so started a glide. */
+let glideFrom = 0;
 
 const win = () => ({ w: window.innerWidth, h: window.innerHeight });
 
@@ -41,7 +48,9 @@ function layout() {
   const size = { w: c?.offsetWidth ?? 340, h: c?.offsetHeight ?? 180 };
   if (target?.isConnected) {
     const r = target.getBoundingClientRect();
+    const was = spot.value;
     spot.value = spotlight({ x: r.left, y: r.top, w: r.width, h: r.height }, MARGIN, win());
+    if (was && (was.x !== spot.value.x || was.y !== spot.value.y || was.w !== spot.value.w || was.h !== spot.value.h)) glideFrom = performance.now();
     const p = placeCard(spot.value, size, win(), GAP);
     cardPos.value = { x: p.x, y: p.y };
   } else {
@@ -56,14 +65,15 @@ function unwatchTarget() {
   target = null;
 }
 
-/** The step's control, once it is on the page with a size; null if it never comes. */
+/** The step's control, once it is on the page with a size and not hidden (a closed
+ *  drawer keeps its size off-screen); null if it never comes. */
 async function find(selector: string, mine: number): Promise<HTMLElement | null> {
   const until = Date.now() + FIND_MS;
   for (;;) {
     const el = document.querySelector<HTMLElement>(selector);
     if (el) {
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) return el;
+      if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden") return el;
     }
     if (Date.now() >= until || mine !== run) return null;
     await new Promise((r) => setTimeout(r, 50));
@@ -75,8 +85,9 @@ async function show(n: number) {
   index.value = n;
   const s = steps.value[n];
   unwatchTarget();
-  // The card waits out of sight until its step is measured; the spotlight glides on from where it was.
+  // The card waits out of sight until its step is measured and the spotlight has glided on from where it was.
   cardPos.value = null;
+  revealed.value = false;
   await props.go(s.view);
   stripOpen.value = s.strip;
   await nextTick();
@@ -84,6 +95,8 @@ async function show(n: number) {
   let el: HTMLElement | null = null;
   if (s.target) {
     el = await find(s.target, mine);
+    // A control that can be missing (the switch, the hidden panel) has another to point at.
+    if (!el && s.fallback && mine === run) el = await find(s.fallback, mine);
     if (mine !== run || !tour.open) return;
     el?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -94,10 +107,19 @@ async function show(n: number) {
   if (el) observer.observe(el);
   if (card.value) observer.observe(card.value);
   layout();
+  settle(mine);
+}
+
+/** The card comes into sight once the spotlight is still and its glide over. */
+async function reveal(mine: number) {
+  const glide = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : GLIDE_MS;
+  const left = glideFrom + glide - performance.now();
+  if (left > 0) await new Promise((r) => setTimeout(r, left));
+  if (mine !== run || !tour.open) return;
+  revealed.value = true;
   // Only once the card is shown: a hidden button takes no focus.
   await nextTick();
   if (mine === run) nextBtn.value?.focus();
-  settle(mine);
 }
 
 /** A control can still be moving (the station panel slides open, a list
@@ -109,7 +131,11 @@ function settle(mine: number) {
   let lastBox = "";
   let still = 0;
   const frame = () => {
-    if (mine !== run || !target) return;
+    if (mine !== run) return;
+    if (!target) {
+      void reveal(mine);
+      return;
+    }
     const r = target.getBoundingClientRect();
     const box = `${r.left},${r.top},${r.width},${r.height}`;
     if (box === lastBox) still++;
@@ -119,6 +145,7 @@ function settle(mine: number) {
       layout();
     }
     if (still < 3 && performance.now() < until) requestAnimationFrame(frame);
+    else void reveal(mine);
   };
   requestAnimationFrame(frame);
 }
@@ -133,6 +160,7 @@ function finish(restore: boolean) {
   steps.value = [];
   spot.value = null;
   cardPos.value = null;
+  revealed.value = false;
   tour.open = false;
   emit("end", restore);
 }
@@ -214,7 +242,7 @@ const spotStyle = computed(() => {
   const s = spot.value;
   return s ? { left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` } : undefined;
 });
-const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`, top: `${cardPos.value.y}px` } : { visibility: "hidden" as const }));
+const cardStyle = computed(() => (cardPos.value && revealed.value ? { left: `${cardPos.value.x}px`, top: `${cardPos.value.y}px` } : { visibility: "hidden" as const }));
 </script>
 
 <template>
@@ -225,7 +253,7 @@ const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`
       <section
         ref="card"
         :key="step.id"
-        class="tour-card card"
+        :class="['tour-card', 'card', { shown: revealed }]"
         :data-step="step.id"
         :style="cardStyle"
         role="dialog"
@@ -263,8 +291,9 @@ const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`
   position: fixed; width: min(340px, calc(100vw - 32px)); display: grid; gap: var(--space);
   padding: calc(var(--space) * 2); border-radius: 12px; background: var(--raised);
   box-shadow: 0 12px 32px var(--shadow);
-  animation: tour-card-in 220ms ease-out;
 }
+/* It fades in as it is revealed, not while it waits out of sight. */
+.tour-card.shown { animation: tour-card-in 220ms ease-out; }
 .tour-card h2 { font-size: calc(17px * var(--font-scale)); margin: 0; }
 .tour-card p { margin: 0; }
 .tour-count { letter-spacing: 0.4px; }
@@ -276,6 +305,6 @@ const cardStyle = computed(() => (cardPos.value ? { left: `${cardPos.value.x}px`
 }
 @media (prefers-reduced-motion: reduce) {
   .tour-spot { transition: none; }
-  .tour-card { animation: none; }
+  .tour-card.shown { animation: none; }
 }
 </style>

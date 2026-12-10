@@ -11,8 +11,8 @@ export const OFFER_KEY = "mc.tourOffered";
 export type TourView = "keep" | "home" | "heard" | "chats" | "latestChat" | "map";
 
 export type TourStepId =
-  | "welcome" | "station" | "frequency" | "answering" | "cq" | "beacons" | "broadcast"
-  | "onAir" | "heard" | "call" | "compose" | "startChat" | "chats" | "map" | "more" | "done";
+  | "welcome" | "station" | "frequency" | "profiles" | "answering" | "status" | "encryption" | "cq" | "broadcast" | "beacons"
+  | "onAir" | "heard" | "call" | "compose" | "qso" | "chats" | "map" | "more" | "settings" | "done";
 
 export interface TourStep {
   id: TourStepId;
@@ -21,33 +21,46 @@ export interface TourStep {
   view: TourView;
   /** The station panel is open for this step. */
   strip: boolean;
+  /** Pointed at instead when `target` is not on screen (a closed panel, a switch not set up yet). */
+  fallback?: string;
 }
 
-const step = (id: TourStepId, target: string | null, view: TourView, strip = false): TourStep => ({ id, target, view, strip });
+const step = (id: TourStepId, target: string | null, view: TourView, strip = false, fallback?: string): TourStep =>
+  fallback ? { id, target, view, strip, fallback } : { id, target, view, strip };
 
+// Owner, 9 Dec: Broadcast before Beacons; the header's status and encryption,
+// the station switch, the right panel and Settings have steps of their own.
 const START: TourStep[] = [
   step("welcome", null, "keep"),
   step("station", ".station-pill", "keep"),
   step("frequency", "#station-panel .freq", "keep", true),
+  step("profiles", "#station-panel .profile-switch", "keep", true),
   step("answering", ".station-mode", "keep"),
+  step("status", "header .state", "keep"),
+  step("encryption", ".encryption-switch", "keep", false, '[data-rail="settings"]'),
   step("cq", ".send-cq", "home"),
-  step("beacons", ".open-beacons", "home"),
   step("broadcast", ".open-broadcast", "home"),
+  step("beacons", ".open-beacons", "home"),
   step("onAir", ".on-air", "home"),
   step("heard", "#side-pane-heard", "heard"),
 ];
-const WITH_CHAT: TourStep[] = [step("call", ".peer-header .actions", "latestChat"), step("compose", ".composer-box", "latestChat")];
-const NO_CHAT: TourStep[] = [step("startChat", "#side-pane-heard", "heard")];
+const WITH_CHAT: TourStep[] = [
+  step("call", ".peer-header .actions", "latestChat"),
+  step("compose", ".composer-box", "latestChat"),
+  step("qso", ".session-pane", "latestChat", false, ".toggle-session"),
+];
 const END: TourStep[] = [
   step("chats", "#side-pane-chats", "chats"),
   step("map", '[data-rail="map"]', "map"),
   step("more", ".rail", "home"),
+  step("settings", '[data-rail="settings"]', "home"),
   step("done", null, "keep"),
 ];
 
-/** The steps in order. With no conversation yet, Call and the composer have nothing to point at: one step says how to start one. */
+/** The steps in order. With no conversation yet, Call, the composer and the
+ *  right panel have nothing to show: the Heard step says how a chat starts. */
 export function tourSteps(hasConversation: boolean): TourStep[] {
-  return [...START, ...(hasConversation ? WITH_CHAT : NO_CHAT), ...END];
+  return [...START, ...(hasConversation ? WITH_CHAT : []), ...END];
 }
 
 export const titleKey = (id: TourStepId) => `tour.step.${id}.title`;

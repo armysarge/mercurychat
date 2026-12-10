@@ -1,5 +1,15 @@
 # Planning changes
 
+## Unreleased: tour and settings fixes
+
+- **Ask before calling:** Call, in a chat or a station's menu, now asks "Call SIM1? This transmits and starts a link." first, and Ping asks too. Cancel sends nothing. Tick **Don't ask again** to stop the question, or turn it back on under **Settings → Chat**. Picking a station in the Heard list still only opens its chat.
+- **Settings → Chat:** spell check, "is typing", ask before calling and I'm away have their own tab; they were under Appearance. The auto-away minutes now line up with the other settings.
+- **The tour:**
+  - Broadcast now comes before Beacons.
+  - New steps for switching stations (profiles), the modem's state at the top right, encryption, the QSO record panel and Settings.
+  - The Heard list is one step; it says that picking a station only opens its chat.
+  - Each step's card now waits until the highlight has reached its control. Before, it could show while the highlight was still on the last step, so a step seemed to show twice.
+
 ## 0.5.0-beta.2 — 9 December 2026
 
 Its release notes were these sections.

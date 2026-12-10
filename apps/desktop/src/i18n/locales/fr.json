@@ -352,6 +352,7 @@
       "appearance": "Apparence",
       "about": "À propos",
       "beacon": "Balise",
+      "chat": "Discussion",
       "files": "Fichiers",
       "modem": "Modem",
       "encryption": "Chiffrement",
@@ -1792,21 +1793,33 @@
         "title": "Changer de fréquence",
         "body": "Avec votre poste connecté, pointez un chiffre et tournez la molette ou appuyez sur ↑ ↓, ou tapez une fréquence. La bande et la liste des fréquences sont à côté."
       },
+      "profiles": {
+        "title": "Vos stations",
+        "body": "Passez ici d'une station (profil) à l'autre : chacune a son indicatif, sa radio et son modem. Ajoutez-en ou modifiez-en une dans Réglages → Profils."
+      },
       "answering": {
         "title": "Appels pris",
         "body": "Tant que ceci est désactivé, MercuryChat répond aux stations qui vous appellent. Activez Réception seule pour écouter sans émettre."
+      },
+      "status": {
+        "title": "Ce que fait le modem",
+        "body": "À l'écoute, Appel, Connecté et les autres, d'un coup d'œil. En cas de problème, c'est dit ici, avec les détails au survol."
+      },
+      "encryption": {
+        "title": "Chiffrement",
+        "body": "Désactivé sauf si vous l'activez, et seulement entre stations qui ont la clé l'une de l'autre. Il se configure dans Réglages → Chiffrement, puis son interrupteur s'affiche dans l'en-tête. Chiffrer est illégal sur les bandes amateur dans la plupart des pays."
       },
       "cq": {
         "title": "Appel CQ",
         "body": "Envoie un CQ : une invitation à toute station à l’écoute de vous appeler."
       },
-      "beacons": {
-        "title": "Balises",
-        "body": "Activez les balises périodiques pour que les autres stations sachent que vous êtes là, ou envoyez-en une maintenant."
-      },
       "broadcast": {
         "title": "Diffusion",
         "body": "Envoie un court message à toutes les stations à l’écoute, sans liaison."
+      },
+      "beacons": {
+        "title": "Balises",
+        "body": "Activez les balises périodiques pour que les autres stations sachent que vous êtes là, ou envoyez-en une maintenant."
       },
       "onAir": {
         "title": "À l'antenne",
@@ -1814,19 +1827,19 @@
       },
       "heard": {
         "title": "Stations entendues",
-        "body": "Les stations entendues sur l’air. Choisissez-en une pour ouvrir une discussion."
+        "body": "Les stations entendues sur l'air. Choisissez-en une pour ouvrir sa discussion : rien n'est envoyé avant que vous appuyiez sur Appeler, qui demande d'abord."
       },
       "call": {
         "title": "Appeler et Déconnecter",
-        "body": "Appeler ouvre une liaison avec cette station. Déconnecter la termine."
+        "body": "Appeler ouvre une liaison avec cette station. Il demande d'abord, car il émet. Déconnecter met fin à la liaison."
       },
       "compose": {
         "title": "Envoyer des messages",
         "body": "Tapez votre message ici et envoyez-le. Chaque message indique quand il a été remis."
       },
-      "startChat": {
-        "title": "Commencer une discussion",
-        "body": "Choisissez une station ici, appuyez sur Appeler, puis tapez votre message en dessous."
+      "qso": {
+        "title": "La liaison et sa fiche QSO",
+        "body": "L'état de la liaison et sa fiche QSO : remplie au fil de l'eau et enregistré dans le Carnet de trafic à la fin de la liaison. Fiche QSO affiche ou masque ce panneau."
       },
       "chats": {
         "title": "Vos discussions",
@@ -1838,7 +1851,11 @@
       },
       "more": {
         "title": "Tout le reste",
-        "body": "Fichiers, Diffusions, Carnet de trafic et Réglages sont ici. Refaites la visite quand vous voulez depuis Réglages → À propos."
+        "body": "Fichiers, Diffusions et le Carnet de trafic sont ici, avec Diagnostic pour quand quelque chose ne va pas."
+      },
+      "settings": {
+        "title": "Réglages",
+        "body": "Votre station et son locator, les profils, le modem, la radio et l'audio, les balises, la discussion, les fichiers, les notifications, le chiffrement, cet ordinateur, l'apparence et À propos. Refaites la visite quand vous voulez depuis Réglages → À propos."
       },
       "done": {
         "title": "C’est tout",
@@ -1909,5 +1926,21 @@
       "unsupported": "Cette station ne le prend pas en charge",
       "unknownEmoji": "Ce n'est pas une des réactions"
     }
+  },
+  "callConfirm": {
+    "call": {
+      "title": "Appeler {peer} ?",
+      "body": "Cela émet et ouvre une liaison.",
+      "go": "Appeler"
+    },
+    "ping": {
+      "title": "Ping {peer} ?",
+      "body": "Cela fait un court appel pour savoir comment la station vous reçoit, puis y met fin.",
+      "go": "Ping"
+    },
+    "dontAsk": "Ne plus demander",
+    "cancel": "Annuler",
+    "setting": "Demander avant d'appeler",
+    "settingHint": "Appeler et Ping demandent d'abord, car ils émettent. Choisir une station ouvre seulement sa discussion."
   }
 }
