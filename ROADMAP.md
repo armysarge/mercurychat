@@ -30,7 +30,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 ## Beta 2
 
-- **Automatic updates** (a check once a day, on by default, one switch to turn it off; installs only while the station is idle).
+- **Done:** **automatic updates**: a check once a day, on by default, one switch to turn it off (Settings → Updates). On Windows a signed update installs only on Install now or at quit, and only while the station is idle; Linux shows a notice.
 - **Done:** **start when I sign in**, with a **system tray icon** and a start-in-the-background option, and **when I close the window**: a setting to quit or keep running in the tray, so notifications and sounds still come through (Settings → This computer).
 - **Done:** **chat extras** that need a small protocol addition: a typing indicator, message reactions, a link check (ping) and "I'm away". They go together behind a capability flag so older stations are unaffected.
 - **Wizard:** a "This computer" step (language, start with the computer, updates, sounds).
@@ -42,7 +42,6 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Raspberry Pi (ARM64)** testing and packages.
-- Signed or automatic updates are not built yet and are not yet scheduled.
 
 ## After 1.0
 

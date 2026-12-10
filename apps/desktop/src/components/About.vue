@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // About (owner request, 16 Nov): the app, its version and build, who founded
 // it, its licence, and the projects it is built on. The links open in the
-// system browser through the shell's open_link, by name; "Check for updates"
-// only opens the releases page. The window itself never fetches anything
-// (OPS-02: no automatic internet lookup).
+// system browser through the shell's open_link, by name. The window itself
+// never fetches anything: the daily update check is the shell's (U1,
+// Settings → Updates), which the note below says.
 import { invoke } from "@tauri-apps/api/core";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";

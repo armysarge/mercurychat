@@ -528,6 +528,9 @@ pub enum AppCommand {
     /// Send the profile's email to the peer, once, as an unsolicited answer.
     /// The UI asks for confirmation first. Refused with no email or no `info/1`.
     SendEmail,
+    /// Whether the station is idle enough to install an update (U1): the
+    /// shell asks before "Install now" and at quit. Always answers.
+    UpdateBlocker,
     /// What the active profile shares in answers.
     ShareSettings,
     SetShareSettings {
@@ -712,6 +715,11 @@ pub enum CommandOk {
         transfers: Vec<TransferView>,
     },
     FileSettings(FileSettings),
+    /// Why an update may not be installed now, as an i18n key
+    /// (`updates.blocked.*`); `None` when the station is idle enough.
+    UpdateBlocker {
+        reason: Option<String>,
+    },
     Done,
 }
 

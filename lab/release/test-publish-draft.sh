@@ -20,6 +20,7 @@ printf '# Changes\n\n## Unreleased: a thing\n\n- It does a thing.\n\n## 0.1 old\
 # A stand-in release folder, as the workflow's package job lays it out.
 rel="$work/rel/0.5.0-beta.1"; mkdir -p "$rel/linux-amd64" "$rel/arch" "$rel/source"
 echo exe > "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe"
+echo sig > "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe.sig"
 echo deb > "$rel/linux-amd64/MercuryChat_0.5.0~beta.1_amd64.deb"
 echo arch > "$rel/arch/mercurychat-0.5.0beta.1-1-x86_64.pkg.tar.zst"
 echo tp > "$rel/THIRD-PARTY.md"; echo lic > "$rel/LICENSE"; echo ap > "$rel/approved-modem.txt"
@@ -63,6 +64,7 @@ if run v0.5.0-beta.1 \
   && grep -q -- '--draft' "$work/gh.log" && grep -q -- '--prerelease' "$work/gh.log" \
   && grep -q 'v0.5.0-beta.1' "$work/gh.log" && grep -q -- '--target 0123456789abcdef' "$work/gh.log" \
   && ls "$work/uploaded" | grep -q '^MercuryChat_0.5.0-beta.1_x64-setup.exe$' \
+  && ls "$work/uploaded" | grep -q '^MercuryChat_0.5.0-beta.1_x64-setup.exe.sig$' \
   && ls "$work/uploaded" | grep -q '\.deb$' && ls "$work/uploaded" | grep -q 'pkg.tar.zst$' \
   && ls "$work/uploaded" | grep -q 'source.zip$' && ls "$work/uploaded" | grep -q 'mercury-v1.9.26-source' \
   && ls "$work/uploaded" | grep -q '^SHA256SUMS$'; then ok "creates one draft pre-release with the installers, sources and checksums"; else bad "creates one draft pre-release with the installers, sources and checksums"; fi
@@ -105,7 +107,12 @@ cp "$work/keep" "$root/Cargo.toml"
 # 7. A tag that already has a release (draft or published) is refused.
 if ! FAKE_RELEASES=$'v0.4.0\nv0.5.0-beta.1\n' run v0.5.0-beta.1 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'already' "$work/out"; then ok "a tag that already has a release is refused"; else bad "a tag that already has a release is refused"; fi
 
-# 8. A release folder with a file missing is refused (no installer, no release).
+# 8. Without the installer's signature (U1) the updater could not take it: refused.
+mv "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe.sig" "$work/sig"
+if ! run v0.5.0-beta.1 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'setup.exe.sig' "$work/out"; then ok "a release folder without the installer's signature is refused"; else bad "a release folder without the installer's signature is refused"; fi
+mv "$work/sig" "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe.sig"
+
+# 9. A release folder with a file missing is refused (no installer, no release).
 rm "$rel/MercuryChat_0.5.0-beta.1_x64-setup.exe"
 if ! run v0.5.0-beta.1 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'setup.exe' "$work/out"; then ok "a release folder without the Windows installer is refused"; else bad "a release folder without the Windows installer is refused"; fi
 

@@ -11,6 +11,7 @@ mod probe;
 mod sounds;
 mod spectrum;
 mod startup;
+mod updates;
 mod window_state;
 mod windows;
 
@@ -252,9 +253,90 @@ fn desktop_prefs_save(
         background: background && start_with_computer,
         close_to_tray,
         told_hidden: kept.told_hidden,
+        check_updates: kept.check_updates,
     };
     desktop::save(&root, &prefs)?;
     desktop_view(&app, &root)
+}
+
+// ---- updates (updates.rs, U1)
+
+/// Why the core says an update must wait, as an i18n key; `None`: idle.
+async fn update_blocker(app: &tauri::AppHandle) -> Result<Option<String>, String> {
+    let core = app.try_state::<Shell>().ok_or("the station is still starting")?.core().map_err(|e| e.to_string())?;
+    match core.call(AppCommand::UpdateBlocker).await {
+        Ok(CommandOk::UpdateBlocker { reason }) => Ok(reason),
+        Ok(other) => Err(format!("unexpected answer: {other:?}")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
+fn update_status(updates: tauri::State<'_, updates::Updates>) -> updates::UpdateStatus {
+    updates.status()
+}
+
+/// Check now; the result is the status (also sent as `update-status`).
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<updates::UpdateStatus, String> {
+    updates::check(&app).await;
+    Ok(app.state::<updates::Updates>().status())
+}
+
+/// Turn the daily check on or off (kept with this computer's settings).
+#[tauri::command]
+fn update_set_enabled(app: tauri::AppHandle, enabled: bool) -> Result<updates::UpdateStatus, String> {
+    let root = data_root(&app).map_err(|e| e.to_string())?;
+    let prefs = desktop::DesktopPrefs { check_updates: enabled, ..desktop::load(&root) };
+    desktop::save(&root, &prefs)?;
+    let u = app.state::<updates::Updates>();
+    u.set_enabled(&app, enabled);
+    Ok(u.status())
+}
+
+/// Install the downloaded update now, if the station is idle: refused with
+/// the core's reason (`updates.blocked.*`) or `updates.nothingToInstall`. On
+/// success the app does not come back from this: the installer restarts it.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    if !app.state::<updates::Updates>().has_ready() {
+        return Err("updates.nothingToInstall".into());
+    }
+    if let Some(key) = update_blocker(&app).await? {
+        return Err(key);
+    }
+    // Off the runtime's threads: stopping the core first waits for it.
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || updates::install(&app2, true)).await.map_err(|e| e.to_string())?
+}
+
+/// At quit, a downloaded update is installed if the station is idle; if not,
+/// or if it fails, quitting goes on as usual. `true` when the installer took over.
+fn install_at_quit(app: &tauri::AppHandle) -> bool {
+    let Some(u) = app.try_state::<updates::Updates>() else { return false };
+    if !u.has_ready() || !u.status().enabled {
+        return false;
+    }
+    let blocker =
+        tauri::async_runtime::block_on(async { tokio::time::timeout(SHUTDOWN_WITHIN, update_blocker(app)).await });
+    match blocker {
+        Ok(Ok(None)) => match updates::install(app, false) {
+            Ok(()) => true,
+            Err(e) => {
+                tracing::warn!("the update was not installed at quit: {e}");
+                false
+            }
+        },
+        Ok(Ok(Some(key))) => {
+            tracing::info!("the update waits for the next quit: {key}");
+            false
+        }
+        Ok(Err(e)) => {
+            tracing::warn!("the update was not installed at quit: {e}");
+            false
+        }
+        Err(_) => false,
+    }
 }
 
 /// The tray's tooltip and menu in the window's language, and the hidden notice.
@@ -651,6 +733,14 @@ fn boot_steps(app: tauri::AppHandle) {
         Shell::Running(_) => None,
     };
     app.manage(shell);
+    // Updates (U1): checked by the shell once the core is up.
+    let current = app.package_info().version.to_string();
+    let enabled = data_root(&app).map(|root| desktop::load(&root).check_updates).unwrap_or(true);
+    let dir = data_root(&app).unwrap_or_default();
+    app.manage(updates::Updates::new(dir, current, enabled));
+    if failure.is_none() {
+        updates::spawn(app.clone());
+    }
     if let Some(message) = failure {
         windows::set_stage(&app, windows::Stage::Failed { message });
         return;
@@ -737,6 +827,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         // The file picker for Send file (M4): `open` only (capabilities/default.json).
         .plugin(tauri_plugin_dialog::init())
+        // Updates (U1): the owner's public key and the endpoint are in
+        // tauri.conf.json; only the shell uses it (no window permission).
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // A development build loads its pages from devUrl: if nothing is
             // serving them, say so and start nothing else (devserver.rs).
@@ -782,6 +875,10 @@ pub fn run() {
             desktop_prefs_load,
             desktop_prefs_save,
             tray_text,
+            update_status,
+            update_check,
+            update_set_enabled,
+            update_install,
             windows::splash_status,
             windows::quit_app
         ])
@@ -789,7 +886,10 @@ pub fn run() {
         .expect("error while running MercuryChat")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                shut_down(app);
+                // The installer, when it takes over, stops the core first.
+                if !install_at_quit(app) {
+                    shut_down(app);
+                }
             }
         });
 }

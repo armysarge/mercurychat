@@ -34,6 +34,7 @@ import StationMenu from "./components/StationMenu.vue";
 import { countdown } from "./components/countdown";
 import SendFileDialog from "./components/SendFileDialog.vue";
 import CallConfirm from "./components/CallConfirm.vue";
+import UpdateNotice from "./components/UpdateNotice.vue";
 import Sidebar from "./components/Sidebar.vue";
 import StationStrip from "./components/StationStrip.vue";
 import WindowControls from "./components/WindowControls.vue";
@@ -514,6 +515,7 @@ onUnmounted(() => {
       <button class="quiet" @click="encryptionError = ''">{{ t("banner.dismiss") }}</button>
     </p>
     <HoldDialog v-if="!setup" />
+    <UpdateNotice v-if="!setup" />
     <div v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />

@@ -1,0 +1,57 @@
+# The updater's channel (U1, docs/superpowers/plans/2026-12-09-updater.md).
+# When the owner presses Publish on a release, this writes latest.json for it
+# and puts it in a fixed pre-release tagged "updates", which every copy of
+# MercuryChat reads once a day:
+#   https://github.com/armysarge/mercurychat/releases/download/updates/latest.json
+# A draft never reaches it: the event is "published". It can also be run by
+# hand for a published release's tag. The installer's signature is the one the
+# release workflow made with the owner's key; this job never sees that key.
+# The "updates" release is a pre-release and never GitHub's latest, so the
+# releases page keeps pointing at real downloads. Actions are pinned by commit.
+name: updates
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'A published release tag, e.g. v0.5.0-beta.3'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: updates
+  cancel-in-progress: false
+jobs:
+  latest-json:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.release.tag_name != 'updates' && !github.event.release.draft) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, package-manager-cache: false }
+      - name: Write latest.json for the release and put it in the updates release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          [ "$TAG" != updates ] || { echo "FAIL the update channel is not a version" >&2; exit 1; }
+          info=$(gh release view "$TAG" --json isDraft,publishedAt)
+          [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "FAIL $TAG is still a draft" >&2; exit 1; }
+          published=$(jq -r .publishedAt <<<"$info")
+          work=$(mktemp -d)
+          gh release download "$TAG" --pattern '*_x64-setup.exe.sig' --dir "$work"
+          sig=$(ls "$work"/*_x64-setup.exe.sig)
+          if ! gh release view updates >/dev/null 2>&1; then
+            gh release create updates --prerelease --latest=false --title "Update channel (not a download)" --notes "MercuryChat reads latest.json here to learn of a new version. Nothing here is a download: get MercuryChat from its own release."
+          fi
+          gh release download updates --pattern latest.json --dir "$work/current" 2>/dev/null || true
+          status=0
+          node lab/release/latest-json.mjs "${TAG#v}" "$sig" "$published" "$work/current/latest.json" > "$work/latest.json" || status=$?
+          if [ "$status" = 3 ]; then exit 0; fi
+          [ "$status" = 0 ] || exit "$status"
+          cat "$work/latest.json"
+          gh release upload updates "$work/latest.json" --clobber

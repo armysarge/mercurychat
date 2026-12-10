@@ -15,7 +15,7 @@ pub const AUTOSTART_ARG: &str = "--autostart";
 /// The longest tray text accepted, in characters.
 const MAX_TEXT: usize = 200;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DesktopPrefs {
     /// After an autostart, stay in the tray with no window.
@@ -24,6 +24,15 @@ pub struct DesktopPrefs {
     pub close_to_tray: bool,
     /// The one "still running in the tray" notice has been given.
     pub told_hidden: bool,
+    /// Look for a new version once a day (U1): on unless turned off, also in
+    /// a file saved before updates existed.
+    pub check_updates: bool,
+}
+
+impl Default for DesktopPrefs {
+    fn default() -> DesktopPrefs {
+        DesktopPrefs { background: false, close_to_tray: false, told_hidden: false, check_updates: true }
+    }
 }
 
 /// The saved preferences; a missing, oversized or corrupt file is the defaults.
@@ -116,7 +125,20 @@ mod tests {
     use super::*;
 
     fn prefs(background: bool, close_to_tray: bool) -> DesktopPrefs {
-        DesktopPrefs { background, close_to_tray, told_hidden: false }
+        DesktopPrefs { background, close_to_tray, ..DesktopPrefs::default() }
+    }
+
+    #[test]
+    fn update_checks_are_on_by_default() {
+        assert!(DesktopPrefs::default().check_updates);
+        // A file saved before updates existed (A1) has no such key: on.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE), r#"{"background":false,"closeToTray":true,"toldHidden":true}"#).unwrap();
+        let p = load(dir.path());
+        assert!(p.check_updates && p.close_to_tray && p.told_hidden);
+        // Turned off, it stays off.
+        save(dir.path(), &DesktopPrefs { check_updates: false, ..p }).unwrap();
+        assert!(!load(dir.path()).check_updates);
     }
 
     #[test]

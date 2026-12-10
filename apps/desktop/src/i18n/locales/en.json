@@ -355,7 +355,8 @@
       "files": "Files",
       "modem": "Modem",
       "encryption": "Encryption",
-      "computer": "This computer"
+      "computer": "This computer",
+      "updates": "Updates"
     },
     "setup": {
       "title": "Setup",
@@ -804,9 +805,9 @@
       "project": "Project page",
       "changelog": "Changelog",
       "issues": "Report an issue",
-      "releases": "Check for updates"
+      "releases": "Releases page"
     },
-    "updatesNote": "Check for updates opens the releases page in your browser. MercuryChat does not look online for updates by itself. The one thing it sends by itself is the PSK Reporter report of the stations it hears, which you can turn off under Settings → Station.",
+    "updatesNote": "MercuryChat asks GitHub once a day whether a new version is out (turn this off under Settings → Updates); the request carries nothing about you. The only other thing it sends by itself is the PSK Reporter report of the stations it hears, which you can turn off under Settings → Station.",
     "credits": "Built on",
     "credit": {
       "mercury": "Mercury, the HF modem, by Rhizomatica (GPL-3.0-or-later)",
@@ -1941,5 +1942,40 @@
     "cancel": "Cancel",
     "setting": "Ask before calling",
     "settingHint": "Call and Ping ask first, because they transmit. Picking a station only opens its chat."
+  },
+  "updates": {
+    "title": "Updates",
+    "auto": "Check for a new version once a day",
+    "autoHint": "MercuryChat asks GitHub whether a newer version is out. The request carries nothing about you or your station.",
+    "current": "This is version {version}.",
+    "lastCheck": "Last checked {time}.",
+    "never": "Not checked yet.",
+    "checkNow": "Check now",
+    "installNow": "Install now",
+    "releasePage": "Open the release page",
+    "later": "Later",
+    "installHint": "If you don't press Install now, it installs when you quit MercuryChat, as long as the station is idle. After Install now, MercuryChat restarts by itself.",
+    "linuxHint": "Install it from the release page or with your package manager.",
+    "state": {
+      "checking": "Checking…",
+      "upToDate": "MercuryChat is up to date.",
+      "available": "Version {version} is out.",
+      "downloading": "Downloading version {version}…",
+      "ready": "Version {version} is ready to install.",
+      "failed": "Could not check for updates: {reason}"
+    },
+    "notice": {
+      "ready": "MercuryChat {version} is ready to install.",
+      "available": "MercuryChat {version} is out."
+    },
+    "blocked": {
+      "link": "Not during a call or a link: it would end it.",
+      "waiting": "Not while something waits to be sent on a clear channel.",
+      "tuning": "Not while tuning.",
+      "transmitting": "Not while transmitting.",
+      "beaconSoon": "Not now: a beacon is due within 5 minutes."
+    },
+    "nothingToInstall": "There is nothing to install yet.",
+    "installFailed": "Could not install the update: {reason}"
   }
 }

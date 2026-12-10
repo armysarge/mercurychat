@@ -61,6 +61,8 @@ node --test apps/desktop/scripts/stationId.test.mjs
 node --test apps/desktop/scripts/tour.test.mjs
 # Asking before Call and Ping go on the air (callConfirm.ts).
 node --test apps/desktop/scripts/callConfirm.test.mjs
+# Updates (U1): the words and the notice for what the shell found (updates.ts).
+node --test apps/desktop/scripts/updates.test.mjs
 # This computer and the tray (A1): the settings rule and the tooltip (desktop.ts).
 node --test apps/desktop/scripts/desktop.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
@@ -75,6 +77,8 @@ node --test apps/desktop/scripts/voiceMode.test.mjs
 node --test apps/desktop/scripts/workflows.test.mjs
 # The text of a GitHub release, and the script that creates it as a draft (never published).
 node --test apps/desktop/scripts/releaseNotes.test.mjs
+# The updater's latest.json, written when a release is published (U1).
+node --test apps/desktop/scripts/latestJson.test.mjs
 bash lab/release/test-publish-draft.sh
 npm --prefix apps/desktop run build
 

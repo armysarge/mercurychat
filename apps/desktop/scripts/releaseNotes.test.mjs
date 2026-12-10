@@ -48,7 +48,11 @@ test("the notes carry the version, the honest caveats, the news, the modem versi
   assert.match(text, /rigctld[^.]*does not yet turn away/i, "the rigctld limit is declared");
   assert.match(text, /Hamlib has been told/i);
   assert.match(text, /built-in radio control/i, "the protected alternative is named");
-  assert.match(text, /does not update itself|no automatic updates/i, "beta 1 has no updater");
+  // The updater (U1): Windows installs, Linux is told; the version before it is updated by hand once.
+  assert.match(text, /On Windows, MercuryChat updates itself from this version/, "the updater is declared");
+  assert.match(text, /On Linux it tells you/);
+  assert.match(text, /0\.5\.0-beta\.2 or older/);
+  assert.doesNotMatch(text, /does not update itself/);
   assert.match(text, /in the clear unless you turn encryption on/i, "clear by default is declared");
   assert.match(text, /broadcasts always go out in the clear/i);
   assert.match(text, /may be illegal where you are/i);

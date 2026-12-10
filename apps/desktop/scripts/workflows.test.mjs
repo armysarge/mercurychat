@@ -33,6 +33,13 @@ test("every workflow limits its token to reading the repository", () => {
       assert.match(job[1], /^ {4}if: \$\{\{ inputs\.draft \}\}$/m, `${name}: the publish job must only run when "draft" is ticked`);
       assert.match(job[1], /publish-draft\.sh/, `${name}: the publish job must go through publish-draft.sh`);
       assert.doesNotMatch(job[1], /gh release (edit|delete)|draft=false/, `${name}: the publish job must never publish`);
+    } else if (name === "updates.yml") {
+      // The updater's latest.json (U1): one job writes it, when the owner publishes a release.
+      assert.equal(overrides, 1, `${name}: only the latest-json job may add permissions`);
+      const job = text.match(/^ {2}latest-json:\n((?: {4}.*\n| *\n)+)/m);
+      assert.ok(job, `${name}: no latest-json job`);
+      const perms = job[1].match(/^ {4}permissions:\n((?: {6}.*\n)+)/m);
+      assert.deepEqual(perms?.[1].split("\n").map((l) => l.trim()).filter(Boolean), ["contents: write"], name);
     } else {
       assert.equal(overrides, 0, `${name}: a job overrides the permissions`);
     }
@@ -81,4 +88,43 @@ test("the draft script can only ever create a draft", () => {
   const script = readFileSync(new URL("../../../lab/release/publish-draft.sh", import.meta.url), "utf8");
   assert.match(script, /--draft/);
   assert.doesNotMatch(script, /gh release (edit|delete|upload)|draft=false|--latest|--discussion/, "it must not publish, edit or delete");
+});
+
+// The updater's channel (U1): latest.json is written only when the owner
+// publishes a release (or names one by hand), through latest-json.mjs, into a
+// fixed pre-release tagged "updates" that never becomes GitHub's latest.
+test("updates.yml writes only latest.json, only for a published release", () => {
+  const text = workflows.find(([n]) => n === "updates.yml")?.[1];
+  assert.ok(text, "no updates.yml");
+  assert.match(text, /^on:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\n/m, "on a published release, or by hand");
+  assert.match(text, /^ {6}tag:\n/m, "by hand it is given a release tag");
+  assert.match(text, /tag_name != 'updates'/, "the update channel's own release is never read as a version");
+  assert.match(text, /lab\/release\/latest-json\.mjs/);
+  const ghCalls = [...text.matchAll(/gh release (\w+)[^\n]*/g)].map((m) => m[0]);
+  assert.deepEqual([...new Set(ghCalls.map((c) => c.split(" ")[2]))].sort(), ["create", "download", "upload", "view"], ghCalls.join(" | "));
+  for (const c of ghCalls.filter((c) => / upload /.test(c))) assert.match(c, /^gh release upload updates "?[^ ]*latest\.json"? --clobber$/, c);
+  for (const c of ghCalls.filter((c) => / create /.test(c))) {
+    assert.match(c, /^gh release create updates /, c);
+    assert.match(c, /--prerelease/, c);
+    assert.match(c, /--latest=false/, c);
+  }
+  assert.doesNotMatch(text, /gh release (edit|delete)|draft=false/);
+});
+
+// The updater's signing key (U1) reaches only the step that builds the Windows installer.
+test("the signing secrets are used only where the installer is built", () => {
+  for (const [name, text] of workflows) {
+    const uses = text.split("\n").filter((l) => /TAURI_SIGNING_PRIVATE_KEY/.test(l));
+    if (name !== "release.yml") {
+      assert.equal(uses.length, 0, `${name} must not use the signing key`);
+      continue;
+    }
+    assert.deepEqual(uses.map((l) => l.trim()), [
+      "TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
+      "TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}",
+    ]);
+    const step = text.match(/- name: Build the Windows installer[^\n]*\n((?: {8}.*\n)+)/)?.[1] ?? "";
+    assert.match(step, /TAURI_SIGNING_PRIVATE_KEY_PASSWORD/, "the build step has the key");
+    assert.match(step, /createUpdaterArtifacts\\":true/, "and makes the installer's signature");
+  }
 });
