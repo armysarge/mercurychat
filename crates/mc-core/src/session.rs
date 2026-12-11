@@ -101,6 +101,11 @@ pub struct SessionConfig {
     pub link_line_wait: Duration,
 }
 
+/// After DISCONNECTED, the data port is read until quiet this long...
+const AFTER_DISCONNECT_QUIET: Duration = Duration::from_millis(200);
+/// ...and for no longer than this.
+const AFTER_DISCONNECT_MAX: Duration = Duration::from_secs(2);
+
 /// Mercury sends its `ENCRYPTED LINK` / `UNENCRYPTED LINK` line right after `CONNECTED`.
 pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
@@ -654,7 +659,13 @@ impl<'a> Session<'a> {
                         }
                         self.pacer.observe_buffer(n, std::time::Instant::now());
                     }
-                    Some(ModemSignal::Disconnected) => return SessionEnd::Disconnected,
+                    Some(ModemSignal::Disconnected) => {
+                        // DISCONNECTED comes on the control port; the peer's
+                        // last frames (a file's cancel, say) may already be
+                        // waiting on the data port. Read them first.
+                        self.read_what_arrived(data, &mut buf).await;
+                        return SessionEnd::Disconnected;
+                    }
                     Some(ModemSignal::LinkSecurity(encrypted)) => {
                         // Only an open question is answered: with the switch
                         // off there is none.
@@ -697,6 +708,31 @@ impl<'a> Session<'a> {
                 },
                 // Re-check pacing periodically when a file is waiting for room.
                 _ = tokio::time::sleep(Duration::from_millis(250)), if self.out_file.as_ref().is_some_and(|f| f.state == OutFileState::Sending) => {}
+            }
+        }
+    }
+
+    /// After DISCONNECTED: handle the frames already on the data port, until
+    /// it has been quiet for `AFTER_DISCONNECT_QUIET` (at most
+    /// `AFTER_DISCONNECT_MAX`). Nothing is written: the link is gone.
+    async fn read_what_arrived<S: AsyncRead + Unpin>(&mut self, data: &mut S, buf: &mut [u8]) {
+        let end = tokio::time::Instant::now() + AFTER_DISCONNECT_MAX;
+        loop {
+            let quiet = (tokio::time::Instant::now() + AFTER_DISCONNECT_QUIET).min(end);
+            match tokio::time::timeout_at(quiet, data.read(buf)).await {
+                Ok(Ok(n)) if n > 0 => self.decoder.push(&buf[..n]),
+                _ => return,
+            }
+            loop {
+                match self.decoder.next_frame() {
+                    Ok(Some(f)) => {
+                        if self.on_frame(f).await.is_err() {
+                            return;
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(_) => return,
+                }
             }
         }
     }
@@ -1544,6 +1580,52 @@ mod tests {
             n = reader => n,
             _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
         }
+    }
+
+    /// The peer's last frames are on the data port and DISCONNECTED is
+    /// already waiting (the select prefers it): they are still handled. A
+    /// file's cancel sent just before the link ends must not be lost.
+    #[tokio::test]
+    async fn frames_waiting_when_disconnected_comes_are_still_read() {
+        use tokio::io::AsyncWriteExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+        let mut session = Session::new(cfg(dir.path()), &mut store, ev_tx);
+        session.nonce = ObjectId([1; 16]);
+        let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        let hello = Hello {
+            app: "MercuryChat".into(),
+            app_version: "0".into(),
+            proto_minor: mch_protocol::MINOR,
+            nonce: ObjectId([2; 16]).to_hex(),
+            callsign: "SIM1".into(),
+            capabilities: default_capabilities(),
+            max_frame: mch_protocol::MAX_PAYLOAD as u32,
+            max_file: 1 << 20,
+            max_chunk: 1024,
+        };
+        let ack = HelloAck {
+            nonce: ObjectId([1; 16]).to_hex(),
+            major: 1,
+            minor: mch_protocol::MINOR,
+            capabilities: default_capabilities(),
+        };
+        for f in [hello.to_frame().unwrap(), ack.to_frame().unwrap()] {
+            theirs.write_all(&encode(&f).unwrap()).await.unwrap();
+        }
+        let (_cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (sig_tx, mut sig_rx) = mpsc::channel(8);
+        sig_tx.send(ModemSignal::Disconnected).await.unwrap();
+        let end = tokio::time::timeout(Duration::from_secs(5), session.run(&mut ours, &mut cmd_rx, &mut sig_rx))
+            .await
+            .expect("the session ends");
+        assert_eq!(end, SessionEnd::Disconnected);
+        let mut negotiated = false;
+        while let Ok(ev) = ev_rx.try_recv() {
+            negotiated |= matches!(ev, SessionEvent::Negotiated { .. });
+        }
+        assert!(negotiated, "the HELLO and HELLO_ACK already on the data port were handled");
     }
 
     /// Audit M12: once ABORT goes to the modem, nothing more is written.
