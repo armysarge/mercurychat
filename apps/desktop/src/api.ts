@@ -50,8 +50,8 @@ export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "code" in e) {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
-    // Encryption and chat-extras refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    // Encryption, chat-extras and update refusals have words of their own; the others show the core's.
+    if (err.code === "refused" && /^(encryption|extras|updates)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }

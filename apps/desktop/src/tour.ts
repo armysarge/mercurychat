@@ -64,7 +64,9 @@ export function tourSteps(hasConversation: boolean): TourStep[] {
 }
 
 export const titleKey = (id: TourStepId) => `tour.step.${id}.title`;
-export const bodyKey = (id: TourStepId) => `tour.step.${id}.body`;
+/** The Heard and Call steps say "Call asks first" only while it does. */
+export const bodyKey = (id: TourStepId, asksFirst = true) =>
+  !asksFirst && (id === "heard" || id === "call") ? `tour.step.${id}.bodyNoAsk` : `tour.step.${id}.body`;
 
 /** Offered once, after setup, only while the station is idle and the tour is not already open. */
 export function shouldOffer(s: { offered: boolean; setup: boolean; hasStation: boolean; idle: boolean; tourOpen: boolean }): boolean {

@@ -18,6 +18,8 @@
 - **A double click on Save adds a macro once.**
 - **If the radio refuses the PTT off sent when its link comes back**, the activity log now says so and asks you to unkey it by hand. Before, the refusal was dropped.
 - **Disconnect during a file transfer cancels the file properly.** Before, the link closed under it and the other station was left with part of the file. Now both stations mark it "cancelled", and nothing partial is kept. A note under Disconnect says so while a file is on its way.
+- **Abort stops at once.** Chat or file data already queued is no longer written to Mercury after the abort.
+- **"Install now" and installing at quit can't be overtaken by a call.** Once the station is found idle, calls, CQs, broadcasts and Tune are refused with "an update is being installed" until the installer starts. If it doesn't start, they work again.
 - **Smaller fixes from the audit:**
   - A file name offered by another station can no longer hold line breaks or escape codes; a file of 0 bytes is refused with "the file is empty"; a transparent picture shrinks onto white, not black.
   - An offer that reuses the id of one of your own sends is refused.
@@ -32,7 +34,9 @@
   - A managed rigctld waits for the built-in CAT engine to close the radio's port. Rig settings that can't be read are kept as a copy before the next save replaces them.
   - The built-in port suggestion no longer needs MercuryChat's own rigctld port to be free.
   - Your station's private key is wiped from memory once MercuryChat has used it.
-  - The window: the map says "Choose a day" when the date is cleared; search results go on a station switch; the frequency test refuses an empty box; leaving Rig settings stops a PTT test; Escape no longer hides a file send's failure; the open row in Heard Stations keeps its border when the station is heard again; a missed PTT off no longer mutes app sounds after a reconnect; the spectrum's on/off can no longer drift.
+  - A link that ends while a received file is being checked no longer leaves a stray temporary file behind.
+  - If Mercury doesn't take the PTT setting, the second try goes 10 seconds later, then the activity log says it gave up. Before, both waited for Mercury to reconnect.
+  - The window: the map says "Choose a day" when the date is cleared; search results go on a station switch; the frequency test refuses an empty box; leaving Rig settings stops a PTT test; Escape no longer hides a file send's failure; the open row in Heard Stations keeps its border when the station is heard again; a missed PTT off no longer mutes app sounds after a reconnect; the spectrum's on/off can no longer drift. The "Call?" question closes when a link starts, for example when another station calls you. The tour no longer says Call asks first when asking is off.
 
 ## Unreleased: updates
 

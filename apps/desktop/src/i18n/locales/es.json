@@ -1833,11 +1833,13 @@
       },
       "heard": {
         "title": "Estaciones oídas",
-        "body": "Estaciones oídas en el aire. Elija una para abrir su chat: no se envía nada hasta que pulse Llamar, y Llamar pregunta antes."
+        "body": "Estaciones oídas en el aire. Elija una para abrir su chat: no se envía nada hasta que pulse Llamar, y Llamar pregunta antes.",
+        "bodyNoAsk": "Estaciones oídas en el aire. Elija una para abrir su chat: no se envía nada hasta que pulse Llamar."
       },
       "call": {
         "title": "Llamar y Desconectar",
-        "body": "Llamar inicia un enlace con esta estación. Pregunta antes, porque transmite. Desconectar termina el enlace."
+        "body": "Llamar inicia un enlace con esta estación. Pregunta antes, porque transmite. Desconectar termina el enlace.",
+        "bodyNoAsk": "Llamar inicia un enlace con esta estación y transmite enseguida. Desconectar termina el enlace."
       },
       "compose": {
         "title": "Enviar mensajes",
@@ -1982,6 +1984,7 @@
       "beaconSoon": "Ahora no: toca una baliza dentro de 5 minutos."
     },
     "nothingToInstall": "Todavía no hay nada que instalar.",
+    "installing": "Ahora no: se está instalando una actualización.",
     "installFailed": "No se pudo instalar la actualización: {reason}",
     "coreStopped": "El instalador no se inició y el control de la radio ya se había detenido para él. Reinicia MercuryChat para recuperarlo. ({reason})"
   }

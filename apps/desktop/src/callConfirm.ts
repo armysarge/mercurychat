@@ -36,3 +36,11 @@ export async function confirmCall(kind: CallKind, peer: string, deps: ConfirmDep
 export function confirmKeys(kind: CallKind): { title: string; body: string; go: string } {
   return { title: `callConfirm.${kind}.title`, body: `callConfirm.${kind}.body`, go: `callConfirm.${kind}.go` };
 }
+
+/**
+ * Whether a question still open should be answered Cancel: a link has
+ * started (another station called us, say), so asking to call is moot.
+ */
+export function linkStarted(modemState: string): boolean {
+  return modemState === "calling" || modemState === "negotiating" || modemState === "connected";
+}

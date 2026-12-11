@@ -293,6 +293,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
         gaps: SendGaps::new(opts.gap_timing.unwrap_or_default()),
         gaps_shown: BroadcastGaps::default(),
+        update_hold: false,
         station_id: StationId::new(opts.id_timing.unwrap_or_default()),
         station_id_shown: StationIdView::default(),
         wait: None,
@@ -524,6 +525,8 @@ struct App {
     /// what was last published of it.
     gaps: SendGaps,
     gaps_shown: BroadcastGaps,
+    /// An update is being installed: nothing new may transmit (audit L30).
+    update_hold: bool,
     /// The link that is up and the ID owed for the last one (station-id
     /// design, 8 Dec 2026), and what was last published of it.
     station_id: StationId,
@@ -597,6 +600,12 @@ impl App {
     fn handle(&mut self, cmd: AppCommand) -> Result<CommandOk, AppError> {
         // A call stopped by hand ends a ping that was not answered (chat extras).
         let stops_call = matches!(cmd, AppCommand::CancelCall | AppCommand::Abort | AppCommand::CancelWait);
+        if self.update_hold && super::service::updates::transmits(&cmd) {
+            return Err(AppError::Refused {
+                reason: "updates.installing",
+                message: "An update is being installed".into(),
+            });
+        }
         let r = self.handle_command(cmd);
         if stops_call && r.is_ok() {
             self.extras_call_stopped();
@@ -679,6 +688,9 @@ impl App {
             AppCommand::AwaySettings => Ok(self.away_settings()),
             AppCommand::UpdateBlocker => {
                 Ok(CommandOk::UpdateBlocker { reason: self.update_blocker().map(String::from) })
+            }
+            AppCommand::HoldForUpdate { on } => {
+                Ok(CommandOk::UpdateBlocker { reason: self.hold_for_update(on).map(String::from) })
             }
             AppCommand::SetAwaySettings { text, auto_minutes } => self.set_away_settings(text, auto_minutes),
             AppCommand::CancelCall => {
@@ -1488,7 +1500,7 @@ impl App {
     /// The scheduler's deadline passed. Whatever happens, the next beacon is
     /// already an interval away: a refused one is never retried.
     fn beacon_due(&mut self) {
-        if self.beacon.sched.tick(tokio::time::Instant::now()) == Tick::Send {
+        if self.beacon.sched.tick(tokio::time::Instant::now()) == Tick::Send && !self.update_hold {
             let _ = self.send_beacon(); // a refusal is already published and logged
         }
     }

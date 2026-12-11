@@ -1306,6 +1306,35 @@ mod m3b1 {
         ws_until(&ws, 10, "a fresh try", |ws| ptt_sent(ws).len() == 3).await;
     }
 
+    // Audit L5: Mercury does not answer a change it refused, and the link
+    // stays up, so no radio_list comes. The second try still goes when the
+    // gap is over, then the note that it gave up, then nothing more.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ptt_push_retries_by_timer_without_a_reconnect() {
+        use mc_core::app::PTT_RESEND_GAP;
+        let dir = tempfile::tempdir().unwrap();
+        let net = FakeNet::start().await;
+        let rig = FakeRigctld::start().await;
+        let ws = fake_mercury_ws().await;
+        ws.set_answer_commands(false); // Mercury never takes it
+        let (h, _rx) = attached(dir.path(), with_ws(&net, &ws), external_cat(&rig)).await;
+        ws_until(&ws, 10, "the first set_ptt_config", |ws| ptt_sent(ws).len() == 1).await;
+        let gap = PTT_RESEND_GAP.as_secs();
+        ws_until(&ws, gap + 5, "the second try, by timer", |ws| ptt_sent(ws).len() == 2).await;
+        let end = Instant::now() + PTT_RESEND_GAP + Duration::from_secs(5);
+        loop {
+            let CommandOk::Activity { entries } = h.call(AppCommand::Activity).await.unwrap() else { panic!() };
+            if entries.iter().any(|e| e.text.contains("did not take the PTT setting")) {
+                break;
+            }
+            assert!(Instant::now() < end, "the note that it gave up: {entries:?}");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        tokio::time::sleep(PTT_RESEND_GAP + Duration::from_secs(1)).await;
+        assert_eq!(ptt_sent(&ws).len(), 2, "no third try: {:?}", ptt_sent(&ws));
+        assert_eq!(ws.accepted(), 1, "the link never dropped");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn leave_mercury_sends_nothing() {
         let dir = tempfile::tempdir().unwrap();

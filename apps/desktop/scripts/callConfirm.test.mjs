@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { confirmCall, confirmKeys } from "../src/callConfirm.ts";
+import { confirmCall, confirmKeys, linkStarted } from "../src/callConfirm.ts";
 
 /** The question's answer, and what the dialog was shown and what it stored. */
 function deps(ask, answer) {
@@ -65,4 +65,9 @@ test("every locale has the question's words", () => {
     assert.match(d.call.title, /\{peer\}/, `${loc} call.title names the station`);
     assert.match(d.ping.title, /\{peer\}/, `${loc} ping.title names the station`);
   }
+});
+
+test("a link that starts closes the question; idle states do not", () => {
+  for (const s of ["calling", "negotiating", "connected"]) assert.equal(linkStarted(s), true, s);
+  for (const s of ["listening", "ready", "draining", "unavailable"]) assert.equal(linkStarted(s), false, s);
 });

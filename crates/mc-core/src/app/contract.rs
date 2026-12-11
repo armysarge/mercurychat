@@ -531,6 +531,12 @@ pub enum AppCommand {
     /// Whether the station is idle enough to install an update (U1): the
     /// shell asks before "Install now" and at quit. Always answers.
     UpdateBlocker,
+    /// The same check, and when idle (`reason` is `None`) nothing new may
+    /// transmit until `on: false` or the core stops: no window between the
+    /// check and the installer (audit L30). Answers `UpdateBlocker`.
+    HoldForUpdate {
+        on: bool,
+    },
     /// What the active profile shares in answers.
     ShareSettings,
     SetShareSettings {
