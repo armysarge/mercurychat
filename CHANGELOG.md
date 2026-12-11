@@ -17,6 +17,7 @@
 - **The built-in Mercury starts when its settings file isn't UTF-8.** Mercury on Windows can save a sound card name in the Windows code page, which stopped every start with "cannot write mercury.ini". That file is now kept byte for byte.
 - **A double click on Save adds a macro once.**
 - **If the radio refuses the PTT off sent when its link comes back**, the activity log now says so and asks you to unkey it by hand. Before, the refusal was dropped.
+- **Disconnect during a file transfer cancels the file properly.** Before, the link closed under it and the other station was left with part of the file. Now both stations mark it "cancelled", and nothing partial is kept. A note under Disconnect says so while a file is on its way.
 - **Smaller fixes from the audit:**
   - A file name offered by another station can no longer hold line breaks or escape codes; a file of 0 bytes is refused with "the file is empty"; a transparent picture shrinks onto white, not black.
   - An offer that reuses the id of one of your own sends is refused.

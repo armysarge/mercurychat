@@ -154,6 +154,7 @@
     "call": "Chamar",
     "cancel": "Cancelar",
     "disconnect": "Desconectar",
+    "disconnectCancelsFile": "Há um arquivo a caminho: Desconectar o cancela.",
     "abort": "Interromper (entrega incerta)",
     "session": "Sessão",
     "progressAria": "Progresso da conexão",

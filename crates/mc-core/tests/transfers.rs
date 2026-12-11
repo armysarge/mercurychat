@@ -525,3 +525,22 @@ async fn no_file_is_taken_while_the_link_ends() {
     let e = t.a.call(AppCommand::SendFile { prep_id: p.prep_id }).await.unwrap_err();
     assert_eq!(refusal(&e), "the link is ending");
 }
+
+/// Audit L2: Disconnect with a file on its way cancels it the usual way, so
+/// both stations say "cancelled" and the receiver keeps no part of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn disconnect_cancels_a_file_in_progress_on_both_sides() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = two(dir.path(), Some(400.0)).await;
+    connect(&t.a, &t.b).await;
+    let p = t.a.prepare(&source(dir.path(), "big.bin", &noise(20_000))).await;
+    t.a.call(AppCommand::SendFile { prep_id: p.prep_id }).await.unwrap();
+    let offer = t.b.transfer(10, "B's offer", |v| v.state == TransferState::Offered).await;
+    t.b.call(AppCommand::AcceptFile { id: offer.id.clone() }).await.unwrap();
+    t.b.transfer(15, "B receiving", |v| v.state == TransferState::Receiving && v.bytes_done > 0).await;
+    t.a.call(AppCommand::Disconnect).await.unwrap();
+    t.a.transfer(15, "A cancelled", |v| v.id == offer.id && v.state == TransferState::Cancelled).await;
+    t.b.transfer(15, "B cancelled", |v| v.id == offer.id && v.state == TransferState::Cancelled).await;
+    t.a.wait(30, "A idle", |s| s.session.is_none()).await;
+    assert!(files_in(&t.b.station_dir().join("files")).is_empty(), "no part of the file was kept");
+}

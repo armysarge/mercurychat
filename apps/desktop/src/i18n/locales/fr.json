@@ -154,6 +154,7 @@
     "call": "Appeler",
     "cancel": "Annuler",
     "disconnect": "Déconnecter",
+    "disconnectCancelsFile": "Un fichier est en cours : Déconnecter l'annule.",
     "abort": "Interrompre (livraison incertaine)",
     "session": "Session",
     "progressAria": "Progression de la connexion",

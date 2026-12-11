@@ -305,6 +305,8 @@ const HANDOVER: Duration = Duration::from_secs(30);
 /// session before it ends the link anyway (they then go uncertain). Abort
 /// still ends it at once.
 const RECEIPT_DRAIN: Duration = Duration::from_secs(120);
+/// How long Disconnect waits for the session to cancel its files.
+const FILES_END_WAIT: Duration = Duration::from_secs(3);
 
 /// After a hand-over, how long an attach that finds Mercury still occupied
 /// (by the predecessor's just-closed sockets) is retried.
@@ -1584,6 +1586,12 @@ async fn link(
     // A DISCONNECT or ABORT the full request queue did not take: tried again
     // shortly, never dropped, or the link would stay "ending" (audit L1).
     let mut owed: Option<Command> = None;
+    // Disconnect first has the session cancel any file on the link (audit
+    // L2), then goes on as below; it waits at most this long for that.
+    let mut files_until: Option<tokio::time::Instant> = None;
+    let mut go_disconnect = false;
+    // What the window was last told while draining: said once, again only if it changes.
+    let mut draining_said: Option<&'static str> = None;
 
     let end = {
         let run = st.run_session(&info, &mut chat_rx, &mut req_rx, ev_tx);
@@ -1592,11 +1600,15 @@ async fn link(
             tokio::select! {
                 end = &mut run => break end,
                 Some(ev) = ev_rx.recv() => {
-                    link.on_event(r, ev).await;
-                    if drain_until.is_some() && !link.unconfirmed() {
-                        drain_until = None;
-                        if !send_wire(Command::Disconnect) {
-                            owed = Some(Command::Disconnect);
+                    if matches!(ev, SessionEvent::FilesEnded) {
+                        go_disconnect = files_until.take().is_some();
+                    } else {
+                        link.on_event(r, ev).await;
+                        if drain_until.is_some() && !link.unconfirmed() {
+                            drain_until = None;
+                            if !send_wire(Command::Disconnect) {
+                                owed = Some(Command::Disconnect);
+                            }
                         }
                     }
                 }
@@ -1614,26 +1626,35 @@ async fn link(
                         }
                     }
                 }
+                _ = tokio::time::sleep_until(files_until.unwrap_or_else(tokio::time::Instant::now)), if files_until.is_some() => {
+                    tracing::info!("the session did not end its files in time; disconnecting");
+                    files_until = None;
+                    go_disconnect = true;
+                }
                 c = cmds.recv() => match c {
                     Some(ModemCmd::Disconnect) => {
                         if ending || aborted {
                             continue; // one DISCONNECT is enough
                         }
                         ending = true;
+                        if link.chats.try_send(SessionCommand::EndFiles).is_ok() {
+                            files_until = Some(tokio::time::Instant::now() + FILES_END_WAIT);
+                        } else {
+                            go_disconnect = true;
+                        }
                         let detail = if link.unconfirmed() {
-                            drain_until = Some(tokio::time::Instant::now() + RECEIPT_DRAIN);
                             "waiting for receipts, then disconnecting"
                         } else {
-                            if !send_wire(Command::Disconnect) {
-                                owed = Some(Command::Disconnect);
-                            }
                             "sending what the modem holds, then disconnecting"
                         };
+                        draining_said = Some(detail);
                         r.state(ModemState::Draining, Some(detail.into())).await;
                     }
                     Some(ModemCmd::Abort) => {
                         aborted = true;
                         drain_until = None;
+                        files_until = None;
+                        go_disconnect = false;
                         // An abort replaces a disconnect still owed.
                         owed = (!send_wire(Command::Abort)).then_some(Command::Abort);
                         r.state(ModemState::Draining, Some("aborting".into())).await;
@@ -1695,9 +1716,27 @@ async fn link(
                     }
                 },
             }
+            // The files are ended: receipts, then DISCONNECT (RF-03).
+            if std::mem::take(&mut go_disconnect) && !aborted {
+                let detail = if link.unconfirmed() {
+                    drain_until = Some(tokio::time::Instant::now() + RECEIPT_DRAIN);
+                    "waiting for receipts, then disconnecting"
+                } else {
+                    if !send_wire(Command::Disconnect) {
+                        owed = Some(Command::Disconnect);
+                    }
+                    "sending what the modem holds, then disconnecting"
+                };
+                if draining_said.replace(detail) != Some(detail) {
+                    r.state(ModemState::Draining, Some(detail.into())).await;
+                }
+            }
         }
     };
     while let Ok(ev) = ev_rx.try_recv() {
+        if matches!(ev, SessionEvent::FilesEnded) {
+            continue;
+        }
         link.on_event(r, ev).await;
     }
     if let Some(f) = file_settings {

@@ -49,3 +49,28 @@ async fn buffer_drains_to_zero() {
     })
     .await;
 }
+
+/// DISCONNECT sends what the modem still holds before the link ends
+/// (Mercury 1.9.28: the deferred disconnect drains its backlog). MercuryChat
+/// relies on it: chat and a file's cancel written just before DISCONNECT
+/// still reach the peer (audit L2).
+#[tokio::test(flavor = "multi_thread")]
+async fn disconnect_sends_what_it_holds() {
+    contract("disconnect_sends_what_it_holds", Tag::Both, |t| async move {
+        if let Some(net) = t.fake() {
+            net.set_drain_rate(0, 300.0);
+        }
+        let (mut a, mut b) = link(&t).await;
+        let payload: Vec<u8> = (0..=255u8).cycle().take(600).collect();
+        a.data.write_all(&payload).await.unwrap();
+        assert_eq!(a.client.command(&mercury_adapter::Command::Disconnect).await, Ok(mercury_adapter::Ack::Ok));
+        let mut got = vec![0u8; payload.len()];
+        tokio::time::timeout(t.arq_timeout(), b.data.read_exact(&mut got))
+            .await
+            .expect("what A held was sent before the link ended")
+            .unwrap();
+        assert_eq!(got, payload);
+        next_event(&mut b, t.arq_timeout(), "DISCONNECTED on B", |e| *e == ControlEvent::Disconnected).await;
+    })
+    .await;
+}
