@@ -165,3 +165,48 @@ async fn beacon_due_soon_blocks() {
     advance(Duration::from_secs(29 * 60 + 54)).await;
     assert_eq!(blocker(&h).await.as_deref(), Some("updates.blocked.beaconSoon"));
 }
+
+async fn hold(h: &AppHandle, on: bool) -> Option<String> {
+    match h.call(AppCommand::HoldForUpdate { on }).await.unwrap() {
+        CommandOk::UpdateBlocker { reason } => reason,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn refusal(e: &mc_core::app::AppError) -> &str {
+    match e {
+        mc_core::app::AppError::Refused { reason, .. } => reason,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Audit L30: the check and the hold are one step, so no call starts between
+/// "idle" and the installer; released, the station transmits again.
+#[tokio::test(flavor = "multi_thread")]
+async fn held_for_an_update_nothing_new_transmits_until_released() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready(dir.path(), &net).await;
+    assert_eq!(hold(&h, true).await, None);
+    let e = h.call(AppCommand::Call { peer: "ZS1XYZ".into() }).await.unwrap_err();
+    assert_eq!(refusal(&e), "updates.installing");
+    let e = h.call(AppCommand::SendCq).await.unwrap_err();
+    assert_eq!(refusal(&e), "updates.installing");
+    assert_eq!(hold(&h, false).await, None);
+    h.call(AppCommand::Call { peer: "ZS1XYZ".into() }).await.unwrap();
+    state(&mut rx, ModemState::Calling).await;
+}
+
+/// A busy station is not held: it answers why, and calls still go.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_station_is_not_held() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready(dir.path(), &net).await;
+    h.call(AppCommand::Call { peer: "ZS1XYZ".into() }).await.unwrap();
+    state(&mut rx, ModemState::Calling).await;
+    assert_eq!(hold(&h, true).await.as_deref(), Some("updates.blocked.link"));
+    h.call(AppCommand::CancelCall).await.unwrap();
+    state(&mut rx, ModemState::Listening).await;
+    h.call(AppCommand::Call { peer: "ZS1XYZ".into() }).await.unwrap();
+}

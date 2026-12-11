@@ -5,6 +5,7 @@
 
 use super::App;
 use crate::app::rig::Activity;
+use crate::app::AppCommand;
 use crate::app::ModemState;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -12,7 +13,38 @@ use tokio::time::Instant;
 /// A beacon due within this long blocks an install.
 const BEACON_SOON: Duration = Duration::from_secs(5 * 60);
 
+/// Commands that would start a transmission, refused while an update is
+/// being installed. An incoming call is not refused: the core's shutdown
+/// ends any link cleanly (audit M1).
+pub(super) fn transmits(cmd: &AppCommand) -> bool {
+    matches!(
+        cmd,
+        AppCommand::Call { .. }
+            | AppCommand::Ping { .. }
+            | AppCommand::SendCq
+            | AppCommand::SendBeaconNow
+            | AppCommand::SendBroadcastMessage { .. }
+            | AppCommand::SendNow
+            | AppCommand::Tune { on: true }
+            | AppCommand::TuneToEntry { .. }
+            | AppCommand::TuneSuggested { .. }
+            | AppCommand::TestRig { .. }
+    )
+}
+
 impl App {
+    /// [`Self::update_blocker`], and when idle, hold: nothing new transmits
+    /// until released. `on: false` always releases and answers `None`.
+    pub(super) fn hold_for_update(&mut self, on: bool) -> Option<&'static str> {
+        if !on {
+            self.update_hold = false;
+            return None;
+        }
+        let reason = self.update_blocker();
+        self.update_hold = reason.is_none();
+        reason
+    }
+
     /// Why an update may not be installed now, checked in this order; `None`
     /// when the station is idle enough.
     pub(super) fn update_blocker(&self) -> Option<&'static str> {

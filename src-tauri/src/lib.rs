@@ -261,14 +261,23 @@ fn desktop_prefs_save(
 
 // ---- updates (updates.rs, U1)
 
-/// Why the core says an update must wait, as an i18n key; `None`: idle.
-async fn update_blocker(app: &tauri::AppHandle) -> Result<Option<String>, String> {
+/// Why the core says an update must wait, as an i18n key; `None`: idle, and
+/// then nothing new transmits until [`release_update_hold`] or the installer
+/// stops the core, so no call starts between the check and the install (L30).
+async fn hold_for_update(app: &tauri::AppHandle) -> Result<Option<String>, String> {
     let core = app.try_state::<Shell>().ok_or("the station is still starting")?.core().map_err(|e| e.to_string())?;
-    match core.call(AppCommand::UpdateBlocker).await {
+    match core.call(AppCommand::HoldForUpdate { on: true }).await {
         Ok(CommandOk::UpdateBlocker { reason }) => Ok(reason),
         Ok(other) => Err(format!("unexpected answer: {other:?}")),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// The installer did not take over: the station may transmit again. Nothing
+/// to do when the core has already stopped.
+async fn release_update_hold(app: &tauri::AppHandle) {
+    let Some(core) = app.try_state::<Shell>().and_then(|s| s.core().ok()) else { return };
+    let _ = core.call(AppCommand::HoldForUpdate { on: false }).await;
 }
 
 #[tauri::command]
@@ -302,12 +311,18 @@ async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
     if !app.state::<updates::Updates>().has_ready() {
         return Err("updates.nothingToInstall".into());
     }
-    if let Some(key) = update_blocker(&app).await? {
+    if let Some(key) = hold_for_update(&app).await? {
         return Err(key);
     }
     // Off the runtime's threads: stopping the core first waits for it.
     let app2 = app.clone();
-    tauri::async_runtime::spawn_blocking(move || updates::install(&app2, true)).await.map_err(|e| e.to_string())?
+    let result =
+        tauri::async_runtime::spawn_blocking(move || updates::install(&app2, true)).await.map_err(|e| e.to_string());
+    let result = result.and_then(|r| r);
+    if result.is_err() {
+        release_update_hold(&app).await;
+    }
+    result
 }
 
 /// At quit, a downloaded update is installed if the station is idle; if not,
@@ -318,7 +333,7 @@ fn install_at_quit(app: &tauri::AppHandle) -> bool {
         return false;
     }
     let blocker =
-        tauri::async_runtime::block_on(async { tokio::time::timeout(SHUTDOWN_WITHIN, update_blocker(app)).await });
+        tauri::async_runtime::block_on(async { tokio::time::timeout(SHUTDOWN_WITHIN, hold_for_update(app)).await });
     match blocker {
         Ok(Ok(None)) => match updates::install(app, false) {
             Ok(()) => true,

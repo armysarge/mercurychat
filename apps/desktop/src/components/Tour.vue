@@ -11,6 +11,7 @@ import { chat, modemState, session } from "../store";
 import { stripOpen } from "../stripState";
 import { bodyKey, linkCutsTour, nextIndex, placeCard, spotlight, titleKey, tourSteps, type Rect, type TourStep, type TourView } from "../tour";
 import { tour } from "../tourState";
+import { askBeforeCall } from "../chatPrefs";
 
 const props = defineProps<{ go: (view: TourView) => Promise<void> }>();
 const emit = defineEmits<{ begin: []; end: [restore: boolean] }>();
@@ -263,7 +264,7 @@ const cardStyle = computed(() => (cardPos.value && revealed.value ? { left: `${c
       >
         <p class="tour-count small muted">{{ t("tour.count", { n: index + 1, total: steps.length }) }}</p>
         <h2 id="tour-title">{{ t(titleKey(step.id)) }}</h2>
-        <p id="tour-body">{{ t(bodyKey(step.id)) }}</p>
+        <p id="tour-body">{{ t(bodyKey(step.id, askBeforeCall)) }}</p>
         <div class="tour-buttons">
           <button type="button" class="quiet tour-skip" @click="finish(true)">{{ t("tour.skip") }}</button>
           <span class="grow"></span>

@@ -90,3 +90,15 @@ test("keys move through the steps and end it", () => {
   assert.equal(nextIndex(1, "Escape", 3), "end");
   assert.equal(nextIndex(1, "a", 3), null);
 });
+
+test("with asking off, the Heard and Call steps do not say Call asks first", () => {
+  assert.equal(bodyKey("heard"), "tour.step.heard.body");
+  assert.equal(bodyKey("call", true), "tour.step.call.body");
+  assert.equal(bodyKey("heard", false), "tour.step.heard.bodyNoAsk");
+  assert.equal(bodyKey("call", false), "tour.step.call.bodyNoAsk");
+  assert.equal(bodyKey("compose", false), "tour.step.compose.body", "other steps have one wording");
+  for (const l of ["en", "es", "fr", "pt-BR"]) {
+    const j = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${l}.json`, import.meta.url), "utf8"));
+    for (const id of ["heard", "call"]) assert.equal(typeof j.tour.step[id].bodyNoAsk, "string", `${l} ${id}`);
+  }
+});

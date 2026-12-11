@@ -11,7 +11,7 @@
 //   Z  nothing overflows sideways, the station panel stays one row, and the
 //      header's items (the window controls too) neither overlap nor leave the window
 // Usage: node lab/windows/m5-a11y-check.mjs <mercurychat.exe> <empty data dir> <png out dir> [port]
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { headerFits, lowContrast, panelOneRow, tabWalk, unnamed } from "./a11y.mjs";
 import { fakeBundle } from "./fakebundle.mjs";
 import { firstUse, kill, launch, sleep, until } from "./cdp.mjs";
@@ -28,7 +28,13 @@ const ZOOMS = [
   ["zoom150", Math.round(1366 / 1.5), Math.round(768 / 1.5)],
   ["zoom200", Math.round(1366 / 2), Math.round(768 / 2)],
 ];
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "updates", "appearance", "about"];
+// Every Settings tab, read from Settings.vue so a new tab is never missed.
+const TABS = (() => {
+  const src = readFileSync(new URL("../../apps/desktop/src/views/Settings.vue", import.meta.url), "utf8");
+  const m = src.match(/const TABS = \[([^\]]*)\]/);
+  if (!m) throw new Error("Settings.vue: TABS not found");
+  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+})();
 const rail = (name) => `[...document.querySelectorAll('.rail button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)})`;
 
 const results = [];

@@ -15,6 +15,8 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
@@ -401,6 +403,10 @@ pub struct Session<'a> {
     pending_user: VecDeque<SessionCommand>,
     /// `EndFiles` was handled: `FilesEnded` goes once the queue is written.
     files_ended_owed: bool,
+    /// Set when ABORT goes to the modem: nothing more is written to the
+    /// data port, even mid-batch, so no queued chat or file bytes follow
+    /// it (audit M12). See [`Session::halt_flag`].
+    halted: Arc<AtomicBool>,
     out_file: Option<OutFile>,
     queued_files: VecDeque<(ObjectId, Prepared)>,
     in_file: Option<InFile>,
@@ -448,6 +454,7 @@ impl<'a> Session<'a> {
             out_file: None,
             queued_files: VecDeque::new(),
             files_ended_owed: false,
+            halted: Arc::new(AtomicBool::new(false)),
             in_file: None,
             cancelled_after_end: VecDeque::new(),
             peer_max_file: 0,
@@ -499,6 +506,11 @@ impl<'a> Session<'a> {
         self.cfg.chunk.min(self.peer_max_chunk.max(1)).min(mch_protocol::MAX_CHUNK_DATA as u32)
     }
 
+    /// Set it and the session writes nothing more to the data port (M12).
+    pub fn halt_flag(&self) -> Arc<AtomicBool> {
+        self.halted.clone()
+    }
+
     /// Run until the link ends. The data stream stays owned by the caller.
     pub async fn run<S>(
         mut self,
@@ -521,8 +533,23 @@ impl<'a> Session<'a> {
         }
         if let Some(inf) = self.in_file.take() {
             drop(inf.file);
-            let _ = tokio::fs::remove_file(&inf.wire).await;
-            let _ = tokio::fs::remove_file(&inf.out).await;
+            let check = self.verify.take().filter(|(id, _)| inf.verifying && *id == inf.id).map(|(_, rx)| rx);
+            let (wire, out) = (inf.wire.clone(), inf.out.clone());
+            match check {
+                // The check still writes `out` on its own thread: remove the
+                // files once it has stopped, or it leaves a stray `.part` (L3).
+                Some(rx) => {
+                    tokio::spawn(async move {
+                        let _ = rx.await;
+                        let _ = tokio::fs::remove_file(&wire).await;
+                        let _ = tokio::fs::remove_file(&out).await;
+                    });
+                }
+                None => {
+                    let _ = tokio::fs::remove_file(&wire).await;
+                    let _ = tokio::fs::remove_file(&out).await;
+                }
+            }
             let _ =
                 self.store.transfer_set_state(Direction::In, &inf.id.0, TransferState::Interrupted, inf.received, None);
         }
@@ -711,6 +738,9 @@ impl<'a> Session<'a> {
     }
 
     async fn write_frame<S: AsyncWrite + Unpin>(&mut self, data: &mut S, f: &Frame) -> Result<(), SessionEnd> {
+        if self.halted.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let bytes = encode(f).map_err(proto_err)?;
         data.write_all(&bytes).await.map_err(|_| SessionEnd::DataLost)?;
         self.written_since_report += bytes.len() as u64;
@@ -719,6 +749,9 @@ impl<'a> Session<'a> {
     }
 
     async fn flush<S: AsyncWrite + Unpin>(&mut self, data: &mut S) -> Result<(), SessionEnd> {
+        if self.halted.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         self.flush_proto(data).await?;
         if !self.ready() {
             return Ok(());
@@ -1452,5 +1485,71 @@ fn verify_file(wire: &Path, out: &Path, encoding: Option<Encoding>, size: u64, s
 impl From<ProtocolError> for SessionEnd {
     fn from(e: ProtocolError) -> Self {
         SessionEnd::Protocol(e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::AsyncReadExt;
+
+    fn cfg(dir: &Path) -> SessionConfig {
+        SessionConfig {
+            local_call: "ZS6ABC".into(),
+            peer_call: "SIM1".into(),
+            generation: 1,
+            files_dir: dir.join("files"),
+            tmp_dir: dir.join("tmp"),
+            max_file: 1 << 20,
+            chunk: 1024,
+            auto_accept_files: false,
+            offer_timeout: Duration::from_secs(120),
+            free_space: crate::station::FreeSpace::fixed(1 << 30),
+            hello_timeout: Duration::from_secs(30),
+            nominal_bps: 115.0,
+            proto_minor: mch_protocol::MINOR,
+            capabilities: default_capabilities(),
+            outgoing: true,
+            ping: false,
+            link: LinkState::Plain,
+            link_line_wait: LINK_LINE_WAIT,
+        }
+    }
+
+    /// Bytes the session writes to the data port within `wait`, with the
+    /// halt flag set first or not, and a chat message asked for.
+    async fn written(halt: bool, wait: Duration) -> usize {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+        let session = Session::new(cfg(dir.path()), &mut store, ev_tx);
+        session.halt_flag().store(halt, Ordering::SeqCst);
+        let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (_sig_tx, mut sig_rx) = mpsc::channel(8);
+        cmd_tx.send(SessionCommand::SendChat { id: ObjectId([7; 16]), text: "hi".into() }).await.unwrap();
+        let reader = async {
+            let mut buf = vec![0u8; 4096];
+            let mut n = 0;
+            let end = tokio::time::Instant::now() + wait;
+            while let Ok(Ok(k)) = tokio::time::timeout_at(end, theirs.read(&mut buf)).await {
+                if k == 0 {
+                    break;
+                }
+                n += k;
+            }
+            n
+        };
+        tokio::select! {
+            n = reader => n,
+            _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
+        }
+    }
+
+    /// Audit M12: once ABORT goes to the modem, nothing more is written.
+    #[tokio::test]
+    async fn a_halted_session_writes_nothing_to_the_data_port() {
+        assert!(written(false, Duration::from_millis(500)).await > 0, "HELLO goes out when not halted");
+        assert_eq!(written(true, Duration::from_millis(500)).await, 0);
     }
 }

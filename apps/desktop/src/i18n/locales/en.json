@@ -1832,11 +1832,13 @@
       },
       "heard": {
         "title": "Stations heard",
-        "body": "Stations heard on the air. Pick one to open its chat: nothing is sent until you press Call, and Call asks first."
+        "body": "Stations heard on the air. Pick one to open its chat: nothing is sent until you press Call, and Call asks first.",
+        "bodyNoAsk": "Stations heard on the air. Pick one to open its chat: nothing is sent until you press Call."
       },
       "call": {
         "title": "Call and Disconnect",
-        "body": "Call starts a link with this station. It asks first, because it transmits. Disconnect ends the link."
+        "body": "Call starts a link with this station. It asks first, because it transmits. Disconnect ends the link.",
+        "bodyNoAsk": "Call starts a link with this station, and transmits at once. Disconnect ends the link."
       },
       "compose": {
         "title": "Sending messages",
@@ -1981,6 +1983,7 @@
       "beaconSoon": "Not now: a beacon is due within 5 minutes."
     },
     "nothingToInstall": "There is nothing to install yet.",
+    "installing": "Not now: an update is being installed.",
     "installFailed": "Could not install the update: {reason}",
     "coreStopped": "The installer did not start, and radio control was already stopped for it. Restart MercuryChat to get it back. ({reason})"
   }

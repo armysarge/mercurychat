@@ -1833,11 +1833,13 @@
       },
       "heard": {
         "title": "Stations entendues",
-        "body": "Les stations entendues sur l'air. Choisissez-en une pour ouvrir sa discussion : rien n'est envoyé avant que vous appuyiez sur Appeler, qui demande d'abord."
+        "body": "Les stations entendues sur l'air. Choisissez-en une pour ouvrir sa discussion : rien n'est envoyé avant que vous appuyiez sur Appeler, qui demande d'abord.",
+        "bodyNoAsk": "Les stations entendues sur l'air. Choisissez-en une pour ouvrir sa discussion : rien n'est envoyé avant que vous appuyiez sur Appeler."
       },
       "call": {
         "title": "Appeler et Déconnecter",
-        "body": "Appeler ouvre une liaison avec cette station. Il demande d'abord, car il émet. Déconnecter met fin à la liaison."
+        "body": "Appeler ouvre une liaison avec cette station. Il demande d'abord, car il émet. Déconnecter met fin à la liaison.",
+        "bodyNoAsk": "Appeler ouvre une liaison avec cette station et émet aussitôt. Déconnecter met fin à la liaison."
       },
       "compose": {
         "title": "Envoyer des messages",
@@ -1982,6 +1984,7 @@
       "beaconSoon": "Pas maintenant : une balise est prévue dans moins de 5 minutes."
     },
     "nothingToInstall": "Il n'y a encore rien à installer.",
+    "installing": "Pas maintenant : une mise à jour est en cours d'installation.",
     "installFailed": "Impossible d'installer la mise à jour : {reason}",
     "coreStopped": "Le programme d'installation n'a pas démarré, et le contrôle de la radio était déjà arrêté pour lui. Redémarrez MercuryChat pour le retrouver. ({reason})"
   }

@@ -34,6 +34,8 @@ import StationMenu from "./components/StationMenu.vue";
 import { countdown } from "./components/countdown";
 import SendFileDialog from "./components/SendFileDialog.vue";
 import CallConfirm from "./components/CallConfirm.vue";
+import { linkStarted } from "./callConfirm";
+import { answerCall, callAsk } from "./callConfirmState";
 import UpdateNotice from "./components/UpdateNotice.vue";
 import Sidebar from "./components/Sidebar.vue";
 import StationStrip from "./components/StationStrip.vue";
@@ -98,6 +100,8 @@ const viaOperate = ref(true);
 const atHome = computed(() => app.page === "operate" && viaOperate.value && !chat.open && !linkedPeer.value);
 // Closing a conversation lands on the station home too.
 watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value = true; });
+// A link that starts while "Call?" is open answers it Cancel.
+watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
 /** The rail as shown: Diagnostics only in development builds and pre-releases (owner, 1 Dec). */
 const railItems = computed(() => RAIL.filter((r) => r.id !== "diagnostics" || showDiagnostics(info.value)));
 /** The rail item for where the operator is. */

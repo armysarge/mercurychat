@@ -730,6 +730,7 @@ impl Station {
         let data = &mut att.data;
         let client = &att.client;
         let session = Session::new(scfg, &mut self.store, events);
+        let halt = session.halt_flag();
 
         // Forward control events into modem signals while the session runs.
         let pump = async {
@@ -754,6 +755,10 @@ impl Station {
                     _ = poll.tick() => { let _ = client.query("BUFFER").await; }
                     r = reqs.recv() => match r {
                         Some(StationRequest::Command(c, reply)) => {
+                            if matches!(c, Command::Abort) {
+                                // Ahead of ABORT, so nothing queued follows it (M12).
+                                halt.store(true, std::sync::atomic::Ordering::SeqCst);
+                            }
                             transcript.push(TranscriptLine { t_ms: started.elapsed().as_millis(), generation, line: format!("> {}", c.wire().trim_end()) });
                             let res = client.command(&c).await;
                             // A hang-up this client cannot get through (this or an
