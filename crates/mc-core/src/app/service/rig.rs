@@ -1277,7 +1277,8 @@ impl App {
         }
         self.sync_tx_level(now);
         self.sync_tune(now);
-        if self.rig.ptt_deferred && self.activity() == Activity::Idle && !self.rig.tune.active {
+        let ptt_retry = self.ptt_retry_at().is_some_and(|at| now >= at);
+        if ptt_retry || (self.rig.ptt_deferred && self.activity() == Activity::Idle && !self.rig.tune.active) {
             self.push_mercury_ptt();
         }
         self.emit_tune();
@@ -1308,7 +1309,29 @@ impl App {
         let held_tx = self.rig.held_tx.as_ref().map(|(_, until)| *until);
         let tx = self.rig.tx_wait.as_ref().map(|w| w.2);
         let tune = self.rig.tune.until.as_ref().filter(|_| !self.rig.tune.off_sent).map(|u| u.0);
-        [event, held, held_tx, tx, tune, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
+        let ptt = self.ptt_retry_at();
+        [event, held, held_tx, tx, tune, ptt, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
+    }
+
+    /// When Mercury's PTT setting, sent and not yet echoed in its radio_list,
+    /// is due again: the second try, or the note that it gave up. Mercury
+    /// does not answer a change it refused, so this does not wait for a
+    /// radio_list that may never come (audit L5). `None` once it matches or
+    /// has been given up on.
+    fn ptt_retry_at(&self) -> Option<Instant> {
+        let (want, at) = self.rig.ptt_sent.as_ref()?;
+        self.rig.tele_tx.as_ref()?; // no telemetry link: nothing to send it on
+                                    // Deferred while busy: the idle station sends it (`sync_rig`).
+        if self.rig.ptt_tries == 0 || self.rig.ptt_tries > PTT_TRIES || self.rig.ptt_deferred {
+            return None;
+        }
+        if mercury_ptt_for(&self.rig.cfg, self.rig.listen()).as_ref() != Some(want) {
+            return None; // the settings changed: the next push starts afresh
+        }
+        if self.rig.radio_list.as_ref().is_some_and(|rl| ptt_echo_matches(rl, want)) {
+            return None;
+        }
+        Some(*at + PTT_RESEND_GAP)
     }
 
     /// The settings the rig link runs on, when they are not the stored ones
@@ -1547,6 +1570,9 @@ impl App {
             self.rig.ptt_tries += 1;
             let line = self.discovery.note("rig", "set Mercury's PTT to match the rig settings");
             self.emit(line);
+        } else if self.rig.ptt_tries > 0 {
+            // The queue is full: not a try. The retry timer waits another gap.
+            self.rig.ptt_sent = Some((want, now));
         }
     }
 

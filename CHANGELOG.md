@@ -35,6 +35,7 @@
   - The built-in port suggestion no longer needs MercuryChat's own rigctld port to be free.
   - Your station's private key is wiped from memory once MercuryChat has used it.
   - A link that ends while a received file is being checked no longer leaves a stray temporary file behind.
+  - If Mercury doesn't take the PTT setting, the second try goes 10 seconds later, then the activity log says it gave up. Before, both waited for Mercury to reconnect.
   - The window: the map says "Choose a day" when the date is cleared; search results go on a station switch; the frequency test refuses an empty box; leaving Rig settings stops a PTT test; Escape no longer hides a file send's failure; the open row in Heard Stations keeps its border when the station is heard again; a missed PTT off no longer mutes app sounds after a reconnect; the spectrum's on/off can no longer drift. The "Call?" question closes when a link starts, for example when another station calls you. The tour no longer says Call asks first when asking is off.
 
 ## Unreleased: updates
