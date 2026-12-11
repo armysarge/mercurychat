@@ -16,9 +16,12 @@ import SessionPanel from "../components/SessionPanel.vue";
 import StationHome from "../components/StationHome.vue";
 import Transcript from "../components/Transcript.vue";
 import WaitNotice from "../components/WaitNotice.vue";
+import { fileOnLink } from "../transfers";
 import {
-  abort, app, cancelCall, canAbort, canCall, chat, disconnect, inSession, linkPeer, modemState, placeCall, session, txWait,
+  abort, app, cancelCall, canAbort, canCall, chat, disconnect, files, inSession, linkPeer, modemState, placeCall, session, txWait,
 } from "../store";
+/** A file is on its way with this link's peer: Disconnect cancels it. */
+const fileMoving = computed(() => inSession.value && !!session.value && fileOnLink(files.t, session.value.peer));
 
 const { t } = useI18n();
 /** Wide windows dock the QSO record panel; narrower ones open it as a drawer. */
@@ -83,7 +86,12 @@ const subtitle = computed(() => {
         <div class="actions row">
           <button v-if="modemState === 'calling'" class="quiet" @click="cancelCall">{{ t("operate.cancel") }}</button>
           <button v-else-if="!inSession" class="primary" :disabled="!canCall || !chat.open" @click="placeCall">{{ t("operate.call") }}</button>
-          <button class="disconnect" :disabled="!inSession" @click="disconnect">{{ t("operate.disconnect") }}</button>
+          <button
+            class="disconnect"
+            :disabled="!inSession"
+            :aria-describedby="fileMoving ? 'disconnect-cancels' : undefined"
+            @click="disconnect"
+          >{{ t("operate.disconnect") }}</button>
           <!-- Abort (owner, 24 Nov: hide it): only while a disconnect is still draining, the way out of a stuck close. -->
           <button v-if="modemState === 'draining'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
           <button class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
@@ -96,6 +104,7 @@ const subtitle = computed(() => {
           >…</button>
         </div>
       </div>
+      <p v-if="fileMoving && modemState !== 'draining'" id="disconnect-cancels" class="muted small disconnect-note">{{ t("operate.disconnectCancelsFile") }}</p>
       <!-- With or without a conversation open: the link is what matters. -->
       <IdNotice v-if="inSession" />
       <ol v-if="progress" class="progress small" :aria-label="t('operate.progressAria')">

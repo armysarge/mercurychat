@@ -212,6 +212,11 @@ pub enum SessionCommand {
     Peer(PeerMsg),
     /// The operator chose to send on this link though it is in the clear.
     SendUnencrypted,
+    /// The link is about to be disconnected: every file on it, either way,
+    /// is cancelled the usual way, so neither side is left with part of one
+    /// (audit L2). [`SessionEvent::FilesEnded`] answers once the cancels
+    /// have been written.
+    EndFiles,
 }
 
 /// Inputs from the control plane.
@@ -258,6 +263,9 @@ pub enum SessionEvent {
         wire_size: u64,
         encoding: Option<Encoding>,
     },
+    /// The answer to [`SessionCommand::EndFiles`]: no file is moving and
+    /// any cancel has been written to the modem.
+    FilesEnded,
     /// Cancelled by the operator here (`by_peer` false) or by the peer.
     FileCancelled {
         id: ObjectId,
@@ -391,6 +399,8 @@ pub struct Session<'a> {
     /// Frames waiting for a link their content may go on.
     held: VecDeque<Frame>,
     pending_user: VecDeque<SessionCommand>,
+    /// `EndFiles` was handled: `FilesEnded` goes once the queue is written.
+    files_ended_owed: bool,
     out_file: Option<OutFile>,
     queued_files: VecDeque<(ObjectId, Prepared)>,
     in_file: Option<InFile>,
@@ -437,6 +447,7 @@ impl<'a> Session<'a> {
             pending_user: VecDeque::new(),
             out_file: None,
             queued_files: VecDeque::new(),
+            files_ended_owed: false,
             in_file: None,
             cancelled_after_end: VecDeque::new(),
             peer_max_file: 0,
@@ -560,6 +571,9 @@ impl<'a> Session<'a> {
             if let Err(e) = self.flush(data).await {
                 return e;
             }
+            if std::mem::take(&mut self.files_ended_owed) {
+                self.emit(SessionEvent::FilesEnded);
+            }
 
             // 2. Wait for input.
             let ready = self.ready();
@@ -642,6 +656,8 @@ impl<'a> Session<'a> {
                     }
                 },
                 c = cmds.recv(), if cmds_open => match c {
+                    // Before the HELLO exchange no file can be on the link.
+                    Some(SessionCommand::EndFiles) if !self.ready() => self.emit(SessionEvent::FilesEnded),
                     Some(c) => if self.ready() { self.on_command(c).await } else { self.pending_user.push_back(c) },
                     None => { cmds_open = false; }
                 },
@@ -847,6 +863,15 @@ impl<'a> Session<'a> {
                     }
                     self.cancel_in_file(id, false).await;
                 }
+            }
+            SessionCommand::EndFiles => {
+                let mut ids: Vec<ObjectId> = self.queued_files.iter().map(|(id, _)| *id).collect();
+                ids.extend(self.out_file.as_ref().map(|f| f.id));
+                ids.extend(self.in_file.as_ref().map(|f| f.id));
+                for id in ids {
+                    Box::pin(self.on_command(SessionCommand::CancelFile { id })).await;
+                }
+                self.files_ended_owed = true;
             }
             SessionCommand::SendUnencrypted => {
                 if self.link == LinkState::HeldClear {

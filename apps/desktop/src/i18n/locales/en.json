@@ -153,6 +153,7 @@
     "call": "Call",
     "cancel": "Cancel",
     "disconnect": "Disconnect",
+    "disconnectCancelsFile": "A file is on its way: Disconnect cancels it.",
     "abort": "Abort (delivery uncertain)",
     "session": "Session",
     "progressAria": "Connection progress",

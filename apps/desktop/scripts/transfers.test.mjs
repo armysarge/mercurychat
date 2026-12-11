@@ -2,7 +2,7 @@
 // Run from the repo root: node --test apps/desktop/scripts/transfers.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { airtime, applyTransfer, emptyTransfers, fileKind, isFinal, loadTransfers, receivedFiles, shownName } from "../src/transfers.ts";
+import { airtime, applyTransfer, emptyTransfers, fileKind, fileOnLink, isFinal, loadTransfers, receivedFiles, shownName } from "../src/transfers.ts";
 
 const v = (id, over = {}) => ({
   id,
@@ -119,3 +119,15 @@ test("file_kind_by_extension", () => {
   assert.equal(fileKind("README"), "other");
   assert.equal(fileKind(".hidden"), "other");
 });
+
+test("a_file_on_the_link_is_one_not_yet_ended_with_that_peer", () => {
+  const s = emptyTransfers();
+  applyTransfer(s, v("done", { state: "complete" }));
+  applyTransfer(s, v("other", { peer: "ZS1XYZ", state: "sending" }));
+  assert.equal(fileOnLink(s, "SIM1"), false);
+  applyTransfer(s, v("in", { direction: "in", state: "receiving" }));
+  assert.equal(fileOnLink(s, "SIM1"), true);
+  applyTransfer(s, v("in", { direction: "in", state: "cancelled" }));
+  assert.equal(fileOnLink(s, "SIM1"), false);
+});
+

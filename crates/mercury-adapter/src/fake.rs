@@ -97,6 +97,9 @@ struct Shared {
     /// bytes a second, with `BUFFER` reporting what remains.
     drain: [Option<f64>; 2],
     txq: [Vec<u8>; 2],
+    /// Like Mercury (1.9.28, `ARQ_TD_DRAINING`): a DISCONNECT from station
+    /// `i` sends what it still holds first, then ends the link.
+    disconnect_after_drain: [bool; 2],
     /// Bytes delivered to the far data socket, per direction (0: A->B, 1: B->A).
     delivered: [u64; 2],
     log: Vec<String>,
@@ -668,16 +671,16 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             send_line(&s, i, "OK");
             if words[0] == "ABORT" {
                 s.held.clear();
+                s.txq[i].clear();
+                s.disconnect_after_drain[i] = false;
             }
             if words[0] == "DISCONNECT" && s.hold_disconnect {
                 // Fault injection: the link stays up until `drop_link`.
-            } else if s.session.take().is_some() {
-                for k in 0..2 {
-                    send_line(&s, k, "DISCONNECTED");
-                }
-                // Like Mercury: the teardown frame is keyed after DISCONNECTED.
-                send_line(&s, i, "PTT ON");
-                send_line(&s, i, "PTT OFF");
+            } else if words[0] == "DISCONNECT" && s.session.is_some() && !s.txq[i].is_empty() {
+                // What is still queued goes out first (drain_queue ends it).
+                s.disconnect_after_drain[i] = true;
+            } else if s.session.is_some() {
+                end_session(&mut s, i);
             } else {
                 send_line(&s, i, "DISCONNECTED");
             }
@@ -791,7 +794,24 @@ async fn drain_queue(shared: Arc<Mutex<Shared>>, i: usize) {
         let bytes: Vec<u8> = s.txq[i].drain(..n).collect();
         deliver(&mut s, i, bytes);
         send_line(&s, i, &format!("BUFFER {}", s.txq[i].len()));
+        if s.txq[i].is_empty() && std::mem::take(&mut s.disconnect_after_drain[i]) {
+            end_session(&mut s, i);
+        }
     }
+}
+
+/// Station `i` ended the link: both hear DISCONNECTED.
+fn end_session(s: &mut Shared, i: usize) {
+    if s.session.take().is_none() {
+        return;
+    }
+    s.disconnect_after_drain = [false; 2];
+    for k in 0..2 {
+        send_line(s, k, "DISCONNECTED");
+    }
+    // Like Mercury: the teardown frame is keyed after DISCONNECTED.
+    send_line(s, i, "PTT ON");
+    send_line(s, i, "PTT OFF");
 }
 
 /// One CQ on the air: PENDING, PTT window, delivery to the other side.

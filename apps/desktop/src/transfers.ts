@@ -20,6 +20,15 @@ export function isFinal(s: TransferState): boolean {
   return FINAL.includes(s);
 }
 
+/** Whether a file is on its way, either way, with `peer` on this link: a
+ *  Disconnect now cancels it (audit L2). An offer counts: it ends too. */
+export function fileOnLink(t: Transfers, peer: string): boolean {
+  return t.order.some((id) => {
+    const v = t.byId[id];
+    return v.peer === peer && !isFinal(v.state);
+  });
+}
+
 /** Replace the store with the core's list (newest first, as `Transfers` answers). */
 export function loadTransfers(t: Transfers, newestFirst: TransferView[]): void {
   t.byId = {};
