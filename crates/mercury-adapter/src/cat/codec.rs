@@ -61,7 +61,8 @@ pub fn encode_freq(coding: FreqCoding, hz: u64, step_hz: u64, digits: usize) -> 
     if step_hz == 0 || digits == 0 || digits > 20 {
         return err("a frequency needs a step and 1 to 20 digits");
     }
-    let n = hz / step_hz;
+    // To the nearest step, not always down (audit L24).
+    let n = hz.saturating_add(step_hz / 2) / step_hz;
     match coding {
         FreqCoding::Text => {
             let s = format!("{n:0digits$}");
@@ -143,6 +144,12 @@ pub fn bytes_to_hex(b: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frequency_goes_to_the_nearest_step() {
+        assert_eq!(encode_freq(FreqCoding::Text, 14_105_006, 10, 9).unwrap(), "001410501");
+        assert_eq!(encode_freq(FreqCoding::Text, 14_105_004, 10, 9).unwrap(), "001410500");
+    }
 
     #[test]
     fn civ_bcd_puts_the_least_significant_byte_first() {

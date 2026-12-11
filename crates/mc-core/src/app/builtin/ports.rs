@@ -41,7 +41,7 @@ fn check(p: &BuiltInPorts, with_rigctld: bool) -> Result<(), PortTaken> {
                 rigctld: p.rigctld.checked_add(n)?,
             })
         })
-        .find(|s| s.control < u16::MAX && s.all().into_iter().all(|(_, port)| free(port)))
+        .find(|s| s.control < u16::MAX && s.all().into_iter().filter(|(n, _)| mine(n)).all(|(_, port)| free(port)))
         .unwrap_or(*p);
     Err(PortTaken { port, suggestion })
 }

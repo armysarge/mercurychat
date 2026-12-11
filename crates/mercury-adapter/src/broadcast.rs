@@ -16,6 +16,8 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
 
 const CHANNEL_DEPTH: usize = 64;
+/// The longest a broadcast write may wait for Mercury to take it.
+const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 type Write = (Vec<u8>, oneshot::Sender<io::Result<()>>);
 
@@ -107,9 +109,16 @@ impl BroadcastPort {
         if self.is_closed() {
             return Err(closed());
         }
-        let (reply, outcome) = oneshot::channel();
-        self.writer.send((kiss::encode(CMD_DATA_STD, payload), reply)).await.map_err(|_| closed())?;
-        outcome.await.map_err(|_| closed())?
+        // Mercury not reading its broadcast port must not hold the caller
+        // for ever (audit L23).
+        let write = async {
+            let (reply, outcome) = oneshot::channel();
+            self.writer.send((kiss::encode(CMD_DATA_STD, payload), reply)).await.map_err(|_| closed())?;
+            outcome.await.map_err(|_| closed())?
+        };
+        tokio::time::timeout(SEND_TIMEOUT, write)
+            .await
+            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Mercury did not take the broadcast in time"))?
     }
 
     pub fn is_closed(&self) -> bool {

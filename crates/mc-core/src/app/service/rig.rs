@@ -102,6 +102,9 @@ pub fn to_dial(shown: u64, offset_hz: i32) -> Result<u64, AppError> {
     if dial < 1 {
         return Err(invalid("frequency", "With the frequency offset, that is below 0 Hz on the radio's dial"));
     }
+    if dial as u64 > MAX_FREQ_HZ {
+        return Err(invalid("frequency", "With the frequency offset, that is above 60 MHz on the radio's dial"));
+    }
     Ok(dial as u64)
 }
 
@@ -1665,6 +1668,13 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dial_stays_inside_the_radio_range_after_the_offset() {
+        assert_eq!(to_dial(14_105_000, -1_000).unwrap(), 14_106_000);
+        assert!(to_dial(MAX_FREQ_HZ, -1).is_err(), "above 60 MHz on the dial");
+        assert!(to_dial(1_000, 2_000).is_err(), "below 0 Hz on the dial");
+    }
 
     #[tokio::test]
     async fn tx_limit_events_reach_the_rig_channel() {

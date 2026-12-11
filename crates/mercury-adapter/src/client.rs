@@ -147,7 +147,7 @@ impl MercuryClient {
             tokio::spawn(async move {
                 let mut parser = LineParser::new();
                 let mut buf = vec![0u8; 2048];
-                loop {
+                'read: loop {
                     let n = match rh.read(&mut buf).await {
                         Ok(0) | Err(_) => break,
                         Ok(n) => n,
@@ -176,8 +176,9 @@ impl MercuryClient {
                                 continue;
                             }
                         }
+                        // Nobody listens any more: the client is closed all the same (audit L25).
                         if tx.send(AdapterEvent::Control(ev)).await.is_err() {
-                            return;
+                            break 'read;
                         }
                     }
                 }
