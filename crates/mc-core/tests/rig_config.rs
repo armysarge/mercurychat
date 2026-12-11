@@ -378,3 +378,21 @@ fn ports_with_control_characters_are_rejected() {
     ok.cat.serial_port = "COM3".into();
     assert!(ok.validate().is_empty());
 }
+
+/// Audit L8: a stored value that cannot be read shows as the defaults, and
+/// the next save keeps a copy of it rather than losing it.
+#[test]
+fn an_unreadable_stored_config_is_kept_before_a_save() {
+    let mut store = Store::open_in_memory().unwrap();
+    let key = "profile.p1.rig.config";
+    store.set_setting(key, "{not json").unwrap();
+    assert_eq!(RigConfig::load(&store, "p1"), RigConfig::default());
+    RigConfig::default().save(&mut store, "p1").unwrap();
+    assert_eq!(store.setting(&format!("{key}.unreadable")).unwrap().as_deref(), Some("{not json"));
+    // A readable one is saved over as usual, with no copy.
+    store.set_setting("profile.p1.rig.levels", "[1,2").unwrap();
+    BandLevels::save(&mut store, "p1", "20m", BandLevels::default()).unwrap();
+    assert_eq!(store.setting("profile.p1.rig.levels.unreadable").unwrap().as_deref(), Some("[1,2"));
+    BandLevels::save(&mut store, "p1", "40m", BandLevels::default()).unwrap();
+    assert!(store.setting("profile.p2.rig.config.unreadable").unwrap().is_none());
+}

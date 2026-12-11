@@ -17,6 +17,20 @@
 - **The built-in Mercury starts when its settings file isn't UTF-8.** Mercury on Windows can save a sound card name in the Windows code page, which stopped every start with "cannot write mercury.ini". That file is now kept byte for byte.
 - **A double click on Save adds a macro once.**
 - **If the radio refuses the PTT off sent when its link comes back**, the activity log now says so and asks you to unkey it by hand. Before, the refusal was dropped.
+- **Smaller fixes from the audit:**
+  - A file name offered by another station can no longer hold line breaks or escape codes; a file of 0 bytes is refused with "the file is empty"; a transparent picture shrinks onto white, not black.
+  - An offer that reuses the id of one of your own sends is refused.
+  - A reaction you changed that never went out goes back to the one the other station has, instead of vanishing, when the link ends.
+  - The other station's SNR report goes into RST received as `-03` or `+08`, as digital logs write it, not "-3 dB".
+  - An empty message keeps its line in an exported conversation.
+  - A silent broadcast no longer cancels the send gap of the beacon before it.
+  - With the frequency offset, a frequency above 60 MHz on the radio's dial is refused. CAT frequencies go to the nearest step, not always down; a CAT file with a read step of 0 is refused.
+  - When two programs keyed the radio through the built-in CAT server, the radio stays keyed until both have left.
+  - A broadcast Mercury doesn't take within 10 seconds fails instead of waiting for ever. A disconnect or abort is never lost when Mercury's queue is full.
+  - Tune's stop is tried again if the modem was too busy to take it. Audio devices chosen during a link are applied once the station is idle.
+  - A managed rigctld waits for the built-in CAT engine to close the radio's port. Rig settings that can't be read are kept as a copy before the next save replaces them.
+  - The built-in port suggestion no longer needs MercuryChat's own rigctld port to be free.
+  - The window: the map says "Choose a day" when the date is cleared; search results go on a station switch; the frequency test refuses an empty box; leaving Rig settings stops a PTT test; Escape no longer hides a file send's failure; the open row in Heard Stations keeps its border when the station is heard again; a missed PTT off no longer mutes app sounds after a reconnect; the spectrum's on/off can no longer drift.
 
 ## Unreleased: updates
 

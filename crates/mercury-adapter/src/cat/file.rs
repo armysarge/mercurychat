@@ -290,6 +290,10 @@ fn build(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
     if radio.ptt_on.is_empty() != radio.ptt_off.is_empty() {
         return bad("ptt_on and ptt_off go together: a radio keyed by CAT must also unkey by CAT");
     }
+    // A step of 0 Hz would make every frequency it reads unreadable (audit L24).
+    if radio.read_step_hz == 0 {
+        return bad("read_step_hz must be at least 1");
+    }
     // A radio that cannot set a frequency is no radio: try one.
     radio.set_freq_bytes(14_074_000)?;
     Ok(radio)
@@ -496,6 +500,18 @@ PTTOn=FEF
 
     /// A radio the app could key but never unkey is refused (audit H2): with
     /// no PTT off, T 0 and the transmit limit could not end a transmission.
+    #[test]
+    fn a_read_step_of_zero_is_refused() {
+        let ours = builtin().into_iter().find(|r| r.name == "Icom IC-7300").unwrap().to_text();
+        let zero: String = ours
+            .lines()
+            .map(|l| if l.starts_with("read_step_hz") { "read_step_hz = 0\n".to_string() } else { format!("{l}\n") })
+            .collect();
+        assert!(zero.contains("read_step_hz = 0"), "{zero}");
+        let l = parse(&zero);
+        assert!(l.radios.is_empty() && l.skipped[0].1.contains("read_step_hz"), "{:?}", l.skipped);
+    }
+
     #[test]
     fn a_radio_that_keys_must_also_unkey() {
         let ours = builtin().into_iter().find(|r| r.name == "Icom IC-7300").unwrap().to_text();

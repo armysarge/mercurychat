@@ -208,6 +208,9 @@ export const mirror = new Mirror((v) => (app.view = v), {
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     discovery.onAir = null;
+    // A PTT OFF may have been among the missed events: unless the rig says
+    // it is keyed, the window no longer counts as transmitting (audit L28).
+    if (snapshot.value?.rig.ptt !== "on") onAirLog.ptt(false, Date.now());
     void reloadChat();
     void reloadDiscovery();
     void reloadLogbook();

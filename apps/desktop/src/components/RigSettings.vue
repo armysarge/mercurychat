@@ -214,10 +214,13 @@ async function saveAndTest() {
   while (rig.value?.daemon !== "running" && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
   await test();
 }
+/** This page keyed the radio for a test: leaving it unkeys it (audit L34). */
+let testKeyed = false;
 async function pttTest(on: boolean) {
   error.value = "";
   try {
     await call({ type: "tune", on });
+    testKeyed = on;
   } catch (e) {
     error.value = describeError(e);
   }
@@ -225,8 +228,13 @@ async function pttTest(on: boolean) {
 async function freqTest() {
   error.value = "";
   freqResult.value = "";
+  const hz = Math.round(Number(testHz.value));
+  if (!Number.isFinite(hz) || hz <= 0) {
+    error.value = t("rigSettings.freqTestHzInvalid");
+    return;
+  }
   try {
-    await call({ type: "rigSet", change: { type: "frequency", hz: Math.round(Number(testHz.value)) } });
+    await call({ type: "rigSet", change: { type: "frequency", hz } });
     await call({ type: "rigSet", change: { type: "mode", mode: config.value.dataMode, passbandHz: 0 } });
     setTimeout(() => {
       const f = rig.value?.frequency?.value;
@@ -266,6 +274,7 @@ watch(logOpen, (open) => {
 });
 onUnmounted(() => {
   if (logTimer) clearInterval(logTimer);
+  if (testKeyed && tuning.value) void call({ type: "tune", on: false }).catch(() => {});
 });
 async function copyLog() {
   try {

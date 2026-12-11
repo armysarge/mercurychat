@@ -1073,9 +1073,13 @@ impl<'a> Session<'a> {
 
     async fn on_offer(&mut self, f: &Frame) -> Result<(), SessionEnd> {
         let mut o = FileOffer::from_frame(f).map_err(proto_err)?;
-        // A transfer id we already hold (from any station) is refused, and its
-        // record is left alone: ids travel in the clear and could be reused.
-        if self.store.transfer(Direction::In, &f.id.0).ok().flatten().is_some() {
+        // A transfer id we already hold (from any station, either way) is
+        // refused, and its record is left alone: ids travel in the clear and
+        // could be reused, and one of our own sends must never be touched.
+        let held = [Direction::In, Direction::Out]
+            .into_iter()
+            .any(|dir| self.store.transfer(dir, &f.id.0).ok().flatten().is_some());
+        if held {
             self.send_reject(f.id, "duplicate");
             let _ = self.store.log_event("file", &format!("offer reuses transfer id {}", f.id));
             return Ok(());

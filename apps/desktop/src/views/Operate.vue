@@ -23,10 +23,11 @@ import {
 const { t } = useI18n();
 /** Wide windows dock the QSO record panel; narrower ones open it as a drawer. */
 const WIDE = "(min-width: 1440px)";
-const wide = ref(window.matchMedia(WIDE).matches);
+const wideQuery = window.matchMedia(WIDE);
+const wide = ref(wideQuery.matches);
 const onWide = (e: MediaQueryListEvent) => (wide.value = e.matches);
-onMounted(() => window.matchMedia(WIDE).addEventListener("change", onWide));
-onUnmounted(() => window.matchMedia(WIDE).removeEventListener("change", onWide));
+onMounted(() => wideQuery.addEventListener("change", onWide));
+onUnmounted(() => wideQuery.removeEventListener("change", onWide));
 /** The docked panel can be hidden too (canvas: the "QSO record" toggle); remembered. */
 const read = () => { try { return localStorage.getItem("mc.qsoPanelHidden") === "1"; } catch { return false; } };
 const panelHidden = ref(read());

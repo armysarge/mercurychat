@@ -57,7 +57,10 @@ watch(
   },
 );
 
+/** The send is on its way: the dialog stays to show how it ends (audit L36). */
+let sendingNow = false;
 function close() {
+  if (sendingNow) return;
   generation++;
   discard(prep.value);
   prep.value = null;
@@ -70,13 +73,17 @@ async function send() {
   const p = prep.value;
   if (!p) return;
   busy.value = true;
+  sendingNow = true;
   try {
     await call({ type: "sendFile", prepId: p.prepId });
     prep.value = null; // sent: the core owns it now
+    sendingNow = false;
     close();
   } catch (e) {
     error.value = describeError(e);
     busy.value = false;
+  } finally {
+    sendingNow = false;
   }
 }
 

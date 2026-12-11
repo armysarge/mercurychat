@@ -266,7 +266,9 @@ pub fn conversation_text(peer: &str, rows: &[ChatRow]) -> String {
         let who = if outgoing { YOU } else { peer };
         let lead = format!("{when}  {who:<who_width$}  ");
         let indent = " ".repeat(lead.chars().count());
-        for (i, line) in text.lines().enumerate() {
+        // An empty message still has its line (audit L13).
+        let lines: Vec<&str> = if text.is_empty() { vec![""] } else { text.lines().collect() };
+        for (i, line) in lines.into_iter().enumerate() {
             out.push_str(if i == 0 { &lead } else { &indent });
             out.push_str(line);
             out.push('\n');
@@ -450,6 +452,18 @@ mod tests {
         assert!(row.contains(",São Paulo,"), "UTF-8 kept in CSV: {row}");
         assert!(row.contains(",\"First MercuryChat QSO\non 20m\","), "a line break is quoted: {row}");
         assert!(text.starts_with('\u{feff}'), "a BOM, so spreadsheets read UTF-8");
+    }
+
+    #[test]
+    fn an_empty_message_keeps_its_line() {
+        let rows = vec![ChatRow::Message {
+            utc: "2026-11-23T10:15:30.000Z".into(),
+            outgoing: false,
+            body: String::new(),
+            state: "received".into(),
+        }];
+        let text = conversation_text("ZS6ABC", &rows);
+        assert!(text.contains("2026-11-23 10:15:30  ZS6ABC  \n"), "{text:?}");
     }
 
     #[test]

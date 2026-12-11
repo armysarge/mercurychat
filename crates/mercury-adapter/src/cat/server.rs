@@ -86,6 +86,9 @@ pub struct Engine {
     /// last asked to transmit: its leaving unkeys the radio.
     asking: Option<u64>,
     keyed_by: Option<u64>,
+    /// Every connection that asked to transmit since the radio was last
+    /// unkeyed: it unkeys when the last of them has left (audit L21).
+    keyers: std::collections::HashSet<Option<u64>>,
     /// Connections that asked `\chk_vfo`: they get the long `\dump_state`.
     vfo_checked: std::collections::HashSet<Option<u64>>,
     released: bool,
@@ -124,6 +127,7 @@ impl Engine {
             ptt: false,
             asking: None,
             keyed_by: None,
+            keyers: std::collections::HashSet::new(),
             vfo_checked: Default::default(),
             released: false,
             limit: TX_LIMIT,
@@ -186,6 +190,7 @@ impl Engine {
         // With no stop command nothing was stopped, whatever send_all says.
         if !off.is_empty() && self.send_all(&off).is_ok() {
             self.ptt = false;
+            self.keyers.clear();
             self.keyed_since = None;
             self.retry_at = None;
             self.stop_failed = false;
@@ -246,11 +251,13 @@ impl Engine {
             }
             self.ptt = true;
             self.keyed_by = self.asking;
+            self.keyers.insert(self.asking);
             self.keyer_left = false;
         }
         self.send_all(&cmds)?;
         self.ptt = on;
         if !on {
+            self.keyers.clear();
             self.keyed_since = None;
             self.retry_at = None;
             self.hold = false;
@@ -273,7 +280,13 @@ impl Engine {
     /// the radio is still keyed, nobody is left to unkey it.
     fn client_left(&mut self, client: u64) {
         self.vfo_checked.remove(&Some(client));
+        self.keyers.remove(&Some(client));
         if self.keyed_by != Some(client) {
+            return;
+        }
+        // Another connection that keyed is still there: the key is its now.
+        if let Some(&other) = self.keyers.iter().next() {
+            self.keyed_by = other;
             return;
         }
         if self.ptt {
@@ -1039,6 +1052,23 @@ mod tests {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         assert!(log.lock().unwrap().keyed);
         drop(second);
+        assert!(unkeyed_soon(&log).await);
+    }
+
+    /// Audit L21: two connections keyed; the last one leaving does not cut
+    /// the other's transmission. The radio unkeys when both have gone.
+    #[tokio::test]
+    async fn a_keyer_leaving_keeps_the_others_transmission() {
+        let (e, log) = icom();
+        let server = CatServer::start("127.0.0.1:0".parse().unwrap(), e).await.unwrap();
+        let mut modem = TcpStream::connect(server.addr).await.unwrap();
+        let mut second = TcpStream::connect(server.addr).await.unwrap();
+        ask(&mut modem, "T 1\n").await;
+        ask(&mut second, "T 1\n").await;
+        drop(second);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(log.lock().unwrap().keyed, "the modem's transmission was cut");
+        drop(modem);
         assert!(unkeyed_soon(&log).await);
     }
 

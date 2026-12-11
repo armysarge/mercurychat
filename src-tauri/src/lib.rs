@@ -461,6 +461,9 @@ async fn radio_now(app: &tauri::AppHandle, core: Option<&Core>, fresh: bool) -> 
     if now.is_empty() {
         return prefs.radio_devices;
     }
+    // Read again: a sound setting saved while Mercury was being asked must
+    // not be put back to what it was before (audit L27).
+    prefs = sounds::load(&root);
     if prefs.radio_devices != now {
         prefs.radio_devices = now.clone();
         let _ = sounds::save(&root, &prefs);

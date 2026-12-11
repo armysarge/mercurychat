@@ -227,6 +227,22 @@ pub(crate) fn rig_key(profile_id: &str, name: &str) -> String {
     format!("profile.{profile_id}.rig.{name}")
 }
 
+/// Before a save replaces a stored value that could not be read (and so was
+/// shown as the defaults), keep it under `<key>.unreadable`: nothing the
+/// operator set is lost without a copy (audit L8). An earlier copy is kept.
+fn keep_unreadable(store: &mut Store, key: &str, readable: impl Fn(&str) -> bool) -> Result<(), String> {
+    let Some(old) = store.setting(key).map_err(|e| e.to_string())? else { return Ok(()) };
+    if readable(&old) {
+        return Ok(());
+    }
+    let copy = format!("{key}.unreadable");
+    if store.setting(&copy).map_err(|e| e.to_string())?.is_none() {
+        tracing::warn!("{key} could not be read: kept as {copy} before saving over it");
+        store.set_setting(&copy, &old).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn field(field: &str, message: &str) -> FieldError {
     FieldError { field: field.into(), message: message.into() }
 }
@@ -389,7 +405,13 @@ impl RigConfig {
 
     pub fn save(&self, store: &mut Store, profile_id: &str) -> Result<(), String> {
         let json = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        store.set_setting(&rig_key(profile_id, "config"), &json).map_err(|e| e.to_string())
+        let key = rig_key(profile_id, "config");
+        keep_unreadable(store, &key, |j| {
+            serde_json::from_str::<serde_json::Value>(j)
+                .ok()
+                .is_some_and(|v| from_legacy(&v).is_some() || serde_json::from_value::<RigConfig>(v).is_ok())
+        })?;
+        store.set_setting(&key, &json).map_err(|e| e.to_string())
     }
 
     /// A connect-only rigctld at `host:port`; Mercury's PTT left as it is.
@@ -511,6 +533,8 @@ impl BandLevels {
 
     pub fn save(store: &mut Store, profile_id: &str, band: &str, levels: BandLevels) -> Result<(), String> {
         levels.validate()?;
+        let key = rig_key(profile_id, "levels");
+        keep_unreadable(store, &key, |j| serde_json::from_str::<BTreeMap<String, BandLevels>>(j).is_ok())?;
         let mut all = Self::load_all(store, profile_id);
         all.insert(band.to_string(), levels);
         let json = serde_json::to_string(&all).map_err(|e| e.to_string())?;

@@ -5,7 +5,7 @@
 // CQ / Beacon now at the foot. A callsign entry opens a new conversation.
 // The search box filters the list by callsign and, from two characters, also
 // searches every conversation's messages by text or callsign (CHT-05).
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import type { ChatMessage } from "../bindings/ChatMessage";
@@ -83,6 +83,17 @@ watch(query, (q) => {
   }, 250);
 });
 onUnmounted(() => clearTimeout(searchTimer));
+// Another station's history: the last one's hits go, and its search runs again.
+watch(
+  () => activeProfile.value?.id,
+  () => {
+    hits.value = [];
+    searchError.value = "";
+    const q = query.value;
+    query.value = "";
+    if (q) void nextTick(() => (query.value = q));
+  },
+);
 /** About 60 characters of the message around the match, on one line. */
 function snippet(body: string): string {
   const flat = body.replace(/\s+/g, " ");

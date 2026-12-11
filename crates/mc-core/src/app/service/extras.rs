@@ -38,8 +38,9 @@ pub(in crate::app) struct ExtrasSide {
     typing_sent: bool,
     away: AwayView,
     /// Our reactions on this link that Mercury has not yet reported sent
-    /// (its buffer has not been empty since): taken back if the link ends.
-    unsent: Vec<(String, ObjectId)>,
+    /// (its buffer has not been empty since), with our reaction before them
+    /// (the one the peer has): put back if the link ends.
+    unsent: Vec<(String, ObjectId, Option<String>)>,
 }
 
 impl ExtrasSide {
@@ -231,14 +232,14 @@ impl App {
     /// The link ended: a ping that was linked and got no report ends here.
     pub(super) fn extras_session_ended(&mut self) {
         self.extras.typing_sent = false;
-        for (peer, id) in std::mem::take(&mut self.extras.unsent) {
+        for (peer, id, before) in std::mem::take(&mut self.extras.unsent) {
             if let Some(store) = self.chat.as_mut() {
-                if let Err(e) = store.set_reaction(&peer, &id.0, true, None) {
+                if let Err(e) = store.set_reaction(&peer, &id.0, true, before.as_deref()) {
                     tracing::warn!("could not take back an unsent reaction: {e}");
                     continue;
                 }
             }
-            self.emit(AppEvent::Reaction { peer, message_id: id.to_hex(), by_me: true, emoji: None });
+            self.emit(AppEvent::Reaction { peer, message_id: id.to_hex(), by_me: true, emoji: before });
         }
         if self.extras.ping.as_ref().is_some_and(|p| p.linked.is_some()) {
             self.end_ping("noReport", None, false);
@@ -310,10 +311,17 @@ impl App {
                 errors: chat::field("messageId", "no such message in this conversation"),
             });
         }
+        // What the peer has now, should this one never reach it (audit L14).
+        let before = store
+            .reactions_for(&peer, &[id.0])
+            .map_err(storage)?
+            .into_iter()
+            .find(|row| row.by_me)
+            .map(|row| row.emoji);
         self.command_modem(ModemCmd::Peer(PeerMsg::Reaction(id, Reaction { emoji: emoji.clone() })))?;
         self.chat_store()?.set_reaction(&peer, &id.0, true, emoji.as_deref()).map_err(storage)?;
-        if !self.extras.unsent.iter().any(|(p, i)| *p == peer && *i == id) {
-            self.extras.unsent.push((peer.clone(), id));
+        if !self.extras.unsent.iter().any(|(p, i, _)| *p == peer && *i == id) {
+            self.extras.unsent.push((peer.clone(), id, before));
         }
         self.emit(AppEvent::Reaction { peer, message_id: id.to_hex(), by_me: true, emoji });
         Ok(CommandOk::Done)

@@ -263,13 +263,18 @@ watch(active, async (on) => {
 
 const onVisibility = () => (pageVisible.value = document.visibilityState === "visible");
 const onReduced = (e: MediaQueryListEvent) => (reduceMotion.value = e.matches);
+let gone = false;
 onMounted(async () => {
   document.addEventListener("visibilitychange", onVisibility);
   reduced.addEventListener("change", onReduced);
-  unlisten = await listen<Frame | null>("mc://spectrum", (e) => onFrame(e.payload));
+  const off = await listen<Frame | null>("mc://spectrum", (e) => onFrame(e.payload));
+  // Unmounted while the listener was being set up: take it straight down.
+  if (gone) return off();
+  unlisten = off;
   if (active.value) void setForwarding(true);
 });
 onUnmounted(() => {
+  gone = true;
   document.removeEventListener("visibilitychange", onVisibility);
   reduced.removeEventListener("change", onReduced);
   unlisten?.();

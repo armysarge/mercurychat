@@ -46,7 +46,12 @@ pub struct Prepared {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PrepareError {
-    TooLarge { size: u64, max: u64 },
+    TooLarge {
+        size: u64,
+        max: u64,
+    },
+    /// Nothing to send: a file of no bytes.
+    Empty,
     Unreadable(String),
     Io(String),
 }
@@ -55,6 +60,7 @@ impl std::fmt::Display for PrepareError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PrepareError::TooLarge { size, max } => write!(f, "the file is {size} bytes; the limit is {max}"),
+            PrepareError::Empty => write!(f, "the file is empty"),
             PrepareError::Unreadable(e) => write!(f, "the file can't be read: {e}"),
             PrepareError::Io(e) => write!(f, "{e}"),
         }
@@ -81,6 +87,9 @@ pub fn prepare(src: &Path, photo: PhotoSize, tmp_dir: &Path, max: u64) -> Result
         return Err(PrepareError::TooLarge { size: src_size, max });
     }
     let source = std::fs::read(src).map_err(unreadable)?;
+    if source.is_empty() {
+        return Err(PrepareError::Empty);
+    }
     let format = image::guess_format(&source).ok().filter(|f| {
         matches!(
             f,
@@ -130,7 +139,17 @@ fn shrink(bytes: &[u8], format: image::ImageFormat, edge: u32) -> Option<Vec<u8>
     if img.width().max(img.height()) > edge {
         img = img.resize(edge, edge, image::imageops::FilterType::Lanczos3);
     }
-    let rgb = img.to_rgb8();
+    // JPEG has no transparency: see-through parts go white, not black.
+    let rgb = if img.color().has_alpha() {
+        let rgba = img.to_rgba8();
+        image::RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+            let [r, g, b, a] = rgba.get_pixel(x, y).0;
+            let over = |c: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a)) + 127) / 255) as u8;
+            image::Rgb([over(r), over(g), over(b)])
+        })
+    } else {
+        img.to_rgb8()
+    };
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
         .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
@@ -371,6 +390,34 @@ pub(crate) mod tests {
         assert!(p.wire_size <= p.size);
         assert_eq!(p.encoding.is_some(), p.wire_size < p.size);
         assert_eq!(landed(&p, d.path()), bytes);
+    }
+
+    #[test]
+    fn an_empty_file_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let src = write(d.path(), "empty.txt", &[]);
+        assert_eq!(prepare(&src, PhotoSize::Medium, d.path(), MAX), Err(PrepareError::Empty));
+    }
+
+    #[test]
+    fn a_see_through_photo_shrinks_onto_white() {
+        let d = tempfile::tempdir().unwrap();
+        // Noise behind full transparency: a big PNG that shrinks well as JPEG.
+        let rgb = noise(1600, 1200);
+        let rgba = image::RgbaImage::from_fn(1600, 1200, |x, y| {
+            let [r, g, b] = rgb.get_pixel(x, y).0;
+            image::Rgba([r, g, b, 0])
+        });
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(rgba.as_raw(), 1600, 1200, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        let src = write(d.path(), "clear.png", &png);
+        let p = prepare(&src, PhotoSize::Medium, d.path(), 64 << 20).unwrap();
+        assert!(p.shrunk);
+        let out = image::load_from_memory(&landed(&p, d.path())).unwrap().to_rgb8();
+        let [r, g, b] = out.get_pixel(10, 10).0;
+        assert!(r > 240 && g > 240 && b > 240, "white, not black: {:?}", (r, g, b));
     }
 
     #[test]

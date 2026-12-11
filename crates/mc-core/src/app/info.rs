@@ -182,9 +182,11 @@ impl From<StationShare> for PeerStation {
     }
 }
 
-/// The QSO card's RST received from a peer's SNR report.
+/// The QSO card's RST received from a peer's SNR report: whole dB, signed
+/// and two digits, as digital-mode logs write it (`-03`, `+08`), so it
+/// exports as a usual ADIF RST (audit L12).
 pub fn rst_from_snr(db: f32) -> String {
-    format!("{db:+.0} dB")
+    format!("{:+03}", db.round() as i32)
 }
 
 #[cfg(test)]
@@ -221,7 +223,7 @@ mod tests {
     fn rst_is_signed_whole_db() {
         assert_eq!(
             (rst_from_snr(-3.4), rst_from_snr(7.6), rst_from_snr(0.0)),
-            ("-3 dB".into(), "+8 dB".into(), "+0 dB".into())
+            ("-03".into(), "+08".into(), "+00".into())
         );
     }
 }

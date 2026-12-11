@@ -1812,6 +1812,10 @@ impl App {
         self.call_unseen = false;
         self.mercury_ptt_unseen(state);
         self.set_modem(state, detail);
+        // Kept while the station was busy: it goes now that it is idle (audit L7).
+        if matches!(state, ModemState::Ready | ModemState::Listening) {
+            self.send_pending_audio();
+        }
     }
 
     /// Stop whatever modem task runs, then start the selected one. Never

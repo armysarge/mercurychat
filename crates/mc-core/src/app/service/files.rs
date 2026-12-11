@@ -160,6 +160,9 @@ impl App {
                     "files.refused.tooLarge",
                     format!("the file is {size} bytes; the most that can be sent is {max} bytes"),
                 )),
+                Ok(Err(PrepareError::Empty)) => {
+                    Err(refused("files.refused.empty", "the file is empty: there is nothing to send"))
+                }
                 Ok(Err(PrepareError::Unreadable(e))) => Err(conflict(format!("the file cannot be read: {e}"))),
                 Ok(Err(PrepareError::Io(e))) => Err(AppError::Internal { message: format!("preparing failed: {e}") }),
                 Err(e) => Err(AppError::Internal { message: format!("preparing stopped: {e}") }),
@@ -187,8 +190,18 @@ impl App {
         }
         self.files_no_qsy()?;
         let size = {
-            let map = self.files.prepared.lock().unwrap();
-            map.get(prep_id).map(|p| p.size).ok_or_else(|| conflict("that file is no longer prepared".into()))?
+            let mut map = self.files.prepared.lock().unwrap();
+            let p = map.get(prep_id).ok_or_else(|| conflict("that file is no longer prepared".into()))?;
+            // Prepared for the station selected before (it finished after the
+            // switch): it is not this station's to send (audit L17).
+            let ours = self.station_dir().is_some_and(|d| p.path.starts_with(d.join("tmp")));
+            if !ours {
+                if let Some(p) = map.remove(prep_id) {
+                    let _ = std::fs::remove_file(&p.path);
+                }
+                return Err(conflict("that file is no longer prepared".into()));
+            }
+            p.size
         };
         if s.peer_max_file > 0 && size > s.peer_max_file {
             return Err(refused(

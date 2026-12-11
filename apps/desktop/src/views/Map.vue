@@ -36,8 +36,14 @@ function window_(): { from: string; to: string } {
 }
 async function load() {
   error.value = "";
-  const { from, to } = window_();
   try {
+    // An emptied date box makes no window: say so, and show no old pins.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) {
+      stations.value = [];
+      error.value = t("map.dayInvalid");
+      return;
+    }
+    const { from, to } = window_();
     const r = await call({ type: "mapStations", fromUtc: from, toUtc: to });
     if (r.type === "mapStations") stations.value = r.stations;
   } catch (e) {
