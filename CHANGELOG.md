@@ -10,6 +10,13 @@
 - **A file sent while the link is ending is refused** with "the link is ending", instead of being dropped without a word.
 - **When rigctld goes away**, a frequency or mode change in progress now fails at once, instead of holding a call for a few seconds first.
 - **The built-in CAT server keeps accepting connections** after a failed one, so Mercury can always reconnect to it.
+- **Signal reports may be signed.** RST sent and received now take reports such as `-5` or `+2`, not only `59` or `599`.
+- **Emptying a field in a QSO record clears it.** Before, the record said "saved" and then showed the old value again.
+- **Choosing another station starts its chat and broadcasts afresh.** The last station's unread counts, open conversation, draft and broadcast results no longer stay on screen.
+- **PSK Reporter never sends a spot under the wrong station.** Spots heard as one station that were still waiting to go are dropped when you choose another.
+- **The built-in Mercury starts when its settings file isn't UTF-8.** Mercury on Windows can save a sound card name in the Windows code page, which stopped every start with "cannot write mercury.ini". That file is now kept byte for byte.
+- **A double click on Save adds a macro once.**
+- **If the radio refuses the PTT off sent when its link comes back**, the activity log now says so and asks you to unkey it by hand. Before, the refusal was dropped.
 
 ## Unreleased: updates
 

@@ -22,6 +22,8 @@ struct State {
     tx_vfo: String,
     ptt: bool,
     ptt_error: Option<i32>,
+    /// `set_ptt` answers this error and leaves the PTT as it was.
+    set_ptt_error: Option<i32>,
     delay: Duration,
     caps: RigCaps,
     levels: HashMap<&'static str, f32>,
@@ -84,6 +86,7 @@ impl FakeRigctld {
             tx_vfo: "None".into(),
             ptt: false,
             ptt_error: None,
+            set_ptt_error: None,
             delay: Duration::ZERO,
             caps: dummy_caps(),
             levels: HashMap::from([("RFPOWER", 0.5), ("SWR", 1.2), ("ALC", 0.1), ("RFPOWER_METER", 0.4)]),
@@ -119,6 +122,10 @@ impl FakeRigctld {
     /// Answer `t` with this `RPRT` error (`None`: answer normally).
     pub fn ptt_error(&self, code: Option<i32>) {
         self.state.lock().unwrap().ptt_error = code;
+    }
+    /// `set_ptt` fails with this Hamlib error code (None: it works).
+    pub fn set_ptt_error(&self, code: Option<i32>) {
+        self.state.lock().unwrap().set_ptt_error = code;
     }
     /// Wait this long before every reply.
     pub fn delay(&self, d: Duration) {
@@ -242,10 +249,13 @@ fn answer(s: &mut State, line: &str) -> String {
             Some(code) => format!("get_ptt:\nRPRT {code}\n"),
             None => format!("get_ptt:\nPTT: {}\nRPRT 0\n", u8::from(s.ptt)),
         },
-        "T" => {
-            s.ptt = args.first() != Some(&"0");
-            ok("set_ptt")
-        }
+        "T" => match s.set_ptt_error {
+            Some(code) => format!("set_ptt: {}\nRPRT {code}\n", args.join(" ")),
+            None => {
+                s.ptt = args.first() != Some(&"0");
+                ok("set_ptt")
+            }
+        },
         "l" => {
             let name = args.first().copied().unwrap_or("");
             match Level::ALL.iter().find(|l| l.token() == name) {

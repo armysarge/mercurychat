@@ -20,6 +20,8 @@ const draft = reactive({ name: "", body: "", quick: false });
 const errors = ref<Record<string, string>>({});
 const error = ref("");
 const confirming = ref<string | null>(null);
+/** A save is on its way: a second click must not add the macro twice. */
+const saving = ref(false);
 
 function edit(m: MacroDef | null) {
   editing.value = m ?? { id: "", name: "", body: "", quick: false };
@@ -30,9 +32,10 @@ function edit(m: MacroDef | null) {
   error.value = "";
 }
 async function save() {
-  if (!editing.value) return;
+  if (!editing.value || saving.value) return;
   errors.value = {};
   error.value = "";
+  saving.value = true;
   try {
     await saveMacro({ id: editing.value.id, name: draft.name, body: draft.body, quick: draft.quick });
     editing.value = null;
@@ -40,6 +43,8 @@ async function save() {
     const err = e as AppError;
     if (err && typeof err === "object" && err.code === "validation") for (const f of err.errors) errors.value[f.field] = f.message;
     else error.value = describeError(e);
+  } finally {
+    saving.value = false;
   }
 }
 async function remove(id: string) {
@@ -81,7 +86,7 @@ async function remove(id: string) {
       <label class="check"><span class="switch"><input v-model="draft.quick" type="checkbox" role="switch" name="quick" /><span class="track" aria-hidden="true"></span></span> {{ t("macros.quick") }}</label>
       <span class="muted small">{{ t("macros.quickHint") }}</span>
       <div class="row">
-        <button type="submit" class="primary">{{ t("macros.save") }}</button>
+        <button type="submit" class="primary" :disabled="saving">{{ t("macros.save") }}</button>
         <button type="button" @click="editing = null">{{ t("settings.cancel") }}</button>
       </div>
     </form>

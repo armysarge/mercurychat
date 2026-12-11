@@ -103,12 +103,16 @@ impl Store {
                freq_source = CASE WHEN ?4 IS NOT NULL THEN ?5 ELSE COALESCE(?5, freq_source) END,
                freq_age_ms = CASE WHEN ?4 IS NOT NULL THEN ?6 ELSE COALESCE(?6, freq_age_ms) END,
                bandwidth = COALESCE(?7, bandwidth), tx_modes = COALESCE(?8, tx_modes),
-               rx_modes = COALESCE(?9, rx_modes), rst_sent = COALESCE(?10, rst_sent),
-               rst_rcvd = COALESCE(?11, rst_rcvd), name = COALESCE(?12, name), qth = COALESCE(?13, qth),
+               rx_modes = COALESCE(?9, rx_modes),
+               rst_sent = CASE WHEN ?10 IS NULL THEN rst_sent ELSE NULLIF(?10, '') END,
+               rst_rcvd = CASE WHEN ?11 IS NULL THEN rst_rcvd ELSE NULLIF(?11, '') END,
+               name = CASE WHEN ?12 IS NULL THEN name ELSE NULLIF(?12, '') END,
+               qth = CASE WHEN ?13 IS NULL THEN qth ELSE NULLIF(?13, '') END,
                rst_rcvd_source = CASE WHEN ?11 IS NOT NULL THEN NULL ELSE rst_rcvd_source END,
                name_source = CASE WHEN ?12 IS NOT NULL THEN NULL ELSE name_source END,
                qth_source = CASE WHEN ?13 IS NOT NULL THEN NULL ELSE qth_source END,
-               my_power = COALESCE(?14, my_power), notes = COALESCE(?15, notes)
+               my_power = CASE WHEN ?14 IS NULL THEN my_power ELSE NULLIF(?14, '') END,
+               notes = CASE WHEN ?15 IS NULL THEN notes ELSE NULLIF(?15, '') END
              WHERE id = ?1 AND state = 'draft'",
             params![
                 id,

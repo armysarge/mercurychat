@@ -193,6 +193,8 @@ pub(super) struct RigSide {
     seq: u64,
     /// Changes sent and not yet answered; a call waits for all of them.
     in_flight: Vec<(u64, RigChange)>,
+    /// The one PTT-off sent after a recovery, until the rig answers it.
+    ptt_off: Option<u64>,
     held_call: Option<HeldCall>,
     /// A transmission waiting for data mode, and until when.
     held_tx: Option<(HeldTx, Instant)>,
@@ -295,6 +297,7 @@ impl Default for RigSide {
             rate: None,
             seq: 0,
             in_flight: Vec::new(),
+            ptt_off: None,
             held_call: None,
             held_tx: None,
             dirty: false,
@@ -1095,6 +1098,15 @@ impl App {
     }
 
     fn rig_done(&mut self, id: u64, result: Result<RigReply, String>, now: Instant) {
+        if self.rig.ptt_off == Some(id) {
+            self.rig.ptt_off = None;
+            if let Err(e) = &result {
+                let line =
+                    self.discovery.note("rig", format!("the rig did not take PTT off ({e}): unkey the radio by hand"));
+                self.emit(line);
+            }
+            return;
+        }
         self.qsy_rig_done(id, result.is_ok());
         let Some(i) = self.rig.in_flight.iter().position(|(want, _)| *want == id) else { return };
         let (_, change) = self.rig.in_flight.remove(i);
@@ -1141,8 +1153,8 @@ impl App {
         for a in actions {
             let text = match a {
                 RigAction::SendPttOff => {
-                    let sent = self.rig_request(RigRequest::PttOff).is_some();
-                    if sent {
+                    self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
+                    if self.rig.ptt_off.is_some() {
                         "the rig link is back: sent PTT off once".to_string()
                     } else {
                         "the rig link is back, but PTT off could not be sent: unkey the radio by hand".to_string()
