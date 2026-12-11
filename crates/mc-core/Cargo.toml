@@ -31,7 +31,8 @@ thiserror = "2"
 sha2 = "0.10"
 hex = "0.4"
 rand = "0.9"
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+zeroize = "1"
 zstd = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
