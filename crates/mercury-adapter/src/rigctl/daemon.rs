@@ -157,6 +157,16 @@ pub async fn answers_as_rigctld(addr: SocketAddr) -> bool {
 /// until it has gone; dropping the handle stops it without waiting. Either
 /// way only a rigctld this handle started is stopped; a reused one is never
 /// touched.
+/// What must let go of the radio before a new rigctld starts.
+#[derive(Default)]
+pub struct Before {
+    /// The rigctld this one replaces: stopped first.
+    pub daemon: Option<RigctldDaemon>,
+    /// Answered once another owner of the radio's port (MercuryChat's own
+    /// CAT engine) has closed it; waited for up to 3 s.
+    pub port_free: Option<tokio::sync::oneshot::Receiver<()>>,
+}
+
 pub struct RigctldDaemon {
     log: Arc<Mutex<VecDeque<String>>>,
     stop: watch::Sender<bool>,
@@ -174,7 +184,7 @@ impl Drop for RigctldDaemon {
 
 impl RigctldDaemon {
     pub fn start(exe: PathBuf, spec: RigctldSpec, events: mpsc::Sender<DaemonState>) -> RigctldDaemon {
-        Self::spawn(exe, spec, events, Vec::new(), None, false)
+        Self::spawn(exe, spec, events, Vec::new(), Before::default(), false)
     }
 
     /// A built-in station's rigctld (M5 §5.4): never one already answering at
@@ -186,7 +196,7 @@ impl RigctldDaemon {
         events: mpsc::Sender<DaemonState>,
         previous: Option<RigctldDaemon>,
     ) -> RigctldDaemon {
-        Self::spawn(exe, spec, events, Vec::new(), previous, true)
+        Self::spawn(exe, spec, events, Vec::new(), Before { daemon: previous, port_free: None }, true)
     }
 
     /// As [`RigctldDaemon::start`], once `previous` (the daemon this one
@@ -198,7 +208,19 @@ impl RigctldDaemon {
         events: mpsc::Sender<DaemonState>,
         previous: Option<RigctldDaemon>,
     ) -> RigctldDaemon {
-        Self::spawn(exe, spec, events, Vec::new(), previous, false)
+        Self::spawn(exe, spec, events, Vec::new(), Before { daemon: previous, port_free: None }, false)
+    }
+
+    /// As [`RigctldDaemon::start_owned`] or [`RigctldDaemon::start_after`]
+    /// (`owned`), once whatever had the radio's port before has let go.
+    pub fn start_once(
+        exe: PathBuf,
+        spec: RigctldSpec,
+        events: mpsc::Sender<DaemonState>,
+        before: Before,
+        owned: bool,
+    ) -> RigctldDaemon {
+        Self::spawn(exe, spec, events, Vec::new(), before, owned)
     }
 
     /// As [`RigctldDaemon::start`], with extra environment for the program (tests).
@@ -208,7 +230,7 @@ impl RigctldDaemon {
         events: mpsc::Sender<DaemonState>,
         env: Vec<(String, String)>,
     ) -> RigctldDaemon {
-        Self::spawn(exe, spec, events, env, None, false)
+        Self::spawn(exe, spec, events, env, Before::default(), false)
     }
 
     fn spawn(
@@ -216,15 +238,18 @@ impl RigctldDaemon {
         spec: RigctldSpec,
         events: mpsc::Sender<DaemonState>,
         env: Vec<(String, String)>,
-        previous: Option<RigctldDaemon>,
+        before: Before,
         owned: bool,
     ) -> RigctldDaemon {
         let log = Arc::new(Mutex::new(VecDeque::with_capacity(LOG_LINES)));
         let (stop, stopped) = watch::channel(false);
         let l = log.clone();
         let task = tokio::spawn(async move {
-            if let Some(p) = previous {
+            if let Some(p) = before.daemon {
                 p.shutdown().await;
+            }
+            if let Some(free) = before.port_free {
+                let _ = tokio::time::timeout(std::time::Duration::from_secs(3), free).await;
             }
             supervise(exe, spec, events, env, l, stopped, owned).await;
         });

@@ -46,7 +46,10 @@ impl App {
     }
 
     /// Mercury has just connected: send the choice made while it was away.
-    fn send_pending_audio(&mut self) {
+    pub(super) fn send_pending_audio(&mut self) {
+        if !self.audio.link_up {
+            return;
+        }
         let Some(p) = self.pending_audio() else { return };
         if self.activity() != Activity::Idle {
             return;

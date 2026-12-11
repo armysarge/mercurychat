@@ -12,8 +12,8 @@ pub use client::{
 };
 
 pub use daemon::{
-    answers_as_rigctld, find_rigctld, find_rigctld_in, parse_model_list, rigctld_args, DaemonState, HamlibModel,
-    RigctldDaemon, RigctldSpec, LOG_LINES, READY_WITHIN, RESTART_AFTER,
+    answers_as_rigctld, find_rigctld, find_rigctld_in, parse_model_list, rigctld_args, Before, DaemonState,
+    HamlibModel, RigctldDaemon, RigctldSpec, LOG_LINES, READY_WITHIN, RESTART_AFTER,
 };
 pub use probe::{probe, ProbeStep, RPRT_PTT_UNREADABLE};
 pub use proto::{block_complete, parse_reply, Level, RigCaps, RigProtoError, RigReply, RigRequest};

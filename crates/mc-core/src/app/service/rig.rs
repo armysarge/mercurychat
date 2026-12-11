@@ -24,8 +24,8 @@ use mc_storage::now_utc;
 use mercury_adapter::cat::server::TxLimitEvent;
 use mercury_adapter::flrig::FlrigClient;
 use mercury_adapter::rigctl::{
-    find_rigctld, parse_model_list, probe, DaemonState, Level, PollRate, RigClient, RigClientCmd, RigLink, RigMsg,
-    RigReply, RigRequest, RigctldDaemon, LOG_LINES,
+    find_rigctld, parse_model_list, probe, Before, DaemonState, Level, PollRate, RigClient, RigClientCmd, RigLink,
+    RigMsg, RigReply, RigRequest, RigctldDaemon, LOG_LINES,
 };
 use mercury_adapter::telemetry::{RadioList, TelemetryCmd, TelemetryMsg};
 use mercury_adapter::{Callsign, TuneArg};
@@ -577,11 +577,9 @@ impl App {
                         }
                         (Ok(Some(exe)), Some(spec)) => {
                             let (dtx, mut drx) = mpsc::channel(8);
-                            r.daemon = Some(if owned {
-                                RigctldDaemon::start_owned(exe, spec, dtx, previous.take())
-                            } else {
-                                RigctldDaemon::start_after(exe, spec, dtx, previous.take())
-                            });
+                            // The built-in CAT engine's serial port is closed first (audit L10).
+                            let before = Before { daemon: previous.take(), port_free: previous_engine };
+                            r.daemon = Some(RigctldDaemon::start_once(exe, spec, dtx, before, owned));
                             let fwd = out_tx.clone();
                             let bridge = tokio::spawn(async move {
                                 while let Some(state) = drx.recv().await {
@@ -1492,9 +1490,15 @@ impl App {
             return;
         }
         let secs = self.rig.tune_limit.as_secs_f32();
+        let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok();
+        if !sent && self.task.is_some() {
+            // The modem's queue is full: the next tick tries again, rather
+            // than calling Tune stopped while it may still be on (audit L4).
+            return;
+        }
         let line = self.discovery.note("rig", format!("Tune stopped after {secs:.0} s"));
         self.emit(line);
-        if self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok() {
+        if sent {
             self.rig.tune.off_sent = true;
         } else {
             self.rig.tune.stopped();
