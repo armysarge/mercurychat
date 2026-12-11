@@ -131,6 +131,14 @@ pub fn read_key_file(path: &Path) -> io::Result<Option<[u8; 32]>> {
     Ok(keys::read_public(&bytes).ok())
 }
 
+/// This station's private key file: as [`read_key_file`], with every copy of
+/// its bytes wiped from memory when dropped (audit L19).
+pub fn read_private_key_file(path: &Path) -> io::Result<Option<keys::PrivateKey>> {
+    let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(33));
+    std::fs::File::open(path)?.take(33).read_to_end(&mut bytes)?;
+    Ok(<[u8; 32]>::try_from(bytes.as_slice()).ok().map(zeroize::Zeroizing::new))
+}
+
 /// Create a private key file that only the user can read; never over an
 /// existing one.
 pub fn write_private_key(path: &Path, key: &[u8; 32]) -> io::Result<()> {

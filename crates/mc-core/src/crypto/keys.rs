@@ -4,6 +4,10 @@
 use rand::TryRngCore;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
+use zeroize::Zeroizing;
+
+/// A private key's bytes, wiped from memory when dropped (audit L19).
+pub type PrivateKey = Zeroizing<[u8; 32]>;
 
 /// The longest callsign with its SSID that names a key file.
 const MAX_CALLSIGN: usize = 14;
@@ -17,13 +21,15 @@ pub enum KeyError {
 }
 
 /// A new key pair, from the operating system's randomness: (private, public).
-pub fn generate() -> ([u8; 32], [u8; 32]) {
-    let mut private = [0u8; 32];
-    rand::rngs::OsRng.try_fill_bytes(&mut private).expect("the operating system provides randomness");
-    (private, public_of(&private))
+pub fn generate() -> (PrivateKey, [u8; 32]) {
+    let mut private = Zeroizing::new([0u8; 32]);
+    rand::rngs::OsRng.try_fill_bytes(private.as_mut()).expect("the operating system provides randomness");
+    let public = public_of(&private);
+    (private, public)
 }
 
-/// The public key belonging to a private key file.
+/// The public key belonging to a private key file. The secret made from it
+/// is wiped when dropped.
 pub fn public_of(private: &[u8; 32]) -> [u8; 32] {
     PublicKey::from(&StaticSecret::from(*private)).to_bytes()
 }

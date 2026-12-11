@@ -118,7 +118,7 @@ impl App {
     /// acknowledged and a readable key, with the trusted list put in place.
     pub(super) fn mercury_crypto(&self, p: &StationProfile) -> Option<MercuryCrypto> {
         let root = self.modem_opts.stations_root.as_deref()?;
-        let key = encryption::read_key_file(&encryption::private_key_file(root, &p.id)).ok().flatten();
+        let key = encryption::read_private_key_file(&encryption::private_key_file(root, &p.id)).ok().flatten();
         if key.is_none() || !self.acknowledged(&p.id).unwrap_or(false) {
             return None;
         }
@@ -169,7 +169,7 @@ impl App {
 
     fn own_public_key(&self) -> Result<[u8; 32], AppError> {
         let (_, file) = self.own_key_file()?;
-        match encryption::read_key_file(&file) {
+        match encryption::read_private_key_file(&file) {
             Ok(Some(private)) => Ok(keys::public_of(&private)),
             Ok(None) => Err(refused("encryption.refused.noKey", "the station's key file is damaged: delete it")),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -347,7 +347,7 @@ impl App {
         let available = keys_here(&p) && root.is_some();
         let public = root
             .filter(|_| available)
-            .and_then(|r| encryption::read_key_file(&encryption::private_key_file(r, &p.id)).ok().flatten())
+            .and_then(|r| encryption::read_private_key_file(&encryption::private_key_file(r, &p.id)).ok().flatten())
             .map(|private| keys::public_of(&private));
         EncryptionState {
             available,
