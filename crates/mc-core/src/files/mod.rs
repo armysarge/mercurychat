@@ -50,9 +50,10 @@ pub fn sanitize_name(offered: &str) -> String {
 
 /// A peer-supplied name as shown to the operator: format characters, which
 /// could make it read as another name (a right-to-left override turning
-/// `gpj.exe` into `exe.jpg`), become `_`.
+/// `gpj.exe` into `exe.jpg`), and control characters (a line break, an
+/// escape) become `_`.
 pub fn display_name(offered: &str) -> String {
-    offered.chars().map(|c| if is_format(c) { '_' } else { c }).collect()
+    offered.chars().map(|c| if is_format(c) || c.is_control() { '_' } else { c }).collect()
 }
 
 /// Unicode format characters (category Cf): bidi controls, zero-width
@@ -184,6 +185,7 @@ mod tests {
     fn strips_bidi_and_invisible() {
         assert_eq!(sanitize_name("holiday\u{202E}gpj.exe"), "holiday_gpj.exe");
         assert_eq!(display_name("holiday\u{202E}gpj.exe"), "holiday_gpj.exe");
+        assert_eq!(display_name("two\nlines\u{1b}[31m.txt"), "two_lines_[31m.txt");
         assert_eq!(sanitize_name("a\u{200B}b\u{2066}c\u{FEFF}.txt"), "a_b_c_.txt");
         assert_eq!(display_name("../../evil.txt"), "../../evil.txt", "display keeps the rest as sent");
     }

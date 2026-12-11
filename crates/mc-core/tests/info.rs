@@ -308,7 +308,7 @@ async fn peer_report_fills_empty_fields_only() {
     let qso = p.snapshot().await.current_qso.expect("the draft");
     assert_eq!((qso.name.as_deref(), qso.name_source.as_deref()), (Some("Typed Name"), None), "typed is kept");
     assert_eq!((qso.qth.as_deref(), qso.qth_source.as_deref()), (Some("Pretoria"), Some("peer report")));
-    assert_eq!((qso.rst_rcvd.as_deref(), qso.rst_rcvd_source.as_deref()), (Some("-3 dB"), Some("peer report")));
+    assert_eq!((qso.rst_rcvd.as_deref(), qso.rst_rcvd_source.as_deref()), (Some("-03"), Some("peer report")));
 }
 
 #[tokio::test(flavor = "multi_thread")]

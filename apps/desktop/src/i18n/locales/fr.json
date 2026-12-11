@@ -1043,6 +1043,7 @@
     "freqTest": "Accorder",
     "freqTestHint": "Règle le poste sur cette fréquence, puis la relit.",
     "freqTestNone": "Le poste n'a indiqué aucune fréquence.",
+    "freqTestHzInvalid": "Saisissez la fréquence de test en Hz.",
     "freqTestResult": "Le poste indique {freq} Hz, {mode}.",
     "external": "rigctld externe",
     "flrig": "FLRig",
@@ -1319,6 +1320,7 @@
       "noSession": "il n'y a pas de session",
       "unsupported": "non pris en charge par cette station",
       "ending": "la liaison se termine",
+      "empty": "le fichier est vide",
       "overPeerLimit": "au-delà de la limite de l'autre station",
       "qsy": "pas pendant qu'un QSY se négocie",
       "tooLarge": "le fichier est trop volumineux"
@@ -1730,6 +1732,7 @@
   "map": {
     "title": "Carte",
     "day": "Jour (UTC)",
+    "dayInvalid": "Choisissez un jour.",
     "range": "Afficher",
     "rangeOpt": {
       "1": "ce jour",

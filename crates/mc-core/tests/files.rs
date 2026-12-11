@@ -540,6 +540,25 @@ async fn reused_transfer_id_is_refused() {
     assert_eq!((after.original_name, after.saved_path), (before.original_name, before.saved_path));
 }
 
+/// Audit L15: an offer whose id is one of our own outgoing transfers is
+/// refused too, so it can never touch that row.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offer_with_our_outgoing_id_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, mut a, mut b) = pair(dir.path(), &|_| {}).await;
+    let id = offer(&a, &mut b, prepared(&a, "notes.txt", &text(5))).await;
+    b.send(SessionCommand::AcceptFile { id }).await;
+    received_ok(&mut b).await;
+    a.next(10, "FileDelivered", |e| matches!(e, SessionEvent::FileDelivered { .. })).await;
+    let before = a.row(Direction::Out, id);
+    b.send(SessionCommand::SendFile { id, prepared: prepared(&b, "back.txt", &text(7)) }).await;
+    let r = b.next(10, "refused", |e| matches!(e, SessionEvent::FileRejected { .. })).await;
+    assert!(matches!(&r, SessionEvent::FileRejected { reason, .. } if reason == "duplicate"), "{r:?}");
+    a.none(1, |e| matches!(e, SessionEvent::FileOffered { .. })).await;
+    let after = a.row(Direction::Out, id);
+    assert_eq!((after.state, after.original_name), (before.state, before.original_name));
+}
+
 /// Final review 6: the sender cancels after FILE_END, but the receiver had
 /// already saved the file: its receipt wins, and both say complete.
 #[tokio::test(flavor = "multi_thread")]

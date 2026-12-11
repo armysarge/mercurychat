@@ -1043,6 +1043,7 @@
     "freqTest": "Sintonizar",
     "freqTestHint": "Coloca o rádio nesta frequência e depois a lê de volta.",
     "freqTestNone": "O rádio não informou nenhuma frequência.",
+    "freqTestHzInvalid": "Digite a frequência de teste em Hz.",
     "freqTestResult": "O rádio informa {freq} Hz, {mode}.",
     "external": "rigctld externo",
     "flrig": "FLRig",
@@ -1319,6 +1320,7 @@
       "noSession": "não há sessão",
       "unsupported": "esta estação não oferece suporte",
       "ending": "o enlace está terminando",
+      "empty": "o arquivo está vazio",
       "overPeerLimit": "acima do limite da outra estação",
       "qsy": "não enquanto um QSY está sendo combinado",
       "tooLarge": "o arquivo é grande demais"
@@ -1730,6 +1732,7 @@
   "map": {
     "title": "Mapa",
     "day": "Dia (UTC)",
+    "dayInvalid": "Escolha um dia.",
     "range": "Mostrar",
     "rangeOpt": {
       "1": "esse dia",

@@ -1042,6 +1042,7 @@
     "freqTest": "Tune",
     "freqTestHint": "Sets the rig to this frequency, then reads it back.",
     "freqTestNone": "The rig did not report a frequency.",
+    "freqTestHzInvalid": "Enter the test frequency in Hz.",
     "freqTestResult": "The rig reports {freq} Hz, {mode}.",
     "external": "External rigctld",
     "flrig": "FLRig",
@@ -1318,6 +1319,7 @@
       "noSession": "there is no session",
       "unsupported": "not supported by this station",
       "ending": "the link is ending",
+      "empty": "the file is empty",
       "overPeerLimit": "over the other station's limit",
       "qsy": "not while a QSY is being arranged",
       "tooLarge": "the file is too large"
@@ -1729,6 +1731,7 @@
   "map": {
     "title": "Map",
     "day": "Day (UTC)",
+    "dayInvalid": "Choose a day.",
     "range": "Show",
     "rangeOpt": {
       "1": "that day",

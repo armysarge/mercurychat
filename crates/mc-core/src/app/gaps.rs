@@ -58,6 +58,8 @@ pub struct SendGaps {
     timing: GapTiming,
     /// By [`slot`]: the moment the modem took the last one, and that moment in UTC.
     last: [Option<(Instant, DateTime<Utc>)>; 4],
+    /// What `last` held before the latest `sent`, put back by `unsent`.
+    before: [Option<(Instant, DateTime<Utc>)>; 4],
 }
 
 /// The kind's clock; `None` for the station ID, which the rules require: it
@@ -100,7 +102,7 @@ fn clock(d: Duration) -> String {
 
 impl SendGaps {
     pub fn new(timing: GapTiming) -> SendGaps {
-        SendGaps { timing, last: [None; 4] }
+        SendGaps { timing, last: [None; 4], before: [None; 4] }
     }
 
     fn gap(&self, kind: BroadcastKind, beacon_every: Duration) -> Duration {
@@ -113,15 +115,17 @@ impl SendGaps {
     /// The modem took a `kind` at `now`: its gap starts.
     pub fn sent(&mut self, kind: BroadcastKind, now: Instant) {
         if let Some(i) = slot(kind) {
+            self.before[i] = self.last[i];
             self.last[i] = Some((now, Utc::now()));
         }
     }
 
     /// The modem took a `kind` but provably never keyed it (a silent
     /// broadcast port): it was not on the air, so it holds nothing back.
+    /// The gap of the one before it, which did go out, still runs.
     pub fn unsent(&mut self, kind: BroadcastKind) {
         if let Some(i) = slot(kind) {
-            self.last[i] = None;
+            self.last[i] = self.before[i].take();
         }
     }
 
@@ -281,6 +285,16 @@ mod tests {
         g.unsent(BroadcastKind::Beacon);
         assert_eq!(g.refusal(BroadcastKind::Beacon, t0 + SEC, BEACON_EVERY), None);
         assert_eq!(g.view(BEACON_EVERY).beacon, None, "nothing to count down");
+    }
+
+    #[test]
+    fn a_silent_one_leaves_the_last_keyed_ones_gap() {
+        let t0 = Instant::now();
+        let mut g = gaps();
+        g.sent(BroadcastKind::Beacon, t0);
+        g.sent(BroadcastKind::Beacon, t0 + SEC);
+        g.unsent(BroadcastKind::Beacon);
+        assert!(g.refusal(BroadcastKind::Beacon, t0 + 2 * SEC, BEACON_EVERY).is_some(), "the keyed beacon's gap runs");
     }
 
     #[test]

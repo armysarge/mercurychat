@@ -491,6 +491,37 @@ async fn sent_reaction_survives_link_end() {
     assert_eq!(my_reaction(&app, &id).await.as_deref(), Some("👍"));
 }
 
+/// Audit L14: a change that never went out goes back to the reaction the
+/// peer has, instead of deleting it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unsent_change_falls_back_to_the_delivered_reaction() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app(dir.path(), 4.5, None).await;
+    let mut peer = peer_calls(&mut app, dir.path(), None, false).await;
+    let id = received(&mut app, &peer, "qsl?").await;
+    app.call(AppCommand::React { message_id: id.clone(), emoji: Some("👍".into()) }).await.unwrap();
+    assert!(matches!(peer.gets(Duration::from_secs(5)).await, Some(PeerMsg::Reaction(..))));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    app.net.set_drain_rate(0, 1.0);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    app.call(AppCommand::React { message_id: id.clone(), emoji: Some("😎".into()) }).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    app.net.drop_link();
+    let back = app
+        .event(Duration::from_secs(10), |e| match e {
+            AppEvent::Reaction { message_id, by_me: true, emoji, .. }
+                if *message_id == id && emoji.as_deref() != Some("😎") =>
+            {
+                Some(emoji.clone())
+            }
+            _ => None,
+        })
+        .await;
+    assert_eq!(back, Some(Some("👍".into())), "the window is told the delivered one");
+    app.idle().await;
+    assert_eq!(my_reaction(&app, &id).await.as_deref(), Some("👍"));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn react_is_refused_without_a_link_extras_or_a_known_emoji() {
     let dir = tempfile::tempdir().unwrap();

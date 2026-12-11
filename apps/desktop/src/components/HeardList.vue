@@ -180,16 +180,20 @@ async function pick(h: HeardStation) {
 .row .more:hover:not(:disabled),
 .row .star:hover:not(:disabled) { border-color: transparent; }
 .row.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: var(--raised); }
-/* A station just heard: a clear highlight that fades over about 3 s. Under
-   reduced motion there is no animation (tokens.css) and the highlight stays static. */
-.row.fresh { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); border-color: var(--accent); animation: heard-fade 3s ease-out forwards; }
+/* A station just heard: a clear highlight that fades over about 3 s, back to
+   the row's own look (open, hovered), so it never hides the open row's border
+   (audit L38). Under reduced motion there is no animation (tokens.css) and
+   the highlight stays static while the row is fresh. */
+.row.fresh { animation: heard-fade 3s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .row.fresh { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); border-color: var(--accent); }
+}
 .heard-row-enter-active { animation: mc-rise 260ms ease-out; }
 .heard-row-move { transition: transform 300ms ease; }
 .heard-row-leave-active { transition: opacity 120ms ease; }
 .heard-row-leave-to { opacity: 0; }
 @keyframes heard-fade {
   from { background: color-mix(in srgb, var(--accent) 30%, var(--raised)); border-color: var(--accent); }
-  to { background: transparent; border-color: transparent; }
 }
 .pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 10px; text-align: left; padding: 6px 8px; border-color: transparent; background: transparent; min-width: 0; }
 .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
