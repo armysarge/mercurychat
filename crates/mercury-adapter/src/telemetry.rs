@@ -589,8 +589,9 @@ async fn run<D, F>(
                             _ => {}
                         },
                         Ok(Some(Ok(Frame::Binary(b)))) => {
+                            // Spectrum alone is no healthy link: only a status
+                            // resets the backoff (audit L22).
                             if let Ok(s) = Spectrum::decode(&b) {
-                                step = 0;
                                 spectrum.send_replace(Some(Arc::new(s)));
                             }
                         }

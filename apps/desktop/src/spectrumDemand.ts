@@ -6,20 +6,29 @@
 import { invoke } from "@tauri-apps/api/core";
 
 const claims = new Set<symbol>();
-let forwarding = false;
+/** What the core was last told and took. */
+let applied = false;
+/** One change at a time, each made against the claims as they are then, so
+ *  answers arriving out of order can never leave it wrong (audit L29). */
+let chain: Promise<string> = Promise.resolve("");
 
 /** Hold or release one spectrum's claim; resolves to an error in words, or "". */
-export async function claimSpectrum(who: symbol, on: boolean): Promise<string> {
+export function claimSpectrum(who: symbol, on: boolean): Promise<string> {
   if (on) claims.add(who);
   else claims.delete(who);
+  chain = chain.then(apply, apply);
+  return chain;
+}
+
+async function apply(): Promise<string> {
   const want = claims.size > 0;
-  if (want === forwarding) return "";
-  forwarding = want;
+  if (want === applied) return "";
   try {
     await invoke("set_waterfall_visible", { visible: want });
+    applied = want;
     return "";
   } catch (e) {
-    forwarding = !want;
+    // Left as it was: the next claim or release tries again.
     return String(e);
   }
 }
