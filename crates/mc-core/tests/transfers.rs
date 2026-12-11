@@ -540,7 +540,9 @@ async fn disconnect_cancels_a_file_in_progress_on_both_sides() {
     t.b.transfer(15, "B receiving", |v| v.state == TransferState::Receiving && v.bytes_done > 0).await;
     t.a.call(AppCommand::Disconnect).await.unwrap();
     t.a.transfer(15, "A cancelled", |v| v.id == offer.id && v.state == TransferState::Cancelled).await;
-    t.b.transfer(15, "B cancelled", |v| v.id == offer.id && v.state == TransferState::Cancelled).await;
-    t.a.wait(30, "A idle", |s| s.session.is_none()).await;
+    // The cancel goes out behind the file data already queued: about 12 s of
+    // airtime (files::pace::QUEUE_AIRTIME), more on a slow runner.
+    t.b.transfer(45, "B cancelled", |v| v.id == offer.id && v.state == TransferState::Cancelled).await;
+    t.a.wait(45, "A idle", |s| s.session.is_none()).await;
     assert!(files_in(&t.b.station_dir().join("files")).is_empty(), "no part of the file was kept");
 }
