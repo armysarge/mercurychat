@@ -202,7 +202,8 @@ pub struct QsoRow {
     pub qth_source: Option<String>,
 }
 
-/// A partial QSO edit: only `Some` fields are written.
+/// A partial QSO edit: only `Some` fields are written. An empty RST, name,
+/// QTH, power or notes clears that field.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QsoEdit {
     pub grid: Option<String>,

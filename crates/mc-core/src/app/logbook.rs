@@ -131,6 +131,26 @@ fn text(
     Some(t.to_string())
 }
 
+/// Like [`text`], but an emptied field is kept as `Some("")`, which tells
+/// the storage to clear it. `None` still leaves the field as it is.
+fn clearable(
+    errors: &mut Vec<FieldError>,
+    field: &str,
+    v: &Option<String>,
+    max: usize,
+    allowed: impl Fn(char) -> bool,
+) -> Option<String> {
+    match v.as_deref() {
+        Some(t) if t.trim().is_empty() => Some(String::new()),
+        _ => text(errors, field, v, max, allowed),
+    }
+}
+
+/// A signal report: `59`, `599`, `5NN` or a signed SNR such as `-5`, `+2`.
+fn report(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || c == '+'
+}
+
 fn printable(c: char) -> bool {
     !c.is_control()
 }
@@ -144,12 +164,12 @@ impl QsoEdit {
         let mut e = RowEdit {
             grid: text(&mut errors, "grid", &self.grid, 8, |c| c.is_ascii_alphanumeric()),
             band: text(&mut errors, "band", &self.band, 8, |c| c.is_ascii_alphanumeric()),
-            rst_sent: text(&mut errors, "rstSent", &self.rst_sent, 8, |c| c.is_ascii_alphanumeric()),
-            rst_rcvd: text(&mut errors, "rstRcvd", &self.rst_rcvd, 8, |c| c.is_ascii_alphanumeric()),
-            name: text(&mut errors, "name", &self.name, TEXT_MAX, printable),
-            qth: text(&mut errors, "qth", &self.qth, TEXT_MAX, printable),
-            my_power: text(&mut errors, "myPower", &self.my_power, 16, printable),
-            notes: text(&mut errors, "notes", &self.notes, NOTES_MAX, |c| !c.is_control() || c == '\n'),
+            rst_sent: clearable(&mut errors, "rstSent", &self.rst_sent, 8, report),
+            rst_rcvd: clearable(&mut errors, "rstRcvd", &self.rst_rcvd, 8, report),
+            name: clearable(&mut errors, "name", &self.name, TEXT_MAX, printable),
+            qth: clearable(&mut errors, "qth", &self.qth, TEXT_MAX, printable),
+            my_power: clearable(&mut errors, "myPower", &self.my_power, 16, printable),
+            notes: clearable(&mut errors, "notes", &self.notes, NOTES_MAX, |c| !c.is_control() || c == '\n'),
             ..RowEdit::default()
         };
         if let Some(hz) = self.freq_hz {
@@ -254,5 +274,22 @@ mod tests {
             (Some(7_074_000), Some("operator"), None, Some("40m"))
         );
         assert!(QsoEdit { freq_hz: Some(0), ..Default::default() }.validate().is_err());
+    }
+
+    #[test]
+    fn signal_reports_may_be_signed() {
+        let e = QsoEdit { rst_sent: Some("-5".into()), rst_rcvd: Some("+2".into()), ..Default::default() }
+            .validate()
+            .unwrap();
+        assert_eq!((e.rst_sent.as_deref(), e.rst_rcvd.as_deref()), (Some("-5"), Some("+2")));
+        assert!(QsoEdit { rst_sent: Some("5 9".into()), ..Default::default() }.validate().is_err());
+    }
+
+    #[test]
+    fn an_emptied_field_is_cleared_and_an_absent_one_kept() {
+        let e =
+            QsoEdit { name: Some("  ".into()), notes: Some(String::new()), ..Default::default() }.validate().unwrap();
+        assert_eq!((e.name.as_deref(), e.notes.as_deref()), (Some(""), Some("")));
+        assert_eq!(e.qth, None);
     }
 }

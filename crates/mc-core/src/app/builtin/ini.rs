@@ -112,12 +112,20 @@ pub fn write_ini(
 ) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
     let path = dir.join("mercury.ini");
-    let old = match std::fs::read_to_string(&path) {
-        Ok(t) => Some(t),
+    let old = match std::fs::read(&path) {
+        Ok(b) => Some(b),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
     };
-    let mut doc = parse(old.as_deref().unwrap_or(""));
+    // Mercury on Windows may save a sound card name in the ANSI code page.
+    // Such a file is read one byte per character and written back the same
+    // way, so the bytes MercuryChat does not change stay exactly as they were.
+    let text = old.as_deref().map(|b| match std::str::from_utf8(b) {
+        Ok(t) => (t.to_string(), false),
+        Err(_) => (b.iter().map(|&c| char::from(c)).collect(), true),
+    });
+    let bytewise = text.as_ref().is_some_and(|(_, b)| *b);
+    let mut doc = parse(text.as_ref().map_or("", |(t, _)| t.as_str()));
 
     set(&mut doc, "main", "ui_enabled", "true");
     set(&mut doc, "main", "ui_port", &ports.ui.to_string());
@@ -162,7 +170,22 @@ pub fn write_ini(
         std::fs::write(dir.join("mercury.ini.bak"), old)?;
     }
     let tmp = dir.join("mercury.ini.tmp");
-    std::fs::write(&tmp, render(&doc))?;
+    let out = render(&doc);
+    let out = if bytewise { to_bytes(&out) } else { out.into_bytes() };
+    std::fs::write(&tmp, out)?;
     std::fs::rename(&tmp, &path)?;
     Ok(path)
+}
+
+/// Back to the bytes a byte-per-character file was read from; a character
+/// MercuryChat wrote that does not fit one byte is written as UTF-8.
+fn to_bytes(text: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u8::try_from(u32::from(c)) {
+            Ok(b) => out.push(b),
+            Err(_) => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    out
 }

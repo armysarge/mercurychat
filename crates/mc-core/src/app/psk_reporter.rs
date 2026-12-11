@@ -88,6 +88,8 @@ pub fn spawn_with(endpoint: String, tick: Duration) -> PskHandle {
         let domain = rand_u32();
         let jitter = Duration::from_secs(u64::from(rand_u32() % 60));
         let mut tick = tokio::time::interval(tick);
+        // Whom the waiting spots were heard by: they are only ever sent as that station.
+        let mut heard_by: Option<Receiver> = None;
         loop {
             tokio::select! {
                 spot = rx.recv() => {
@@ -98,7 +100,9 @@ pub fn spawn_with(endpoint: String, tick: Duration) -> PskHandle {
                 }
                 changed = who_rx.changed() => {
                     if changed.is_err() { return; }
-                    if who_rx.borrow().is_none() { outbox.clear(); }
+                    let now = who_rx.borrow().clone();
+                    if now.is_none() || now != heard_by { outbox.clear(); }
+                    heard_by = now;
                 }
                 _ = tick.tick() => {
                     let Some(receiver) = who_rx.borrow().clone() else { continue };
@@ -221,5 +225,25 @@ mod tests {
         // Switching on later does not send what was heard while it was off.
         psk.set_receiver(Some(receiver()));
         assert!(datagram(&l, 1).await.is_none());
+    }
+
+    /// A spot heard as one station is never sent naming another as the
+    /// receiver: a station switch drops what was waiting.
+    #[tokio::test]
+    async fn a_station_switch_drops_the_old_stations_spots() {
+        let (l, addr) = listener().await;
+        let psk = spawn_with(addr, Duration::from_millis(500));
+        psk.set_receiver(Some(receiver()));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        psk.spot_sender().send(spot("N1DQ")).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let other = Receiver { callsign: "ZS1XYZ".into(), locator: "JF96".into(), ..receiver() };
+        psk.set_receiver(Some(other));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        psk.spot_sender().send(spot("KB1MBX")).unwrap();
+        let d = datagram(&l, 5).await.expect("the new station's spot");
+        let text = String::from_utf8_lossy(&d);
+        assert!(text.contains("ZS1XYZ") && text.contains("KB1MBX"), "{text:?}");
+        assert!(!text.contains("N1DQ"), "the old station's spot went under the new one: {text:?}");
     }
 }

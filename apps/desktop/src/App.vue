@@ -9,7 +9,7 @@ import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { t } from "./i18n";
 import {
-  activeProfile, app, badges, canAbort, chat, detail, selectProfile, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
+  activeProfile, app, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
@@ -363,9 +363,12 @@ watch(
   () => activeProfile.value?.id,
   (id, old) => {
     if (id !== old) {
-      // The last station's broadcasts go at once.
-      discovery.broadcasts = [];
-      discovery.opened = null;
+      // The last station's chat and broadcasts go at once.
+      if (old !== undefined) forgetStation();
+      else {
+        discovery.broadcasts = [];
+        discovery.opened = null;
+      }
       void reloadChat();
       void reloadDiscovery();
       void reloadTransfers();

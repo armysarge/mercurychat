@@ -52,7 +52,8 @@ async function save() {
   const edit: QsoEdit = { grid: null, band: null, freqHz: null, rstSent: null, rstRcvd: null, name: null, qth: null, myPower: null, notes: null };
   for (const k of TEXT as readonly Field[]) {
     const v = form[k].trim();
-    if (v && v !== (props.qso[k] ?? "")) edit[k] = v;
+    // An emptied field is sent as "" so the record clears it.
+    if (v !== (props.qso[k] ?? "")) edit[k] = v;
   }
   const typed = form.freqMhz.trim();
   if (typed && typed !== mhz(props.qso.freq?.value)) {

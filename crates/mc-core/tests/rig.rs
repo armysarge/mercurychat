@@ -330,6 +330,36 @@ async fn rigctld_killed_while_keyed_sends_one_ptt_off() {
     wait_for(&h, 3, "the second PTT-off", |_| count(&rig.log(), "+T 0") == 2).await;
 }
 
+/// The one PTT-off the rig refuses is not passed over in silence: the
+/// activity log says to unkey the radio by hand (audit M13).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_ptt_off_after_recovery_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    rig.set_ptt(true);
+    net.send_control(0, "PTT ON");
+    wait_for(&h, 3, "the rig keyed", |s| s.rig.ptt == RigPttView::On).await;
+    net.send_control(0, "PTT OFF");
+    rig.kill();
+    wait_for(&h, 5, "the critical banner", |s| s.rig.banners.contains(&RigBanner::LostWhileKeyed)).await;
+    rig.set_ptt_error(Some(-9));
+    rig.restart().await;
+    wait_for(&h, 20, "the PTT-off", |_| count(&rig.log(), "+T 0") == 1).await;
+    let mut said = vec![];
+    for _ in 0..30 {
+        let CommandOk::Activity { entries } = h.call(AppCommand::Activity).await.unwrap() else { panic!() };
+        said = entries.into_iter().filter(|e| e.text.contains("did not take PTT off")).collect();
+        if !said.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(said.len(), 1, "the refusal is reported once");
+    assert!(said[0].text.contains("unkey the radio by hand"), "{:?}", said[0].text);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn rigctld_killed_while_idle_keeps_the_session() {
     let dir = tempfile::tempdir().unwrap();

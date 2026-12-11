@@ -507,6 +507,24 @@ export async function loadOlder() {
 let firstLoad = true;
 
 /** After start-up, a resync or a new station: reload the list and the open conversation. */
+/** Another station was selected: nothing of the last one's chat or
+ *  broadcasts stays on screen (its unread counts, open conversation, draft
+ *  and broadcast outcomes belong to that station). */
+export function forgetStation() {
+  chat.open = "";
+  chat.messages = [];
+  chat.hasOlder = false;
+  chat.draft = "";
+  chat.unread = {};
+  chat.arrived = {};
+  chat.error = "";
+  discovery.broadcasts = [];
+  discovery.opened = null;
+  discovery.outcome = {};
+  discovery.fresh = {};
+  discovery.announce = "";
+}
+
 export async function reloadChat() {
   if (!activeProfile.value) {
     chat.conversations = [];

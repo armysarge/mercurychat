@@ -152,6 +152,23 @@ fn final_qso_refuses_edit() {
 }
 
 #[test]
+fn an_empty_text_clears_the_field() {
+    let mut s = Store::open_in_memory().unwrap();
+    s.create_qso(&qso("q1", Some("s1"))).unwrap();
+    let set = QsoEdit {
+        name: Some("Sam".into()),
+        notes: Some("hi".into()),
+        qth: Some("Pretoria".into()),
+        ..Default::default()
+    };
+    s.update_qso("q1", &set).unwrap();
+    let r = s
+        .update_qso("q1", &QsoEdit { name: Some(String::new()), notes: Some(String::new()), ..Default::default() })
+        .unwrap();
+    assert_eq!((r.name, r.notes, r.qth.as_deref()), (None, None, Some("Pretoria")));
+}
+
+#[test]
 fn end_qso_sets_end_once() {
     let mut s = Store::open_in_memory().unwrap();
     s.create_qso(&qso("q1", Some("s1"))).unwrap();

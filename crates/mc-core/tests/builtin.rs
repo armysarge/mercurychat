@@ -190,6 +190,26 @@ fn ini_has_loopback_and_no_origins() {
     assert_eq!(ini_get(&ini_text(d.path()), "ptt", "method").as_deref(), Some("none"));
 }
 
+/// Mercury on Windows saves a sound card name in the ANSI code page, so the
+/// ini may not be UTF-8. It is still rewritten, and those bytes kept as they are.
+#[test]
+fn ini_in_the_windows_code_page_is_kept_byte_for_byte() {
+    let d = tempfile::tempdir().unwrap();
+    // "Haut-parleurs (Réaltek)" in Windows-1252: 0xE9 is not UTF-8 on its own.
+    let mut old = b"[main]\ninput_device = \"Haut-parleurs (R".to_vec();
+    old.push(0xE9);
+    old.extend_from_slice(b"altek)\"\nbind_address = 0.0.0.0\n");
+    std::fs::write(d.path().join("mercury.ini"), &old).unwrap();
+    write_ini(d.path(), &BuiltInPorts::default(), &MercuryPtt::None, None).unwrap();
+    let new = std::fs::read(d.path().join("mercury.ini")).unwrap();
+    let mut device = b"input_device = \"Haut-parleurs (R".to_vec();
+    device.push(0xE9);
+    assert!(new.windows(device.len()).any(|w| w == device), "the card name keeps its byte");
+    let t = String::from_utf8_lossy(&new);
+    assert_eq!(ini_get(&t, "main", "bind_address").as_deref(), Some("127.0.0.1"));
+    assert_eq!(std::fs::read(d.path().join("mercury.ini.bak")).unwrap(), old);
+}
+
 /// M5 §5.3: Mercury saves the sound card into this ini; MercuryChat keeps it.
 #[test]
 fn ini_keeps_mercury_saved_audio() {
