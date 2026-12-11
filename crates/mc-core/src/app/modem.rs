@@ -1577,10 +1577,13 @@ async fn link(
     let mut drain_until: Option<tokio::time::Instant> = None;
     // The session's control pump sends it; its reply is not awaited here,
     // because the pump only runs while the session is polled.
-    let send_wire = |wire: Command| {
+    let send_wire = |wire: Command| -> bool {
         let (reply, _) = oneshot::channel();
-        let _ = req_tx.try_send(StationRequest::Command(wire, reply));
+        req_tx.try_send(StationRequest::Command(wire, reply)).is_ok()
     };
+    // A DISCONNECT or ABORT the full request queue did not take: tried again
+    // shortly, never dropped, or the link would stay "ending" (audit L1).
+    let mut owed: Option<Command> = None;
 
     let end = {
         let run = st.run_session(&info, &mut chat_rx, &mut req_rx, ev_tx);
@@ -1592,13 +1595,24 @@ async fn link(
                     link.on_event(r, ev).await;
                     if drain_until.is_some() && !link.unconfirmed() {
                         drain_until = None;
-                        send_wire(Command::Disconnect);
+                        if !send_wire(Command::Disconnect) {
+                            owed = Some(Command::Disconnect);
+                        }
                     }
                 }
                 _ = tokio::time::sleep_until(drain_until.unwrap_or_else(tokio::time::Instant::now)), if drain_until.is_some() => {
                     tracing::info!("receipts still outstanding after {} s; disconnecting", RECEIPT_DRAIN.as_secs());
                     drain_until = None;
-                    send_wire(Command::Disconnect);
+                    if !send_wire(Command::Disconnect) {
+                        owed = Some(Command::Disconnect);
+                    }
+                }
+                _ = tokio::time::sleep(Duration::from_millis(100)), if owed.is_some() => {
+                    if let Some(wire) = owed.take() {
+                        if !send_wire(wire.clone()) {
+                            owed = Some(wire);
+                        }
+                    }
                 }
                 c = cmds.recv() => match c {
                     Some(ModemCmd::Disconnect) => {
@@ -1610,7 +1624,9 @@ async fn link(
                             drain_until = Some(tokio::time::Instant::now() + RECEIPT_DRAIN);
                             "waiting for receipts, then disconnecting"
                         } else {
-                            send_wire(Command::Disconnect);
+                            if !send_wire(Command::Disconnect) {
+                                owed = Some(Command::Disconnect);
+                            }
                             "sending what the modem holds, then disconnecting"
                         };
                         r.state(ModemState::Draining, Some(detail.into())).await;
@@ -1618,7 +1634,8 @@ async fn link(
                     Some(ModemCmd::Abort) => {
                         aborted = true;
                         drain_until = None;
-                        send_wire(Command::Abort);
+                        // An abort replaces a disconnect still owed.
+                        owed = (!send_wire(Command::Abort)).then_some(Command::Abort);
                         r.state(ModemState::Draining, Some("aborting".into())).await;
                     }
                     Some(ModemCmd::ListenChanged) => {
@@ -1634,8 +1651,8 @@ async fn link(
                             *dirty = true;
                         }
                     }
-                    Some(ModemCmd::Tune(TuneArg::Off)) => send_wire(Command::Tune(TuneArg::Off)),
-                    Some(ModemCmd::BusyDetect(on)) => send_wire(Command::BusyDetect(on)),
+                    Some(ModemCmd::Tune(TuneArg::Off)) => { send_wire(Command::Tune(TuneArg::Off)); }
+                    Some(ModemCmd::BusyDetect(on)) => { send_wire(Command::BusyDetect(on)); }
                     Some(ModemCmd::Peer(m)) => {
                         if ending || aborted || link.chats.try_send(SessionCommand::Peer(m)).is_err() {
                             tracing::warn!("a peer message was dropped: the session is ending or not taking it");
