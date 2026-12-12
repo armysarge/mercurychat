@@ -5,6 +5,7 @@
 // until "How you operate" is answered (the core holds it). Nothing transmits
 // except on "Key the radio for 3 s" (SET-02). The settings it shows are the
 // same components as Settings, so a step revisited later looks the same.
+// The language is chosen on Welcome, so the rest of the setup reads in it.
 import { invoke } from "@tauri-apps/api/core";
 import { computed, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,9 +15,13 @@ import type { StationProfile } from "../bindings/StationProfile";
 import type { WizardState } from "../bindings/WizardState";
 import type { WizardStep } from "../bindings/WizardStep";
 import AudioSettings from "../components/AudioSettings.vue";
+import LanguagePicker from "../components/LanguagePicker.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import RigSettings from "../components/RigSettings.vue";
+import SoundSettings from "../components/SoundSettings.vue";
 import Switch from "../components/Switch.vue";
+import ThisComputer from "../components/ThisComputer.vue";
+import Updates from "../components/Updates.vue";
 import Waterfall from "../components/Waterfall.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
@@ -213,6 +218,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
           </li>
         </ul>
         <p class="legal small">{{ t("wizard.welcome.legal") }}</p>
+        <div class="welcome-language"><LanguagePicker /></div>
       </template>
 
       <!-- 2. Station -->
@@ -296,7 +302,20 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <p class="muted small">{{ t("wizard.operate.beacons") }}</p>
       </template>
 
-      <!-- 7. Done, with the offer of a look around the app -->
+      <!-- 7. This computer: start with it, the window, updates and sounds -->
+      <template v-else-if="step === 'computer'">
+        <h1>{{ t("wizard.computer.title") }}</h1>
+        <p class="muted">{{ t("wizard.computer.body") }}</p>
+        <div class="computer-grid">
+          <ThisComputer />
+          <div class="stack">
+            <Updates basic />
+            <SoundSettings basic />
+          </div>
+        </div>
+      </template>
+
+      <!-- 8. Done, with the offer of a look around the app -->
       <template v-else>
         <h1>{{ t("wizard.done.title") }}</h1>
         <p class="muted">{{ t("wizard.done.body") }}</p>
@@ -360,6 +379,9 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
 .choice.chosen { border-color: var(--accent); }
 .buttons { display: flex; gap: var(--space); align-items: center; flex-wrap: wrap; }
 .rig-grid { display: grid; gap: calc(var(--space) * 2); }
+.computer-grid { display: grid; gap: calc(var(--space) * 2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+.welcome-language { max-width: 420px; }
+.welcome-language :deep(select) { width: 100%; }
 .nav { display: flex; gap: var(--space); align-items: center; flex-wrap: wrap; padding-top: var(--space); border-top: 1px solid var(--border); }
 .nav .grow { flex: 1; }
 /* A tablet in portrait: the steps become a row above the page. */

@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased: setup guide
+
+- **The setup guide has a "This computer" step**, after "How you operate": start MercuryChat when you sign in, start in the background, what closing the window does, the daily check for updates, and app sounds with the speaker and volume. It comes after the sound card step, so the radio's own devices are left out of the speaker list. Like the other steps it can be skipped, and Settings lists it with the skipped steps.
+- **Choose the language on the guide's first page**, so the rest of the setup reads in it. It is the same choice as Settings → Appearance.
+
 ## Unreleased: fixes from the bug audit
 
 - **Send can no longer queue a message twice.** A double click on Send, or Ctrl+Enter held down, sent the same message two or more times.

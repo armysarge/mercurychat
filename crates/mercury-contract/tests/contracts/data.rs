@@ -57,15 +57,20 @@ async fn buffer_drains_to_zero() {
 #[tokio::test(flavor = "multi_thread")]
 async fn disconnect_sends_what_it_holds() {
     contract("disconnect_sends_what_it_holds", Tag::Both, |t| async move {
+        // The fake sends 300 bytes a second, so the 600 take 2 s of their own:
+        // the wait adds that to the usual timeout, which a busy machine (the
+        // whole workspace testing at once) otherwise used up.
+        const RATE: f64 = 300.0;
         if let Some(net) = t.fake() {
-            net.set_drain_rate(0, 300.0);
+            net.set_drain_rate(0, RATE);
         }
         let (mut a, mut b) = link(&t).await;
         let payload: Vec<u8> = (0..=255u8).cycle().take(600).collect();
+        let sending = std::time::Duration::from_secs_f64(payload.len() as f64 / RATE);
         a.data.write_all(&payload).await.unwrap();
         assert_eq!(a.client.command(&mercury_adapter::Command::Disconnect).await, Ok(mercury_adapter::Ack::Ok));
         let mut got = vec![0u8; payload.len()];
-        tokio::time::timeout(t.arq_timeout(), b.data.read_exact(&mut got))
+        tokio::time::timeout(t.arq_timeout() + sending, b.data.read_exact(&mut got))
             .await
             .expect("what A held was sent before the link ended")
             .unwrap();

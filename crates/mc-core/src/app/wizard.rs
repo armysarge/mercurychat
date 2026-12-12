@@ -9,7 +9,8 @@ use ts_rs::TS;
 /// The setting holding the wizard's progress, as JSON.
 pub const WIZARD_SETTING: &str = "wizard.state";
 
-/// The wizard's steps, in order (05 §M5 steps 1–6 and 8, and the tour).
+/// The wizard's steps, in order (05 §M5 steps 1–6 and 8, This computer, and
+/// the tour, which is no longer shown).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -21,6 +22,8 @@ pub enum WizardStep {
     Audio,
     Rig,
     Operate,
+    /// Start with the computer, closing the window, updates and sounds.
+    Computer,
     Tour,
     Done,
 }
@@ -84,6 +87,7 @@ mod tests {
         let at = |step| WizardState { step, ..WizardState::default() };
         assert!(at(WizardStep::Rig).holds_receive_only());
         assert!(at(WizardStep::Operate).holds_receive_only());
+        assert!(!at(WizardStep::Computer).holds_receive_only(), "This computer comes after the choice");
         assert!(!at(WizardStep::Tour).holds_receive_only());
         assert!(!WizardState { done: true, ..at(WizardStep::Welcome) }.holds_receive_only());
     }

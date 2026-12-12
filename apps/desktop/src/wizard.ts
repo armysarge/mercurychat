@@ -8,7 +8,9 @@ import type { WizardStep } from "./bindings/WizardStep";
 export type WizardPath = "builtIn" | "existing" | null;
 
 // The first-contact tour is no longer a step: Done offers it (an older saved state sitting on "tour" shows Done).
-export const STEPS = ["welcome", "station", "modem", "audio", "rig", "operate", "done"] as const satisfies readonly WizardStep[];
+// This computer (start with the computer, the window, updates and sounds) comes once the sound card
+// is known, so the speaker list can leave the radio's own devices out.
+export const STEPS = ["welcome", "station", "modem", "audio", "rig", "operate", "computer", "done"] as const satisfies readonly WizardStep[];
 /** The same list, typed wide: a saved state may name the removed "tour" step. */
 const ORDER: readonly WizardStep[] = STEPS;
 

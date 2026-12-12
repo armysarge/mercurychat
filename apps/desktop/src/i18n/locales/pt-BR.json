@@ -1353,6 +1353,7 @@
       "audio": "Placa de som",
       "rig": "Rádio e PTT",
       "operate": "Modo de operar",
+      "computer": "Este computador",
       "done": "Pronto"
     },
     "progressAria": "Passos da configuração",
@@ -1406,6 +1407,10 @@
       "answeringBody": "Outras estações podem chamar você, e o MercuryChat atende sozinho: atender significa transmitir. A escolha comum para uma estação assistida.",
       "receiveOnlyBody": "O MercuryChat escuta e nunca atende sozinho. Você ainda pode chamar outras estações e mudar quando quiser pelo cabeçalho.",
       "beacons": "Os beacons (anúncios periódicos) continuam desligados; ligue-os pela faixa quando quiser."
+    },
+    "computer": {
+      "title": "Este computador",
+      "body": "Como o MercuryChat inicia e fecha neste computador, a verificação diária de atualizações e seus sons. Tudo pode ser alterado depois em Configurações."
     },
     "tour": {
       "title": "Primeiro contato",
