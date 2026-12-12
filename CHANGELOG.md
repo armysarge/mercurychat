@@ -5,6 +5,10 @@
 - **The setup guide has a "This computer" step**, after "How you operate": start MercuryChat when you sign in, start in the background, what closing the window does, the daily check for updates, and app sounds with the speaker and volume. It comes after the sound card step, so the radio's own devices are left out of the speaker list. Like the other steps it can be skipped, and Settings lists it with the skipped steps.
 - **Choose the language on the guide's first page**, so the rest of the setup reads in it. It is the same choice as Settings → Appearance.
 
+## Unreleased: checks
+
+- **Checked in Firefox, Chrome and Edge: a web page can't drive the radio or the modem.** A page sent radio and modem commands to MercuryChat's built-in radio control and to the bundled Mercury, and tried to open Mercury's web connection. The requests arrived, were turned away, and nothing changed. The bundled Hamlib `rigctld` wasn't changed by these browsers either, but it still has no guard of its own, so the advice in the 0.5.0-beta.1 notes stands.
+
 ## 0.5.0-beta.3 — 12 December 2026
 
 Its release notes were these sections.

@@ -26,9 +26,9 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - **Done:** the security audit. Web pages can no longer drive the radio or the modem, the data folder is private on Linux, and the dependencies are clean. See the changelog.
 - **Done:** release notes that say an existing Mercury or `rigctld` is not protected by our patches (in every beta's release text).
 - **Done:** release builds with the latest Mercury and Hamlib, approved by hand.
+- **Done:** a check in Firefox, Chrome and Edge that a web page cannot drive the radio or the modem (`crates/mercury-adapter/tests/browser_guard.rs`, 12 December 2026).
 - A clean install test of the Windows installer on a fresh machine.
 - Start time and memory over a long run, measured on that install.
-- A check in Firefox that a web page cannot reach the radio or modem ports (Chrome and Edge are done).
 
 ## Beta 2 (all in 0.5.0-beta.3 or the next beta)
 
