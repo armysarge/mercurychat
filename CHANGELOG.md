@@ -5,7 +5,11 @@
 - **The setup guide has a "This computer" step**, after "How you operate": start MercuryChat when you sign in, start in the background, what closing the window does, the daily check for updates, and app sounds with the speaker and volume. It comes after the sound card step, so the radio's own devices are left out of the speaker list. Like the other steps it can be skipped, and Settings lists it with the skipped steps.
 - **Choose the language on the guide's first page**, so the rest of the setup reads in it. It is the same choice as Settings → Appearance.
 
-## Unreleased: fixes from the bug audit
+## 0.5.0-beta.3 — 12 December 2026
+
+Its release notes were these sections.
+
+### fixes from the bug audit
 
 - **Send can no longer queue a message twice.** A double click on Send, or Ctrl+Enter held down, sent the same message two or more times.
 - **A radio file that can key but not unkey is refused.** A CAT radio file with a PTT on command and no PTT off command could key the radio with no way to stop it, not even the transmit time limit. Such a radio is now skipped when the file is read, with the reason.
@@ -43,7 +47,7 @@
   - If Mercury doesn't take the PTT setting, the second try goes 10 seconds later, then the activity log says it gave up. Before, both waited for Mercury to reconnect.
   - The window: the map says "Choose a day" when the date is cleared; search results go on a station switch; the frequency test refuses an empty box; leaving Rig settings stops a PTT test; Escape no longer hides a file send's failure; the open row in Heard Stations keeps its border when the station is heard again; a missed PTT off no longer mutes app sounds after a reconnect; the spectrum's on/off can no longer drift. The "Call?" question closes when a link starts, for example when another station calls you. The tour no longer says Call asks first when asking is off.
 
-## Unreleased: updates
+### updates
 
 - **MercuryChat looks for a new version once a day**, on by default. Turn it off, or press **Check now**, under the new **Settings → Updates**. The request goes to GitHub and carries nothing about you or your station. About now says what MercuryChat sends by itself: this check and PSK Reporter.
 - **On Windows**, a new version is downloaded and checked against the project's signing key. A notice then offers **Install now**, and it also installs when you quit MercuryChat. Either way it installs only while your station is idle: not during a call or a link, while something waits to be sent, while tuning or transmitting, or with a beacon due within 5 minutes. Install now says which of these is in the way. After Install now, MercuryChat restarts by itself. A slow connection is fine: the download may take up to 30 minutes. If the installer can't start once MercuryChat has stopped its radio control, MercuryChat says so and asks you to restart it.
@@ -51,7 +55,7 @@
 - **Updating from 0.5.0-beta.2 or older:** those versions can't update themselves, so install this one by hand, once.
 - Not tested yet: the whole Windows self-install. It needs a published, signed release, and the first such release will prove it. The check, a slow (35 s) download, the signature check and the refusal during a link were tried in the lab with a throwaway key.
 
-## Unreleased: tour and settings fixes
+### tour and settings fixes
 
 - **Ask before calling:** Call, in a chat or a station's menu, now asks "Call SIM1? This transmits and starts a link." first, and Ping asks too. Cancel sends nothing. Tick **Don't ask again** to stop the question, or turn it back on under **Settings → Chat**. Picking a station in the Heard list still only opens its chat.
 - **Settings → Chat:** spell check, "is typing", ask before calling and I'm away have their own tab; they were under Appearance. The auto-away minutes now line up with the other settings.
