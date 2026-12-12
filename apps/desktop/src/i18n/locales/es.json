@@ -1353,6 +1353,7 @@
       "audio": "Tarjeta de sonido",
       "rig": "Radio y PTT",
       "operate": "Modo de operar",
+      "computer": "Este equipo",
       "done": "Listo"
     },
     "progressAria": "Pasos de la configuración",
@@ -1406,6 +1407,10 @@
       "answeringBody": "Otras estaciones pueden llamarte y MercuryChat responde por sí mismo: responder significa transmitir. Lo habitual en una estación atendida.",
       "receiveOnlyBody": "MercuryChat escucha y nunca responde por sí mismo. Puedes seguir llamando a otros y cambiarlo cuando quieras desde la cabecera.",
       "beacons": "Las balizas (anuncios periódicos) siguen apagadas; actívalas desde la franja cuando las quieras."
+    },
+    "computer": {
+      "title": "Este equipo",
+      "body": "Cómo arranca y se cierra MercuryChat en este equipo, la comprobación diaria de actualizaciones y sus sonidos. Todo se puede cambiar luego en Ajustes."
     },
     "tour": {
       "title": "Primer contacto",

@@ -27,8 +27,8 @@ import FileSettings from "../components/FileSettings.vue";
 import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
-import { DRAFT_LOCALES, LANGUAGE_SETTINGS, NATIVE_NAMES, type Locale } from "../i18n/locale";
-import { activeProfile, mirror, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import LanguagePicker from "../components/LanguagePicker.vue";
+import { activeProfile, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -108,28 +108,8 @@ const where = (p: StationProfile) =>
       ? t("settings.builtIn")
       : `${p.modem.host}:${p.modem.controlPort}`;
 
-/** Each language in its own name (with "(draft)" while its file is unreviewed); System default in this language. */
-const languages = computed(() =>
-  LANGUAGE_SETTINGS.map((value) => {
-    if (value === "system") return { value, label: t("appearance.system") };
-    const draft = DRAFT_LOCALES.includes(value as Locale) ? ` ${t("appearance.draft")}` : "";
-    return { value, label: NATIVE_NAMES[value as Locale] + draft };
-  }),
-);
-const language = computed(() => snapshot.value?.uiLanguage ?? "system");
-const languageError = ref("");
-async function chooseLanguage(value: string) {
-  languageError.value = "";
-  try {
-    await call({ type: "setUiLanguage", language: value });
-    mirror.setUiLanguage(value); // the core keeps it; the window changes language now
-  } catch (e) {
-    languageError.value = `${t("appearance.saveFailed")}: ${describeError(e)}`;
-  }
-}
-
 /** Where a skipped wizard step is done instead (M5 §6). */
-const STEP_TAB: Partial<Record<WizardStep, Tab>> = { station: "station", audio: "audio", rig: "rig" };
+const STEP_TAB: Partial<Record<WizardStep, Tab>> = { station: "station", audio: "audio", rig: "rig", computer: "computer" };
 const skippedSteps = computed(() => wizard.value?.skipped ?? []);
 const setupError = ref("");
 async function runSetup() {
@@ -171,14 +151,8 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'appearance'" id="panel-appearance" class="panel" role="tabpanel" aria-labelledby="tab-appearance">
     <section class="card stack" aria-labelledby="h-appearance">
       <h2 id="h-appearance">{{ t("appearance.title") }}</h2>
-      <label class="lang">
-        {{ t("appearance.language") }}
-        <select :value="language" @change="chooseLanguage(($event.target as HTMLSelectElement).value)">
-          <option v-for="l in languages" :key="l.value" :value="l.value">{{ l.label }}</option>
-        </select>
-      </label>
+      <LanguagePicker />
       <p class="muted small">{{ t("appearance.hint") }}</p>
-      <p v-if="languageError" class="err" role="alert">{{ languageError }}</p>
     </section>
     <ThemePicker />
     </div>
@@ -321,6 +295,6 @@ h1 { font-size: calc(20px * var(--font-scale)); }
 .profiles li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); padding: 6px 8px; border-radius: 8px; background: var(--raised); }
 .profiles li.active { outline: 1px solid var(--success); }
 .call { font-weight: 650; }
-.lang select { max-width: 24em; }
+.settings :deep(.lang select) { max-width: 24em; }
 .confirm { flex-basis: 100%; color: var(--warning); }
 </style>

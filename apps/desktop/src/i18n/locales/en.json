@@ -1352,6 +1352,7 @@
       "audio": "Sound card",
       "rig": "Rig and PTT",
       "operate": "How you operate",
+      "computer": "This computer",
       "done": "Done"
     },
     "progressAria": "Setup steps",
@@ -1405,6 +1406,10 @@
       "answeringBody": "Other stations can call you, and MercuryChat answers by itself: answering means transmitting. The usual choice for an attended station.",
       "receiveOnlyBody": "MercuryChat listens and never answers by itself. You can still call others, and switch any time from the header.",
       "beacons": "Beacons (periodic announcements) stay off; turn them on from the strip when you want them."
+    },
+    "computer": {
+      "title": "This computer",
+      "body": "How MercuryChat starts and closes on this computer, the daily check for updates, and its sounds. All of it can be changed later in Settings."
     },
     "tour": {
       "title": "First contact",

@@ -3,6 +3,7 @@
 // the speaker. The radio's devices (what Mercury uses) are listed but cannot
 // be chosen, and the shell refuses them anyway; it also stays silent while
 // transmitting. Test plays a chime now and says why when it does not.
+// `basic` (the wizard) leaves out the switch per kind.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
@@ -11,6 +12,7 @@ import { listSpeakers, loadSoundPrefs, playSound, saveSoundPrefs, type SoundPref
 import { transmitting } from "../store";
 import Switch from "./Switch.vue";
 
+defineProps<{ basic?: boolean }>();
 const { t } = useI18n();
 /** Every answer Test can get (check-i18n reads this list). */
 const RESULTS = ["played", "busy", "off", "kindOff", "transmitting", "speakerMissing", "noSpeaker", "unverifiable", "radioUnknown", "radioDevice", "unknownKind"] as const;
@@ -94,7 +96,7 @@ async function test() {
         <input class="sounds-volume" type="range" min="0" max="100" step="5" :value="prefs.volume" :disabled="!prefs.enabled" @change="setVolume" />
       </label>
 
-      <fieldset :disabled="!prefs.enabled" class="kinds">
+      <fieldset v-if="!basic" :disabled="!prefs.enabled" class="kinds">
         <legend class="label">{{ t("sounds.kindsLegend") }}</legend>
         <label v-for="k in CHIME_KINDS" :key="k" class="switch-row">
           <span>{{ t(`sounds.kind.${k}`) }}</span>

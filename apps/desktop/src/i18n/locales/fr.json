@@ -1353,6 +1353,7 @@
       "audio": "Carte son",
       "rig": "Radio et PTT",
       "operate": "Façon d'opérer",
+      "computer": "Cet ordinateur",
       "done": "Terminé"
     },
     "progressAria": "Étapes de la configuration",
@@ -1406,6 +1407,10 @@
       "answeringBody": "Les autres stations peuvent vous appeler, et MercuryChat répond seul : répondre, c'est émettre. Le choix habituel pour une station surveillée.",
       "receiveOnlyBody": "MercuryChat écoute et ne répond jamais seul. Vous pouvez toujours appeler, et changer à tout moment depuis l'en-tête.",
       "beacons": "Les balises (annonces périodiques) restent éteintes ; activez-les depuis le bandeau quand vous le souhaitez."
+    },
+    "computer": {
+      "title": "Cet ordinateur",
+      "body": "Le démarrage et la fermeture de MercuryChat sur cet ordinateur, la recherche quotidienne de mises à jour et ses sons. Tout ceci se modifie plus tard dans Réglages."
     },
     "tour": {
       "title": "Premier contact",

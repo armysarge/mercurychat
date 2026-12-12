@@ -114,7 +114,8 @@ try {
   }
   // The versions arrive once the bundle is hashed (off the actor).
   await until(s, `${text(".wizard .need")}.includes(${JSON.stringify(MERCURY)})`, `Welcome naming Mercury ${MERCURY}`);
-  results.push(`PASS W1 first launch: the wizard at Welcome ("${await s.eval(text(".wizard .count"))}"), no strip or switch`);
+  if (!(await s.eval("!!document.querySelector('.wizard .welcome-language select.ui-language')"))) throw new Error("W1: Welcome has no language choice");
+  results.push(`PASS W1 first launch: the wizard at Welcome ("${await s.eval(text(".wizard .count"))}"), with the language choice, no strip or switch`);
   await fits("welcome");
 
   // ---- Station.
@@ -196,22 +197,24 @@ try {
   await fits("operate");
   await s.eval("document.querySelector('.wizard input.op-answering').click()");
   await press(".wizard .nav .next");
-  await at("tour");
+  await at("computer");
   await until(s, `${pill} === 'listening'`, "answering calls once chosen", 20000);
 
-  // ---- First contact (skipped), Done, then Operate.
-  await fits("tour");
+  // ---- This computer (its panels shown, then skipped), Done, then Operate.
+  await until(s, "!!document.querySelector('.wizard input.computer-sign-in') && !!document.querySelector('.wizard input.updates-auto') && !!document.querySelector('.wizard input.sounds-enabled')", "This computer's switches");
+  if (await s.eval("!!document.querySelector('.wizard .update-check') || !!document.querySelector('.wizard .kinds')")) throw new Error("W2: This computer shows the full Updates or Sounds panel");
+  await fits("computer");
   await press(".wizard .nav .skip");
   await at("done");
   const skippedNote = await s.eval(text(".wizard .body"));
-  if (!skippedNote.includes("First contact")) throw new Error(`W2: Done does not list the skipped step: "${skippedNote}"`);
+  if (!skippedNote.includes("This computer")) throw new Error(`W2: Done does not list the skipped step: "${skippedNote}"`);
   await fits("done");
   await press(".wizard .nav .finish");
   await until(s, "!document.querySelector('.wizard') && !!document.querySelector('header .station-mode') && !!document.querySelector('section.strip')", "Operate after the wizard", 15000);
   await s.eval(`[...document.querySelectorAll('.rail button')].find(b => b.getAttribute('aria-label') === 'Settings').click()`);
   await until(s, "!!document.getElementById('tab-profiles')", "Settings");
   await s.eval("document.getElementById('tab-profiles').click()");
-  await until(s, "!!document.querySelector('#panel-profiles .skipped-steps [data-step=tour]') && !!document.querySelector('#panel-profiles button.run-setup')", "the skipped step in Settings");
+  await until(s, "!!document.querySelector('#panel-profiles .skipped-steps button[data-step=computer]') && !!document.querySelector('#panel-profiles button.run-setup')", "the skipped step in Settings");
   results.push(`PASS W2 built-in path to Done: Ready (Receive only) until "How you operate", then Listening; the skipped step in Settings: "${await s.eval(text("#panel-profiles .skipped-steps"))}"`);
 
   results.push(...fit);
